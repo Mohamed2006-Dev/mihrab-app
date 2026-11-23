@@ -488,6 +488,8 @@
       assistantInput.style.height = 'auto';
       assistantSend.disabled = true;
       requestAnimationFrame(() => log.scrollTo({ top: log.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
+      const prayerLanguage=typeof window.mihrabApi?.getPrayerTimes==='function'?prayerQuestionLanguage(requestText):null;
+      if(prayerLanguage){answerPrayerTimes(requestText,prayerLanguage);return;}
       if(typeof window.mihrabApi?.chatWithNabra==='function') {
         sendToNabra(requestText, message);
         return;
@@ -541,7 +543,7 @@
       assistantHistory.push({role:'user',content:requestText});
       recordEvent('turn_context',{messageIndex:conversationMessages.length-1,scope:assistantScope(),editorCode:draftBefore});
       const turnStartedAt=performance.now();
-      let codeRepairs=0,formatRepairs=0,generationSeconds=0;
+      let codeRepairs=0,formatRepairs=0,generationSeconds=0,prayerToolUsed=false;
       try {
         for(let round=0;round<6;round++) {
           const result=await window.mihrabApi.chatWithNabra({language:(document.documentElement.lang||'ar').split('-')[0],scope:assistantScope(),messages:assistantHistory.slice(-32)});
@@ -577,6 +579,7 @@
             const tool=answer.name||answer.tool;
             const allowed=assistantTools?.list().some(entry=>entry.name===tool);
             const output=allowed?await assistantTools.invoke(tool,answer.arguments||{}):{ok:false,tool,error:{message:'Unknown or unavailable tool'}};
+            if(tool==='get_prayer_times'&&output.ok)prayerToolUsed=true;
             if(epoch!==assistantEpoch)return;
             recordEvent('tool_result',{name:tool,result:output});
             assistantHistory.push({role:'user',content:JSON.stringify({tool_result:output})});
@@ -610,6 +613,7 @@
           }
           const message=[answer.message,answer.question].filter(value=>typeof value==='string'&&value.trim()).join('\n\n');
           if(!appendAssistantReply({message,suggestions:answer.suggestions,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds}))throw Error('INVALID_RESPONSE');
+          if(prayerToolUsed)attachPrayerCard(log.lastElementChild);
           return;
         }
         throw Error('TOOL_LIMIT');
@@ -881,6 +885,157 @@
       const draft=assistantInput.value;
       assistantInput.value=text;assistant.querySelector('form').requestSubmit();
       assistantInput.value=draft;assistantInput.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+
+    // Prayer times inside the Nabra chat, without language generation: engine data -> a one-line templated
+    // reply plus a card in the same chat message. Nothing here is sent to a model. The countdown is recomputed
+    // from absolute engine times every second; the app's own prayer section is not touched.
+    const prayerPhrases={
+      ar:{title:'مواقيت الصلاة',next:'الصلاة القادمة',inDuration:'{prayer} بعد {duration}',asOf:'حسب الساعة {time}',now:'حان الآن وقت {prayer}',passed:'انتهى العدّ؛ حدّث لعرض الصلاة التالية.',tomorrow:'غدًا',refresh:'تحديث المواقيت',zone:'المنطقة الزمنية',source:'محرك المواقيت في محراب',failed:'تعذر قراءة المواقيت من محرك محراب.',left:'متبقٍ'},
+      en:{title:'Prayer times',next:'Next prayer',inDuration:'{prayer} in {duration}',asOf:'as of {time}',now:'It is now time for {prayer}',passed:'Countdown finished; refresh for the next prayer.',tomorrow:'Tomorrow',refresh:'Refresh times',zone:'Time zone',source:'Mihrab prayer engine',failed:'Could not read prayer times from Mihrab’s engine.',left:'remaining'},
+      fr:{title:'Horaires de prière',next:'Prochaine prière',inDuration:'{prayer} dans {duration}',asOf:'à {time}',now:'C’est l’heure de {prayer}',passed:'Compte à rebours terminé ; actualisez pour la prière suivante.',tomorrow:'Demain',refresh:'Actualiser les horaires',zone:'Fuseau horaire',source:'Moteur d’horaires de Mihrab',failed:'Impossible de lire les horaires depuis le moteur de Mihrab.',left:'restant'},
+      tr:{title:'Namaz vakitleri',next:'Sonraki namaz',inDuration:'{prayer} vaktine {duration} kaldı',asOf:'saat {time} itibarıyla',now:'{prayer} vakti girdi',passed:'Geri sayım bitti; sonraki namaz için yenileyin.',tomorrow:'Yarın',refresh:'Vakitleri yenile',zone:'Saat dilimi',source:'Mihrab vakit motoru',failed:'Vakitler Mihrab motorundan okunamadı.',left:'kaldı'},
+      ur:{title:'نماز کے اوقات',next:'اگلی نماز',inDuration:'{prayer} میں {duration} باقی',asOf:'{time} کے مطابق',now:'{prayer} کا وقت ہو گیا',passed:'الٹی گنتی ختم؛ اگلی نماز کے لیے تازہ کریں۔',tomorrow:'کل',refresh:'اوقات تازہ کریں',zone:'ٹائم زون',source:'محراب اوقات انجن',failed:'محراب کے انجن سے اوقات نہیں پڑھے جا سکے۔',left:'باقی'},
+      bn:{title:'নামাজের সময়সূচি',next:'পরবর্তী নামাজ',inDuration:'{prayer} {duration} পরে',asOf:'{time} অনুযায়ী',now:'এখন {prayer}-এর সময়',passed:'গণনা শেষ; পরবর্তী নামাজের জন্য হালনাগাদ করুন।',tomorrow:'আগামীকাল',refresh:'সময় হালনাগাদ করুন',zone:'সময় অঞ্চল',source:'মিহরাব সময় ইঞ্জিন',failed:'মিহরাবের ইঞ্জিন থেকে সময় পড়া যায়নি।',left:'বাকি'},
+      id:{title:'Jadwal salat',next:'Salat berikutnya',inDuration:'{prayer} dalam {duration}',asOf:'per pukul {time}',now:'Sekarang waktu {prayer}',passed:'Hitung mundur selesai; perbarui untuk salat berikutnya.',tomorrow:'Besok',refresh:'Perbarui jadwal',zone:'Zona waktu',source:'Mesin jadwal Mihrab',failed:'Jadwal tidak dapat dibaca dari mesin Mihrab.',left:'tersisa'}
+    };
+    const prayerIntent=[
+      ['ar',/(مواقيت|أوقات|اوقات|موعد|وقت|متى|كم\s+(?:بقي|تبقى|باقي)|المتبقي)[^\n]{0,30}(الصلاة|صلاة|الفجر|الظهر|العصر|المغرب|العشاء|الجمعة|الأذان|الاذان)|(?:الصلاة|صلاة)\s+(?:القادمة|التالية|الجاية)/u],
+      ['ur',/نماز[^\n]{0,12}(اوقات|وقت|ٹائم)|اگلی\s+نماز|اذان[^\n]{0,10}وقت/u],
+      ['bn',/নামা[জয]ের\s+সময়|(পরবর্তী|পরের)\s+নামা[জয]|আজানের\s+সময়/u],
+      ['fr',/heures?\s+de(?:s)?\s+(?:la\s+)?pri[eè]res?|horaires?\s+de(?:s)?\s+pri[eè]res?|prochaine\s+pri[eè]re|quand\s+est\s+(?:le\s+|la\s+)?(?:fajr|dhohr|dhuhr|asr|maghrib|icha|isha)/iu],
+      ['tr',/namaz\s+vakit|ezan\s+vakt|(?:bir\s+)?sonraki\s+namaz|namaza\s+(?:ne\s+kadar|kaç)/iu],
+      ['id',/jadwal\s+(?:sholat|salat|shalat)|waktu\s+(?:sholat|salat|shalat)|(?:sholat|salat|shalat)\s+berikutnya/iu],
+      ['en',/\bprayer\s+times?\b|\bnext\s+prayer\b|\b(?:when|what\s+time)\b[^\n]{0,25}\b(?:fajr|dhuhr|zuhr|asr|maghrib|isha|jumu.?ah|adhan|azan)\b|\btime\s+(?:left|remaining)\s+(?:until|to|before)\b/iu]
+    ];
+    function prayerQuestionLanguage(text){
+      // Code requests that merely mention a prayer (e.g. "repeat after maghrib") stay on the code path.
+      if(/\b(repeat|pause|speed|surah|ayah|page|rub|hizb|juz)\b|كرر|تكرار|```/iu.test(text))return null;
+      for(const [lang,pattern] of prayerIntent)if(pattern.test(text))return lang;
+      return null;
+    }
+    function prayerPhrase(lang,key,values={}){
+      const table=prayerPhrases[lang]||prayerPhrases[document.documentElement.lang]||prayerPhrases.en;
+      return table[key].replace(/\{(\w+)\}/g,(m,name)=>values[name]??m);
+    }
+    function prayerName(id,friday,lang){
+      const key=id==='dhuhr'&&friday?'friday':id;
+      const fallback={fajr:['الفجر','Fajr'],sunrise:['الشروق','Sunrise'],dhuhr:['الظهر','Dhuhr'],asr:['العصر','Asr'],maghrib:['المغرب','Maghrib'],isha:['العشاء','Isha'],friday:['صلاة الجمعة','Jumu’ah']}[key]||[id,id];
+      // Interface catalog names (7 languages) when the reply language is the interface language.
+      if(lang===(document.documentElement.lang||'ar')&&window.mihrabLocale?.has('prayer.'+key))return window.mihrabLocale.t('prayer.'+key);
+      return lang==='ar'?fallback[0]:fallback[1];
+    }
+    function formatClock(date,lang,timeZone){
+      const options={hour:'2-digit',minute:'2-digit',hourCycle:'h23',numberingSystem:'latn'};
+      try{return new Intl.DateTimeFormat(lang,{...options,timeZone}).format(date);}catch{return new Intl.DateTimeFormat(lang,options).format(date);}
+    }
+    // Arabic after «بعد» needs the genitive dual and correct plural/tamyiz forms, which Intl does not provide.
+    function arabicCount(n,one,two,few,many){return n===1?one:n===2?two:n<=10?n+' '+few:n+' '+many;}
+    function formatDuration(ms,lang){
+      const total=Math.max(1,Math.ceil(ms/60000)),hours=Math.floor(total/60),minutes=total%60;
+      if(lang==='ar'){
+        const parts=[hours?arabicCount(hours,'ساعة','ساعتين','ساعات','ساعة'):null,minutes?arabicCount(minutes,'دقيقة','دقيقتين','دقائق','دقيقة'):null].filter(Boolean);
+        return parts.join(' و');
+      }
+      try{if(typeof Intl.DurationFormat==='function')return new Intl.DurationFormat(lang,{style:'long',numberingSystem:'latn'}).format(hours?{hours,minutes}:{minutes});}catch{}
+      const unit=(value,name)=>new Intl.NumberFormat(lang,{style:'unit',unit:name,unitDisplay:'long'}).format(value);
+      const parts=[hours?unit(hours,'hour'):null,minutes?unit(minutes,'minute'):null].filter(Boolean);
+      try{return new Intl.ListFormat(lang,{style:'long',type:'conjunction'}).format(parts);}catch{return parts.join(' ');}
+    }
+    const countdownText=ms=>{const s=Math.max(0,Math.floor(ms/1000)),pad=n=>String(n).padStart(2,'0');return pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);};
+    const prayerIcons={
+      fajr:'<path d="M3 18h18M6 14a6 6 0 0 1 12 0M12 4v3M4.9 8.9l1.4 1.4M19.1 8.9l-1.4 1.4"/>',
+      sunrise:'<path d="M3 18h18M7 14a5 5 0 0 1 10 0M12 5v3m-3 0 3-3 3 3"/>',
+      dhuhr:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+      asr:'<circle cx="10" cy="11" r="4"/><path d="M10 3v2M3 11h2M5 6l1.4 1.4M14 15c2 0 4 1 5 3H6"/>',
+      maghrib:'<path d="M3 17h18M7 17a5 5 0 0 1 10 0M12 7v3m-3 0 3 3 3-3"/>',
+      isha:'<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>'
+    };
+    function buildPrayerCard(data,lang){
+      const card=document.createElement('section');card.className='nabra-prayer-card';card.dir=['ar','ur'].includes(lang)?'rtl':'ltr';card.lang=lang;
+      const zone=data.location?.effectiveTimeZone||data.location?.timeZone||undefined;
+      const toDate=value=>value instanceof Date?value:new Date(value);
+      const prayers=(data.prayers||[]).filter(p=>p&&p.time).map(p=>({...p,date:toDate(p.time)})).filter(p=>Number.isFinite(p.date.getTime()));
+      const next=data.nextPrayer?.time?{...data.nextPrayer,date:toDate(data.nextPrayer.time)}:null;
+      const previous=data.previousPrayer?.time?toDate(data.previousPrayer.time):null;
+      const sameAsNext=p=>next&&p.id===next.id&&Math.abs(p.date-next.date)<60000;
+      const head=document.createElement('header');
+      const title=document.createElement('strong');title.textContent=prayerPhrase(lang,'title');
+      const place=document.createElement('span');place.className='nabra-prayer-place';place.textContent=[data.location?.city,zone].filter(Boolean).join(' · ');place.title=prayerPhrase(lang,'zone');
+      head.append(title,place);card.append(head);
+      if(next&&Number.isFinite(next.date.getTime())){
+        const hero=document.createElement('div');hero.className='nabra-prayer-hero';
+        const ring=document.createElementNS('http://www.w3.org/2000/svg','svg');ring.setAttribute('viewBox','0 0 120 120');ring.setAttribute('class','nabra-prayer-ring');ring.setAttribute('aria-hidden','true');
+        ring.innerHTML='<circle class="track" cx="60" cy="60" r="52"/><circle class="value" cx="60" cy="60" r="52" pathLength="1"/>';
+        const dial=document.createElement('div');dial.className='nabra-prayer-dial';
+        const clock=document.createElement('span');clock.className='nabra-prayer-countdown';clock.dir='ltr';clock.setAttribute('role','timer');
+        const leftLabel=document.createElement('small');leftLabel.textContent=prayerPhrase(lang,'left');
+        dial.append(ring,clock,leftLabel);
+        const info=document.createElement('div');info.className='nabra-prayer-info';
+        const label=document.createElement('span');label.className='nabra-prayer-label';label.textContent=prayerPhrase(lang,'next');
+        const name=document.createElement('span');name.className='nabra-prayer-name';name.textContent=prayerName(next.id,data.isFriday,lang);
+        const at=document.createElement('span');at.className='nabra-prayer-at';
+        const time=document.createElement('time');time.dir='ltr';time.dateTime=next.date.toISOString();time.textContent=formatClock(next.date,lang,zone);at.append(time);
+        if(!prayers.some(sameAsNext)){const tag=document.createElement('em');tag.textContent=prayerPhrase(lang,'tomorrow');at.append(tag);}
+        const phrase=document.createElement('p');phrase.className='nabra-prayer-phrase';
+        info.append(label,name,at,phrase);hero.append(dial,info);card.append(hero);
+        let lastMinute=-1,attached=false;
+        const tick=()=>{
+          // The card is built before insertion: only a card that was shown and then removed stops its timer.
+          if(!card.isConnected){if(attached)clearInterval(timer);return;}
+          attached=true;
+          const left=next.date.getTime()-Date.now();
+          if(left<=0){
+            clearInterval(timer);clock.textContent=countdownText(0);card.classList.add('is-due');ring.style.setProperty('--progress','1');
+            phrase.textContent=prayerPhrase(lang,'now',{prayer:prayerName(next.id,data.isFriday,lang)})+'. '+prayerPhrase(lang,'passed');return;
+          }
+          clock.textContent=countdownText(left);
+          const minute=Math.ceil(left/60000);
+          if(minute!==lastMinute){lastMinute=minute;phrase.textContent=prayerPhrase(lang,'inDuration',{prayer:prayerName(next.id,data.isFriday,lang),duration:formatDuration(left,lang)});}
+          if(previous&&next.date>previous)ring.style.setProperty('--progress',String(Math.min(1,Math.max(0,1-left/(next.date-previous)))));
+        };
+        const timer=setInterval(tick,1000);tick();
+      }
+      const list=document.createElement('ol');list.className='nabra-prayer-list';
+      for(const p of prayers){
+        const li=document.createElement('li');li.dataset.prayer=p.id;
+        if(sameAsNext(p))li.classList.add('is-next');else if(p.date.getTime()<=Date.now())li.classList.add('is-past');
+        if(p.id==='sunrise')li.classList.add('is-sunrise');
+        const icon=document.createElement('span');icon.className='nabra-prayer-icon';icon.innerHTML=svg(prayerIcons[p.id]||prayerIcons.dhuhr);
+        const n=document.createElement('span');n.className='nabra-prayer-cell-name';n.textContent=prayerName(p.id,data.isFriday,lang);
+        const t=document.createElement('time');t.dir='ltr';t.dateTime=p.date.toISOString();t.textContent=formatClock(p.date,lang,zone);
+        li.append(icon,n,t);list.append(li);
+      }
+      card.append(list);
+      const foot=document.createElement('footer');
+      const source=document.createElement('small');source.textContent=prayerPhrase(lang,'source')+' · '+prayerPhrase(lang,'asOf',{time:formatClock(new Date(),lang,zone)});
+      const refresh=replyIconButton('recitation-assistant-icon-button',svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>'),'copied',async()=>{
+        refresh.disabled=true;
+        try{const fresh=await window.mihrabApi.getPrayerTimes();if(!Array.isArray(fresh?.prayers))throw Error();card.replaceWith(buildPrayerCard(fresh,lang));}
+        catch{source.textContent=prayerPhrase(lang,'failed');refresh.disabled=false;}
+      });
+      refresh.title=prayerPhrase(lang,'refresh');refresh.setAttribute('aria-label',refresh.title);
+      foot.append(source,refresh);card.append(foot);
+      return card;
+    }
+    function prayerSummary(data,lang,now=Date.now()){
+      const next=data.nextPrayer?.time?new Date(data.nextPrayer.time):null;
+      if(!next||!(next.getTime()>now))return prayerPhrase(lang,'title');
+      const zone=data.location?.effectiveTimeZone||data.location?.timeZone||undefined;
+      return '**'+prayerPhrase(lang,'inDuration',{prayer:prayerName(data.nextPrayer.id,data.isFriday,lang),duration:formatDuration(next-now,lang)})+'** ('+formatClock(next,lang,zone)+')';
+    }
+    async function answerPrayerTimes(requestText,lang){
+      if(typeof recordEvent==='function')recordEvent('deterministic_reply',{kind:'prayer_times',language:lang,model:null});
+      let data=null;
+      try{data=await window.mihrabApi.getPrayerTimes();}catch{}
+      const ok=!!data&&Array.isArray(data.prayers),message=ok?prayerSummary(data,lang):prayerPhrase(lang,'failed');
+      appendAssistantReply({message,reveal:true});
+      if(ok)assistant.querySelector('[role=log]').lastElementChild?.querySelector('.recitation-assistant-reply-body')?.after(buildPrayerCard(data,lang));
+      // Keep the exchange in the model history so later questions have context; no live counter is stored.
+      assistantHistory.push({role:'user',content:requestText},{role:'assistant',content:JSON.stringify({action:'reply',message,source:'host_prayer_engine',retrievedAt:new Date().toISOString()})});
+    }
+    async function attachPrayerCard(row){
+      try{const data=await window.mihrabApi.getPrayerTimes();if(row?.isConnected&&Array.isArray(data?.prayers))row.querySelector('.recitation-assistant-reply-body')?.after(buildPrayerCard(data,row.dir==='ltr'&&(document.documentElement.lang||'ar')==='ar'?'en':(document.documentElement.lang||'ar')));}catch{}
     }
 
     const cloudButton = document.createElement('button');

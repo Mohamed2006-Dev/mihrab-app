@@ -729,3 +729,56 @@
 @keyframes nabraBlockIn { from { opacity:0;transform:translateY(3px); } to { opacity:1;transform:none; } }
 @keyframes nabraStreamBars { 0%,100% { transform:scaleY(.45); } 50% { transform:scaleY(1.3); } }
 @keyframes nabraSettleBars { 0% { transform:scaleY(1.3); } 22% { transform:scaleY(.62); } 44% { transform:scaleY(1.14); } 64% { transform:scaleY(.9); } 82% { transform:scaleY(1.03); } 100% { transform:scaleY(1); } }
+
+/* ---- Prayer times card inside the Nabra chat only (scoped; the app's prayer section is untouched) ---- */
+.nabra-prayer-card { --mint:#7fd8ab;--mint-soft:#a6e3d2;margin:.55rem 0 .2rem;padding:.8rem .85rem .6rem;border:1px solid #2c4a52;border-radius:1rem;
+  background:radial-gradient(120% 90% at 100% 0%,#1f4a4033 0%,transparent 60%),linear-gradient(180deg,#14233a,#101b2b);box-shadow:0 6px 18px #00000033,0 1px 0 #ffffff0a inset;color:#e0eaf6;line-height:1.5; }
+.nabra-prayer-card[dir=ltr] { background:radial-gradient(120% 90% at 0% 0%,#1f4a4033 0%,transparent 60%),linear-gradient(180deg,#14233a,#101b2b); }
+.nabra-prayer-card > header { display:flex;align-items:baseline;justify-content:space-between;gap:.6rem;margin-block-end:.65rem; }
+.nabra-prayer-card > header strong { font-size:.92rem;color:#f1f7ff; }
+.nabra-prayer-place { font-size:.7rem;color:#8fa6bf;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-inline-size:0; }
+.nabra-prayer-hero { display:flex;align-items:center;gap:.9rem;padding:.2rem 0 .75rem;border-block-end:1px solid #22344a;margin-block-end:.6rem; }
+.nabra-prayer-dial { position:relative;flex:none;inline-size:7.2rem;block-size:7.2rem;display:grid;place-items:center;align-content:center; }
+.nabra-prayer-ring { position:absolute;inset:0;inline-size:100%;block-size:100%;transform:rotate(-90deg); }
+.nabra-prayer-card[dir=rtl] .nabra-prayer-ring { transform:rotate(-90deg) scaleY(-1); }
+.nabra-prayer-ring circle { fill:none;stroke-width:7;stroke-linecap:round; }
+.nabra-prayer-ring .track { stroke:#22344a; }
+.nabra-prayer-ring .value { stroke:var(--mint);stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--progress,0));filter:drop-shadow(0 0 4px #7fd8ab66);transition:stroke-dashoffset .9s linear; }
+.nabra-prayer-countdown { position:relative;font:700 1.12rem/1 ui-monospace,Consolas,'Segoe UI',monospace;font-variant-numeric:tabular-nums;color:#f4fbff;letter-spacing:.02em; }
+.nabra-prayer-dial small { position:relative;font-size:.62rem;color:#8fa6bf;margin-block-start:.25rem; }
+.nabra-prayer-info { display:flex;flex-direction:column;min-inline-size:0;gap:.1rem; }
+.nabra-prayer-label { font-size:.68rem;color:var(--mint);letter-spacing:.04em;text-transform:uppercase; }
+.nabra-prayer-name { font-size:1.35rem;font-weight:700;color:#f4fbff;line-height:1.25; }
+.nabra-prayer-at { display:flex;align-items:center;gap:.4rem;font-size:.9rem;color:#c8dbe9; }
+.nabra-prayer-at time { font-variant-numeric:tabular-nums;font-weight:600; }
+.nabra-prayer-at em { font-style:normal;font-size:.66rem;padding:.08rem .45rem;border-radius:999px;background:#7fd8ab22;color:var(--mint-soft);border:1px solid #7fd8ab44; }
+.nabra-prayer-phrase { margin:.3rem 0 0;font-size:.78rem;color:#a9bbd2; }
+.nabra-prayer-list { list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem; }
+.nabra-prayer-list li { display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:.4rem;align-items:center;padding:.42rem .5rem;border-radius:.7rem;background:#ffffff06;border:1px solid #ffffff0a;transition:background-color .2s ease; }
+.nabra-prayer-icon { grid-row:1 / span 2;display:grid;place-items:center;color:#8fa6bf; }
+.nabra-prayer-icon svg { inline-size:18px;block-size:18px; }
+.nabra-prayer-cell-name { font-size:.74rem;color:#c8dbe9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.nabra-prayer-list time { font-size:.86rem;font-weight:600;font-variant-numeric:tabular-nums;color:#e9f2fb;text-align:start; }
+.nabra-prayer-list li.is-past { opacity:.5; }
+.nabra-prayer-list li.is-sunrise { background:transparent;border-style:dashed;border-color:#ffffff12; }
+.nabra-prayer-list li.is-sunrise .nabra-prayer-cell-name { font-style:italic; }
+.nabra-prayer-list li.is-next { background:linear-gradient(180deg,#2a5c4c66,#214a3e66);border-color:#3b9377aa;box-shadow:0 0 0 1px #3b937733 inset; }
+.nabra-prayer-list li.is-next .nabra-prayer-icon,.nabra-prayer-list li.is-next .nabra-prayer-cell-name { color:var(--mint-soft); }
+.nabra-prayer-card > footer { display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-block-start:.55rem; }
+.nabra-prayer-card > footer small { font-size:.66rem;color:#7f95ae; }
+.nabra-prayer-card.is-due .nabra-prayer-name { color:var(--mint-soft); }
+.recitation-assistant-message-model.is-revealing .nabra-prayer-card { display:none; }
+@media(max-width:380px) {
+  .nabra-prayer-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .nabra-prayer-dial { inline-size:6rem;block-size:6rem; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .nabra-prayer-card { animation:nabraCardIn .45s cubic-bezier(.22,1,.36,1) both; }
+  .nabra-prayer-list li { animation:nabraBlockIn .35s ease-out both; }
+  .nabra-prayer-list li:nth-child(2){animation-delay:.04s} .nabra-prayer-list li:nth-child(3){animation-delay:.08s}
+  .nabra-prayer-list li:nth-child(4){animation-delay:.12s} .nabra-prayer-list li:nth-child(5){animation-delay:.16s} .nabra-prayer-list li:nth-child(6){animation-delay:.2s}
+  .nabra-prayer-card.is-due .nabra-prayer-ring .value { animation:nabraDuePulse 1.6s ease-in-out infinite; }
+}
+@media(prefers-reduced-motion:reduce) { .nabra-prayer-ring .value { transition:none; } }
+@keyframes nabraCardIn { from { opacity:0;transform:translateY(6px) scale(.985); } to { opacity:1;transform:none; } }
+@keyframes nabraDuePulse { 0%,100% { opacity:1; } 50% { opacity:.45; } }
