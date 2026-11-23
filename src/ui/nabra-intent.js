@@ -31,7 +31,7 @@
   };
   for (const k of Object.keys(unitWords)) unitWords[k] = lexNorm(unitWords[k]);
   const unitAlternation = Object.values(unitWords).join('|');
-  const unitRe = new RegExp(L + '(?:[وفبل])?(' + Object.entries(unitWords).map(([u, w]) => '(?<' + u + '>' + w + ')').join('|') + ')' + R, 'giu');
+  const unitRe = new RegExp(L + '(?:[وفب]?لل|[وفبل])?(' + Object.entries(unitWords).map(([u, w]) => '(?<' + u + '>' + w + ')').join('|') + ')' + R, 'giu');
   const COUNT_NOUN = lexNorm("مرات|مره|times?|x|fois|kez|kere|defa|kat|بار|دفعه|دفعہ|বার|kali");
   const WORD_NUM = {
     1: 'واحده|واحد|one|une|un|bir|ایک|এক|satu|sekali', 2: 'اثنتين|اثنين|two|deux|iki|دو|দুই|dua', 3: 'ثلاث|ثلاثه|three|trois|üç|uc|تین|তিন|tiga',
@@ -41,7 +41,7 @@
   const ORDINAL = { 1: 'الاول|الاولي|اول|first|premier|premiere|première|ilk|birinci|پہلا|پہلی|পহলা|প্রথম|pertama', 2: 'الثاني|الثانيه|second|deuxieme|deuxième|ikinci|دوسرا|دوسری|দ্বিতীয়|kedua', 3: 'الثالث|الثالثه|third|troisieme|troisième|üçüncü|ucuncu|تیسرا|تیسری|তৃতীয়|ketiga', 4: 'الرابع|الرابعه|fourth|quatrieme|dördüncü|چوتھا|চতুর্থ|keempat', 5: 'الخامس|الخامسه|fifth|cinquieme|beşinci|پانچواں|পঞ্চম|kelima' };
   const RANGE_SEP = lexNorm("\\s*(?:\\.\\.\\.?|-|–|—|~|to|till|until|through|thru|الي|حتي|a|à|au|jusqu'?(?:a|à|au)|'?(?:den|dan|ten|tan)|سے|থেকে|sampai|hingga|s/d)\\s*");
   const WORDS = {
-    repeat: "كرر|اعد|اعاده|تكرار|يكرر|ردد|repeat|repeats|repeating|loop|replay|répète|repete|répéter|repeter|rejoue|tekrarla\\p{L}*|tekrar|دہرائیں|دہراؤ|دوہرائیں|دہرا\\S*|পুনরাবৃত্তি|রিপিট|ulangi|ulang|ulangkan",
+    repeat: "كرر|تكرر|نكرر|اكرر|كرري|كرروا|يعيد|تعيد|اعد|اعاده|تكرار|يكرر|ردد|repeat|repeats|repeating|loop|replay|répète|repete|répéter|repeter|rejoue|tekrarla\\p{L}*|tekrar|دہرائیں|دہراؤ|دوہرائیں|دہرا\\S*|পুনরাবৃত্তি|রিপিট|ulangi|ulang|ulangkan",
     each: "كل|لكل|each|every|chaque|tous les|her|ہر|প্রতিটি|প্রত্যেক|setiap|masing",
     block: "المقطع|مقطع|كمقطع|ككتله|كتله|متتاليه|متتاليتين|together|as a block|as one|block|passage|ensemble|bloc|blok|birlikte|ایک ساتھ|একসাথে|bersama|sekaligus",
     wird: "الورد|ورد|وردي|wird|vird|ورد|ওয়ার্দ|উইর্দ",
@@ -124,6 +124,11 @@
     if (m) return { from: Number(m[1]), to: null };
     m = new RegExp('(?:' + WORDS.firstN + ')\\s*(\\d+)\\s*$', 'iu').exec(head);
     if (m) return { from: 1, to: Number(m[1]), firstN: true };
+    // "أول تسع آيات", "first three pages": number word after the 'first' word.
+    for (const [value, words] of Object.entries(WORD_NUM)) {
+      if (Number(value) < 2) continue;
+      if (new RegExp('(?:' + WORDS.firstN + ')\\s*(?:' + words + ')\\s*$', 'iu').test(head)) return { from: 1, to: Number(value), firstN: true };
+    }
     if (new RegExp('(?:' + LAST + ')\\s*$', 'iu').test(head)) return { from: -1, to: null, ordinal: true };
     for (const [value, words] of Object.entries(ORDINAL)) if (new RegExp('(?:' + words + ')\\s*$', 'iu').test(head)) return { from: Number(value), to: null, ordinal: true };
     return null;

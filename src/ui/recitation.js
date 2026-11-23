@@ -670,7 +670,7 @@
               request:'Return ONE valid JSON object only. For code use {"action":"repair","code":"..."}; escape newlines in JSON strings. No Markdown fences around JSON. Preserve the requested meaning and values; do not execute anything.'})});
             continue;
           }
-          const answer=result?.answer;if(!answer||typeof answer!=='object')throw Error('INVALID_RESPONSE');
+          let answer=result?.answer;if(!answer||typeof answer!=='object')throw Error('INVALID_RESPONSE');
           recordEvent('model_response',{answer,runtimeContext:result.runtimeContext,providerId:result.providerId||assistantProviderId,model:result.model||assistantProviderModel,raw:result.rawResponse,contextUsage:result.contextUsage,seconds:result.seconds,includedHistoryMessages:Math.min(32,assistantHistory.length),totalHistoryMessages:assistantHistory.length});
           assistantHistory.push({role:'assistant',content:JSON.stringify(answer)});
           if(answer.action==='tool_call') {
@@ -682,6 +682,11 @@
             recordEvent('tool_result',{name:tool,result:output});
             assistantHistory.push({role:'user',content:JSON.stringify({tool_result:output})});
             continue;
+          }
+          // Some providers attach code to a text reply ({action:'reply',code}); never drop it: validate and show it as code.
+          if(!['compile','repair','tool_call'].includes(answer.action)&&typeof answer.code==='string'&&answer.code.trim()){
+            if(typeof recordEvent==='function')recordEvent('code_in_non_compile_reply',{originalAction:answer.action});
+            answer={...answer,action:'compile'};   // a copy: the recorded raw answer keeps its original action
           }
           if(['compile','repair'].includes(answer.action)) {
             const validation=await assistantTools.invoke('validate_recitation_code',{code:answer.code});
