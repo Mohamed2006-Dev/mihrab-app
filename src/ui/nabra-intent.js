@@ -16,14 +16,14 @@
       .replace(/[০-৯]/g, d => String(d.charCodeAt(0) - 0x9E6))
       .replace(/[،؛]/g, ',').replace(/[’‘`´]/g, "'").toLowerCase().replace(/\s+/g, ' ').trim();
   }
-  const nameKey = s => normalize(s).replace(/^(al|an|ar|as|at|ad|az|ash|adh)[-\s']+/u, '').replace(/^ال/u, '').replace(/[-\s'.]/g, '');
+  const nameKey = s => normalize(s).replace(/^(al|an|ar|as|at|ad|az|ash|adh)[-\s']+/u, '').replace(/^ال/u, '').replace(/[-\s'.]/g, '').replace(/ah$/u, 'a');   // Qiyamah ~ Qiyama
 
   // ---------- lexicon (normalized forms) ----------
   const lexNorm = p => p.replace(/[أإآٱ]/g, 'ا').replace(/ک/g, 'ك').replace(/[یىےۓ]/g, 'ي').replace(/[ہۃة]/g, 'ه');
   const L = '(?<![\\p{L}\\p{N}])', R = '(?![\\p{L}])';
   const unitWords = {
     ayah: "ايات|ايه|اية|الايات|الايه|لايه|ayahs?|ayat|ayet\\p{L}*|verses?|versets?|آیات|آیت|ایت|আয়াত\\S*",
-    surah: "سوره|السوره|سورت|سورہ|suras?|surahs?|surat|sourates?|sure\\p{L}*|chapter|সূরা\\S*",
+    surah: "سوره|السوره|سورت|سورہ|সুরা\\S*|suras?|surahs?|surat|sourates?|sure\\p{L}*|chapter|সূরা\\S*",
     page: "صفحات|صفحه|الصفحه|الصفحات|صفحہ|pages?|sayfa\\p{L}*|halaman|পৃষ্ঠা\\S*",
     rub: "ارباع|ربع|الربع|rub'?|roub'?|quarter|quart|seperempat|রুব\\S*",
     hizb: "احزاب|حزب|الحزب|hizb|hizib|হিযব\\S*",
@@ -38,8 +38,11 @@
     4: 'اربع|اربعه|four|quatre|dört|dort|چار|চার|empat', 5: 'خمس|خمسه|five|cinq|beş|bes|پانچ|পাঁচ|lima', 6: 'ست|سته|six|altı|alti|چھ|ছয়|enam',
     7: 'سبع|سبعه|seven|sept|yedi|سات|সাত|tujuh', 8: 'ثماني|ثمان|eight|huit|sekiz|آٹھ|আট|delapan', 9: 'تسع|تسعه|nine|neuf|dokuz|نو|নয়|sembilan', 10: 'عشر|عشره|ten|dix|on|دس|দশ|sepuluh'
   };
-  const ORDINAL = { 1: 'الاول|الاولي|اول|first|premier|premiere|première|ilk|birinci|پہلا|پہلی|পহলা|প্রথম|pertama', 2: 'الثاني|الثانيه|second|deuxieme|deuxième|ikinci|دوسرا|دوسری|দ্বিতীয়|kedua', 3: 'الثالث|الثالثه|third|troisieme|troisième|üçüncü|ucuncu|تیسرا|تیسری|তৃতীয়|ketiga', 4: 'الرابع|الرابعه|fourth|quatrieme|dördüncü|چوتھا|চতুর্থ|keempat', 5: 'الخامس|الخامسه|fifth|cinquieme|beşinci|پانچواں|পঞ্চম|kelima' };
-  const RANGE_SEP = lexNorm("\\s*(?:\\.\\.\\.?|-|–|—|~|to|till|until|through|thru|الي|حتي|a|à|au|jusqu'?(?:a|à|au)|'?(?:den|dan|ten|tan)|سے|থেকে|sampai|hingga|s/d)\\s*");
+  const ORDINAL = { 1: 'الاول|الاولي|اول|first|premier|premiere|première|ilk|birinci|پہلا|پہلی|পহলা|প্রথম|pertama', 2: 'الثاني|الثانيه|second|deuxieme|deuxième|ikinci|دوسرا|دوسری|দ্বিতীয়|kedua', 3: 'الثالث|الثالثه|third|troisieme|troisième|üçüncü|ucuncu|تیسرا|تیسری|তৃতীয়|ketiga', 4: 'الرابع|الرابعه|fourth|quatrieme|dördüncü|چوتھا|চতুর্থ|keempat', 5: 'الخامس|الخامسه|fifth|cinquieme|cinquième|beşinci|پانچواں|পঞ্চম|kelima',
+    6: 'السادس|السادسه|sixth|sixieme|sixième|altıncı|altinci|چھٹا|چھٹی|ষষ্ঠ|keenam', 7: 'السابع|السابعه|seventh|septieme|septième|yedinci|ساتواں|ساتویں|সপ্তম|ketujuh',
+    8: 'الثامن|الثامنه|eighth|huitieme|huitième|sekizinci|آٹھواں|آٹھویں|অষ্টম|kedelapan', 9: 'التاسع|التاسعه|ninth|neuvieme|neuvième|dokuzuncu|نواں|نویں|নবম|kesembilan',
+    10: 'العاشر|العاشره|tenth|dixieme|dixième|onuncu|دسواں|دسویں|দশম|kesepuluh' };
+  const RANGE_SEP = lexNorm("\\s*(?:\\.\\.\\.?|-|–|—|~|to|till|until|through|thru|ile|لحد|لغايه|لغايت|لين|ل(?=\\s*\\d)|الي|حتي|a|à|au|jusqu'?(?:a|à|au)|'?(?:den|dan|ten|tan)|سے|থেকে|sampai|hingga|s/d)\\s*");
   const WORDS = {
     repeat: "كرر|تكرر|نكرر|اكرر|كرري|كرروا|يعيد|تعيد|اعد|اعاده|تكرار|يكرر|ردد|repeat|repeats|repeating|loop|replay|répète|repete|répéter|repeter|rejoue|tekrarla\\p{L}*|tekrar|دہرائیں|دہراؤ|دوہرائیں|دہرا\\S*|পুনরাবৃত্তি|রিপিট|ulangi|ulang|ulangkan",
     each: "كل|لكل|each|every|chaque|tous les|her|ہر|প্রতিটি|প্রত্যেক|setiap|masing",
@@ -109,6 +112,9 @@
   const LAST = lexNorm('الاخير|الاخيره|last|dernier|derniere|dernière|sonuncu|son|آخری|শেষ|terakhir');
   function numbersAfter(n, end) {
     const tail = n.slice(end, end + 48);
+    // "suresi 2-7. ayetler", "suresinin 2 ile 7. ayetleri": a range (with optional ordinal dot) before another unit word
+    // belongs to that unit, never to this one.
+    if (new RegExp('^\\s*' + FILLER + '\\d+(?:' + RANGE_SEP + '\\d+)?\\s*\\.?\\s*(?:[وفبل])?(?:' + unitAlternation + ')(?![\\p{L}])', 'iu').test(tail)) return null;
     let m = new RegExp('^\\s*' + FILLER + '(\\d+)(?:' + RANGE_SEP + '(?:(?:' + unitAlternation + ')\\s*)?(\\d+))?(?![\\d.])(?!\\s*(?:' + COUNT_NOUN + ')(?![\\p{L}]))', 'iu').exec(tail);
     // Numbers directly followed by another unit word belong to THAT unit ("Meâric suresi 2-7 ayetlerini").
     if (m && new RegExp('^\\s*(?:[وفبل])?(?:' + unitAlternation + ')(?![\\p{L}])', 'iu').test(tail.slice(m[0].length))) m = null;
@@ -116,7 +122,14 @@
     if ((m = new RegExp('^\\s*(?:' + LAST + ')' + R, 'iu').exec(tail))) return { from: -1, to: null, consumed: m[0].length, ordinal: true };
     for (const [value, words] of Object.entries(ORDINAL)) {
       m = new RegExp('^\\s*(?:' + words + ')' + R, 'iu').exec(tail);
-      if (m) return { from: Number(value), to: null, consumed: m[0].length, ordinal: true };
+      if (!m) continue;
+      // Ordinal range: "الربع الرابع إلى السادس", "the fourth to the sixth page".
+      const rest = tail.slice(m[0].length);
+      for (const [toValue, toWords] of Object.entries(ORDINAL)) {
+        const r2 = new RegExp('^' + RANGE_SEP + '(?:(?:' + unitAlternation + ')\\s*)?(?:the\\s+|le\\s+|la\\s+)?(?:' + toWords + ')' + R, 'iu').exec(rest);
+        if (r2 && Number(toValue) > Number(value)) return { from: Number(value), to: Number(toValue), consumed: m[0].length + r2[0].length, ordinal: true };
+      }
+      return { from: Number(value), to: null, consumed: m[0].length, ordinal: true };
     }
     return null;
   }
@@ -134,6 +147,10 @@
       if (new RegExp('(?:' + WORDS.firstN + ')\\s*(?:' + words + ')\\s*$', 'iu').test(head)) return { from: 1, to: Number(value), firstN: true };
     }
     if (new RegExp('(?:' + LAST + ')\\s*$', 'iu').test(head)) return { from: -1, to: null, ordinal: true };
+    // Ordinal range before the unit: "the fourth to the sixth page".
+    for (const [value, words] of Object.entries(ORDINAL))
+      for (const [toValue, toWords] of Object.entries(ORDINAL))
+        if (Number(toValue) > Number(value) && new RegExp('(?:' + words + ')' + RANGE_SEP + '(?:the\\s+|le\\s+|la\\s+)?(?:' + toWords + ')\\s*$', 'iu').test(head)) return { from: Number(value), to: Number(toValue), ordinal: true };
     for (const [value, words] of Object.entries(ORDINAL)) if (new RegExp('(?:' + words + ')\\s*$', 'iu').test(head)) return { from: Number(value), to: null, ordinal: true };
     return null;
   }
@@ -205,8 +222,11 @@
   }
 
   // 'each/كل' counts only when it qualifies the ayah word ('كل آية', 'every verse') or the count ('each twice').
+  // "One by one / separately / verse by verse" style adverbs, and 'each' placed after the count ("5 times each").
+  const EACH_ADVERB = lexNorm('على حده|كل واحده على حده|واحده واحده|وحده وحده|الواحده تلو الاخري|منفرده|one by one|separately|individually|verse by verse|ayah by ayah|times each|each time|un par un|une par une|verset par verset|séparément|separement|individuellement|chacun des|chacune des|chacun|teker teker|ayrı ayrı|ayri ayri|tek tek|her biri|her birini|ایک ایک کر کے|الگ الگ|ہر ایک|আলাদা আলাদা|একে একে|প্রত্যেকটি|প্রতিটি|প্রত্যেক|satu per satu|satu-satu|per ayat|tiap-tiap|tiap|masing-masing|setiap ayat');
   function eachApplies(n) {
     if (has(n, 'block')) return false;
+    if (new RegExp(L + '(?:' + EACH_ADVERB + ')' + R, 'iu').test(n)) return true;
     const each = '(?:' + WORDS.each + ')', ayah = '(?:' + unitWords.ayah + ')';
     return new RegExp(L + '(?:[وفبل])?' + each + '\\s+(?:\\p{L}+\\s+)?' + ayah + R, 'iu').test(n)
       || new RegExp(L + each + '(?:\\s+(?:one|of them|منها|واحده|biri|un|ek|satu))?\\s*(?:\\d+|' + Object.values(WORD_NUM).join('|') + '|مرتين|twice|thrice|once)', 'iu').test(n);
@@ -228,6 +248,7 @@
       const s = all.find(x => x.unit === 'surah');
       ir.bounds = { surah: s.surahAbs ? { abs: s.surahAbs } : { num: s.from }, from: ayahAll.from, to: ayahAll.to };
       ir.rules.push({ op: 'repeat', each: true, all: true, unit: 'ayah', count: count?.value ?? null });
+      if (unusedNumbers(n, ir).length) return { understood: false, reason: 'unused_number', n };
       return finish(ir);
     }
     for (const part of clauses(n)) {
@@ -235,6 +256,7 @@
       if (result) return result;   // a clause that could not be understood
     }
     if (!ir.rules.length && speed === null) return { understood: false, reason: 'no_target', n };
+    if (unusedNumbers(n, ir).length) return { understood: false, reason: 'unused_number', n };
     return finish(ir);
   }
 
@@ -294,6 +316,21 @@
         each: (t?.unit || 'ayah') === 'ayah' && (wantsEach || has(n, 'between')), all: !t || t.from === null, container: c ? { unit: c.unit, from: c.from, surahAbs: c.surahAbs || null } : null, seconds: d.seconds });
     }
     return null;
+  }
+  // Safety: every number the user wrote must end up in the IR (target, range, container, count, pause, speed, bounds).
+  // A number left over means part of the request was not understood (e.g. an unknown dialect range word) -> ask.
+  function unusedNumbers(n, ir) {
+    const left = [...n.matchAll(/(?<![\d.])\d+(?:[.,]\d+)?(?![\d])/g)].map(m => Number(m[0].replace(',', '.')));
+    const take = v => { const i = left.indexOf(v); if (i >= 0) { left.splice(i, 1); return true; } return false; };
+    for (const r of ir.rules) {
+      for (const v of [r.from, r.to, r.container?.from, r.count]) if (Number.isFinite(v) && v > 0) take(v);
+      if (Number.isFinite(r.seconds)) take(r.seconds) || take(r.seconds / 60);
+    }
+    if (Number.isFinite(ir.speed)) take(ir.speed);
+    if (ir.bounds) for (const v of [ir.bounds.from, ir.bounds.to, ir.bounds.surah?.num]) if (Number.isFinite(v)) take(v);
+    // The same unit number repeated ("... page 5, only the part inside page 5") is not an extra number.
+    const used = new Set(ir.rules.flatMap(r => [r.from, r.to, r.container?.from]).filter(Number.isFinite));
+    return left.filter(v => !(used.has(v) && new RegExp('(?:' + unitAlternation + ')\\s*' + v + '(?![\\d])', 'iu').test(n)));
   }
   function finish(ir) {
     for (const r of ir.rules) if (r.op === 'repeat' && r.count === null) ir.missing.push('count');
