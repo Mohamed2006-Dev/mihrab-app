@@ -790,3 +790,13 @@
 }
 html[data-a11y-font='clear'] #quran-reader-dialog .recitation-assistant :is(.recitation-assistant-messages,.recitation-assistant-compose textarea) { font-family:var(--font-family-base); }
 #quran-reader-dialog .recitation-assistant-message-model .recitation-assistant-reply-body { color:#e6eef8; }
+
+/* ---- Nabra in-chat failure message (replaces the bottom notice for failed replies) ---- */
+.recitation-assistant-message-error { display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;align-self:stretch;padding:.55rem .7rem;border:1px solid #6b3a44;border-radius:.8rem;background:linear-gradient(180deg,#3a1f2655,#2a172055);color:#f3d9de;font-size:.86rem;line-height:1.6; }
+.recitation-assistant-message-error p { margin:0;flex:1 1 12rem; }
+.recitation-assistant-error-icon { display:grid;place-items:center;flex:none;color:#ff9fae; }
+.recitation-assistant-error-icon svg { inline-size:18px;block-size:18px; }
+#quran-reader-dialog .recitation-assistant .recitation-assistant-retry { display:inline-flex;align-items:center;gap:.35rem;flex:none;padding:.3rem .65rem;border:1px solid #8a4a56;border-radius:999px;background:transparent;color:#ffd5dc;font:inherit;font-size:.78rem;cursor:pointer; }
+#quran-reader-dialog .recitation-assistant .recitation-assistant-retry svg { inline-size:15px;block-size:15px; }
+@media(hover:hover) { #quran-reader-dialog .recitation-assistant .recitation-assistant-retry:hover { background:#ff9fae1f;border-color:#ff9fae; } }
+@media(prefers-reduced-motion:no-preference) { .recitation-assistant-message-error { animation:nabraBlockIn .3s ease-out both; } }

@@ -1,4 +1,6 @@
 (() => {
+  // Deterministic Nabra request engine, shared with the phone; loaded beside this file without touching index.html.
+  if (!window.MihrabNabraIntent && document.currentScript?.src) { const engine = document.createElement('script'); engine.src = new URL('nabra-intent.js', document.currentScript.src).href; document.head.append(engine); }
   const langs = {
     ar: ['استماع','إعدادات التلاوة','تحميل التلاوة','من آية','إلى آية','تكرار النطاق','تكرار الآية','حسب طول الآية','السرعة','أوامر التكرار','نظّف الحزمة بعد 12 ساعة','تعذر تحميل التلاوة','أوامر غير صالحة','تشغيل','إيقاف مؤقت'],
     en: ['Listen','Recitation settings','Download recitation','First verse','Last verse','Range repeats','Verse repeats','By verse length','Speed','Repeat rules','Delete package after 12 hours','Unable to load recitation','Invalid repeat rules','Play','Pause'],
@@ -490,11 +492,44 @@
       requestAnimationFrame(() => log.scrollTo({ top: log.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
       const prayerLanguage=typeof window.mihrabApi?.getPrayerTimes==='function'?prayerQuestionLanguage(requestText):null;
       if(prayerLanguage){answerPrayerTimes(requestText,prayerLanguage);return;}
-      if(typeof window.mihrabApi?.chatWithNabra==='function') {
-        sendToNabra(requestText, message);
-        return;
+      routeAssistantRequest(requestText, message);
+    });
+
+    // ---- Request routing: prayer times (engine data) -> deterministic code/plan path -> language model -> preview ----
+    const failurePhrases={
+      ar:['تعذّر إكمال الرد هذه المرة. حاول مرة أخرى.','إعادة المحاولة'],en:['Nabra couldn’t finish this reply. Please try again.','Try again'],
+      fr:['Nabra n’a pas pu terminer cette réponse. Réessayez.','Réessayer'],tr:['Nabra bu yanıtı tamamlayamadı. Lütfen tekrar deneyin.','Tekrar dene'],
+      ur:['نبرہ یہ جواب مکمل نہ کر سکا۔ دوبارہ کوشش کریں۔','دوبارہ کوشش کریں'],bn:['নাবরা এই উত্তরটি সম্পূর্ণ করতে পারেনি। আবার চেষ্টা করুন।','আবার চেষ্টা করুন'],
+      id:['Nabra tidak dapat menyelesaikan jawaban ini. Silakan coba lagi.','Coba lagi']
+    };
+    // A failed reply is shown inside the chat, in the app language, with a retry; the technical code stays in diagnostics.
+    function appendAssistantError(detail,requestText,userMessage){
+      setAssistantGenerating(false);
+      assistantNotice.hidden=true;delete assistantNotice.dataset.errorDetail;
+      const lang=(document.documentElement.lang||'ar').split('-')[0],[text,retry]=failurePhrases[lang]||failurePhrases.en;
+      if(typeof recordEvent==='function')recordEvent('reply_failed',{code:detail||null});
+      if(typeof recordConversation==='function')recordConversation('error',text+(detail?' ('+detail+')':''));
+      const row=document.createElement('div');row.className='recitation-assistant-message recitation-assistant-message-error';row.dir=['ar','ur'].includes(lang)?'rtl':'ltr';row.setAttribute('role','status');
+      const icon=document.createElement('span');icon.className='recitation-assistant-error-icon';icon.innerHTML=svg('<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5m0 3.2v.1"/>');
+      const body=document.createElement('p');body.textContent=text;
+      row.append(icon,body);
+      if(requestText&&userMessage?.isConnected){
+        const button=document.createElement('button');button.type='button';button.className='recitation-assistant-retry';
+        button.innerHTML=svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>');button.append(document.createTextNode(retry));
+        button.addEventListener('click',()=>{
+          if(assistantBusy)return;
+          const index=Number(userMessage.dataset.historyIndex);
+          if(userMessage.dataset.historySession===String(assistantHistorySessionId)&&Number.isInteger(index))assistantHistory=assistantHistory.slice(0,index);
+          let next=userMessage.nextElementSibling;while(next){const following=next.nextElementSibling;next.remove();next=following;}
+          routeAssistantRequest(requestText,userMessage);
+        });
+        row.append(button);
       }
-      // Explicit animation preview while the real model is not connected.
+      assistant.querySelector('.recitation-assistant-empty').hidden=true;
+      const log=assistant.querySelector('[role=log]');log.append(row);log.scrollTop=log.scrollHeight;
+    }
+    function showDisconnectedPreview(){
+      const log=assistant.querySelector('[role=log]');
       setAssistantGenerating(false);
       const preview=document.createElement('div');
       preview.className='recitation-assistant-response-preview';
@@ -509,7 +544,70 @@
       assistantNotice.textContent = assistantText('unavailable');
       assistantNotice.hidden = false;
       assistantInput.focus({ preventScroll: true });
-    });
+    }
+    async function routeAssistantRequest(requestText,userMessage){
+      // "/model ..." sends the request straight to the language model (useful with raw diagnostics).
+      const forceModel=/^\/model\s+/i.test(requestText),text=forceModel?requestText.replace(/^\/model\s+/i,''):requestText;
+      if(!forceModel&&await answerDeterministic(text,userMessage))return;
+      if(typeof window.mihrabApi?.chatWithNabra==='function'){sendToNabra(text,userMessage);return;}
+      showDisconnectedPreview();
+    }
+
+    // Deterministic path: no language model. Code is generated from a typed intent and checked by the real parser;
+    // missing or ambiguous values become a short question; the pending question is tied to this Wird session.
+    let nabraPending=null;
+    const engineValidate=async code=>{
+      const result=await assistantTools.invoke('validate_recitation_code',{code});
+      return result.ok&&result.data?.valid?{valid:true}:{valid:false,diagnostic:result.data?.diagnostic||result.error?.message||''};
+    };
+    async function answerDeterministic(requestText,userMessage){
+      const engine=window.MihrabNabraIntent;if(!engine||!assistantTools)return false;
+      const scope=assistantScope();if(!scope?.available)return false;
+      const uiLanguage=(document.documentElement.lang||'ar').split('-')[0];
+      let reply;
+      try{reply=await engine.respond(requestText,{scope,validate:engineValidate,pending:nabraPending,uiLanguage});}
+      catch(error){console.error(error);return false;}
+      if(!reply)return false;
+      nabraPending=reply.pending||null;
+      await renderDeterministic(reply,requestText,userMessage);
+      return true;
+    }
+    async function renderDeterministic(reply,requestText,userMessage){
+      const engine=window.MihrabNabraIntent,currentSessionId=context()?.identity;
+      if(assistantHistorySessionId!==currentSessionId){assistantHistory=[];assistantHistorySessionId=currentSessionId;}
+      if(userMessage){userMessage.dataset.historyIndex=String(assistantHistory.length);userMessage.dataset.historySession=String(currentSessionId);}
+      let message=reply.message,code=reply.code||null;
+      if(reply.kind==='plan'){
+        const out=await assistantTools.invoke('propose_recitation_plan',reply.args);
+        if(!out.ok){message=engine.say(reply.lang,'invalid',{diagnostic:out.error?.message||''});code=null;}
+        else{code=out.data.code;message=reply.header;}
+      }
+      const draftBefore=codeInput.value,identity=context()?.identity;
+      const applyHandler=code?async()=>{
+        if(codeInput.value!==draftBefore||context()?.identity!==identity){assistantNotice.textContent=assistantText('draftChanged');assistantNotice.hidden=false;return false;}
+        const checked=await assistantTools.invoke('validate_recitation_code',{code});
+        if(!checked.ok||!checked.data?.valid){assistantNotice.textContent=assistantText('invalidCode');assistantNotice.hidden=false;return false;}
+        codeInput.value=code;codeInput.dispatchEvent(new Event('input',{bubbles:true}));return true;
+      }:undefined;
+      const text=code?message+'\n\n```dsl\n'+code+'\n```':message;
+      appendAssistantReply({message:text,applyCode:code||undefined,applyHandler,suggestions:(reply.suggestions||[]).filter(s=>s.prompt),reveal:true});
+      const row=assistant.querySelector('[role=log]').lastElementChild;
+      for(const option of (reply.suggestions||[]).filter(s=>s.alternative)){
+        let box=row.querySelector('.recitation-assistant-suggestions');
+        if(!box){box=document.createElement('div');box.className='recitation-assistant-suggestions';row.querySelector('.recitation-assistant-message-actions')?.before(box);}
+        const button=document.createElement('button');button.type='button';button.textContent=option.label;button.dir='auto';
+        button.addEventListener('click',async()=>{
+          if(assistantBusy)return;
+          const user=document.createElement('div');user.className='recitation-assistant-message recitation-assistant-message-user';user.dir='auto';decorateUserMessage(user,option.label);
+          assistant.querySelector('[role=log]').append(user);
+          const alt=await engine.fromIR(option.alternative,{scope:assistantScope(),validate:engineValidate},reply.lang);
+          nabraPending=alt.pending||null;await renderDeterministic(alt,option.label,user);
+        });
+        box.append(button);
+      }
+      if(typeof recordEvent==='function')recordEvent('deterministic_reply',{kind:reply.kind,engine:engine.version,language:reply.lang,code,ir:reply.ir||null,planArgs:reply.args||null,model:null});
+      assistantHistory.push({role:'user',content:requestText},{role:'assistant',content:JSON.stringify({action:code?'compile':reply.kind==='clarify'?'clarify':'reply',message,code:code||undefined,source:'deterministic_engine'})});
+    }
 
     function cancelAssistantRequest(clearHistory) {
       assistantEpoch++;assistantBusy=false;
@@ -619,9 +717,7 @@
         throw Error('TOOL_LIMIT');
       } catch(error) {
         if(epoch!==assistantEpoch)return;
-        setAssistantGenerating(false);
-        assistantNotice.dataset.messageKey='failed';assistantNotice.dataset.errorDetail=' ('+(String(error.message).match(/(?:PROVIDER_[A-Z0-9_]+|API_KEY_REQUIRED|INVALID_[A-Z_]+|CANCELLED)/)?.[0]||'REQUEST_FAILED')+')';assistantNotice.textContent=assistantText('failed')+assistantNotice.dataset.errorDetail;assistantNotice.hidden=false;
-        recordConversation('error',assistantNotice.textContent);
+        appendAssistantError(String(error?.message||'').match(/(?:PROVIDER_[A-Z0-9_]+|API_KEY_REQUIRED|INVALID_[A-Z_]+|CONTEXT_TOO_LONG|TOOL_LIMIT|BUSY|MODEL_NOT_CONFIGURED|CANCELLED)/)?.[0]||'REQUEST_FAILED',requestText,userMessage);
       } finally {
         if(epoch===assistantEpoch){assistantBusy=false;setAssistantGenerating(false);assistantSend.disabled=!assistantInput.value.trim();syncAssistant();}
       }
@@ -843,7 +939,7 @@
         // Restore plain text nodes so copy, selection and screen readers see normal content.
         setTimeout(()=>{
           if(!row.isConnected)return;
-          row.querySelectorAll('.nabra-packet').forEach(span=>span.replaceWith(span.textContent));
+          row.querySelectorAll('.nabra-packet').forEach(span=>span.replaceWith(...span.childNodes));
           body.normalize();blocks.forEach(b=>b.classList.remove('is-awaiting'));row.classList.remove('is-revealing');settleEmblem(emblem);
         },260);
       }
