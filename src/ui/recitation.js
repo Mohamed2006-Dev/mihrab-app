@@ -1,0 +1,2158 @@
+(() => {
+  const langs = {
+    ar: ['استماع','إعدادات التلاوة','تحميل التلاوة','من آية','إلى آية','تكرار النطاق','تكرار الآية','حسب طول الآية','السرعة','أوامر التكرار','نظّف الحزمة بعد 12 ساعة','تعذر تحميل التلاوة','أوامر غير صالحة','تشغيل','إيقاف مؤقت'],
+    en: ['Listen','Recitation settings','Download recitation','First verse','Last verse','Range repeats','Verse repeats','By verse length','Speed','Repeat rules','Delete package after 12 hours','Unable to load recitation','Invalid repeat rules','Play','Pause'],
+    fr: ['Écouter','Réglages de récitation','Télécharger la récitation','Premier verset','Dernier verset','Répétitions du passage','Répétitions par verset','Selon la longueur','Vitesse','Règles de répétition','Supprimer après 12 heures','Impossible de charger la récitation','Règles non valides','Lire','Pause'],
+    tr: ['Dinle','Tilavet ayarları','Tilaveti indir','İlk ayet','Son ayet','Aralık tekrarı','Ayet tekrarı','Ayet uzunluğuna göre','Hız','Tekrar kuralları','12 saat sonra sil','Tilavet yüklenemedi','Geçersiz tekrar kuralları','Oynat','Duraklat'],
+    id: ['Dengarkan','Pengaturan tilawah','Unduh tilawah','Ayat awal','Ayat akhir','Pengulangan rentang','Pengulangan ayat','Menurut panjang ayat','Kecepatan','Aturan pengulangan','Hapus setelah 12 jam','Tilawah gagal dimuat','Aturan pengulangan tidak valid','Putar','Jeda'],
+    ur: ['سنیں','تلاوت کی ترتیبات','تلاوت ڈاؤن لوڈ کریں','پہلی آیت','آخری آیت','منتخب حصے کی تکرار','آیت کی تکرار','آیت کی طوالت کے مطابق','رفتار','تکرار کے اصول','۱۲ گھنٹے بعد حذف کریں','تلاوت لوڈ نہیں ہو سکی','تکرار کے اصول درست نہیں','چلائیں','وقفہ'],
+    bn: ['শুনুন','তিলাওয়াতের সেটিংস','তিলাওয়াত ডাউনলোড করুন','প্রথম আয়াত','শেষ আয়াত','অংশের পুনরাবৃত্তি','আয়াতের পুনরাবৃত্তি','আয়াতের দৈর্ঘ্য অনুযায়ী','গতি','পুনরাবৃত্তির নিয়ম','১২ ঘণ্টা পর মুছুন','তিলাওয়াত লোড করা যায়নি','পুনরাবৃত্তির নিয়ম সঠিক নয়','চালান','বিরতি'],
+  };
+  window.createMihrabRecitation = function (surface, context, highlight, manifestUrl) {
+    const root = document.createElement('section');
+    root.className = 'recitation-pilot';
+    root.hidden = true;
+    surface.append(root);
+    const desktopDock = window.matchMedia('(min-width: 850px)');
+    desktopDock.addEventListener('change', () => sync());
+    const svg = body => '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
+    const playIcon = svg('<path d="m8 5 12 7-12 7z" fill="currentColor"/>');
+    const pauseIcon = svg('<path d="M9 5v14m6-14v14" stroke-width="3"/>');
+    const skipIcon = path => svg('<path d="' + path +
+      '"/><text x="12" y="19" text-anchor="middle" font-family="sans-serif" font-size="8" stroke="none" fill="currentColor">5</text>');
+    const replay = skipIcon('M4 10a8 8 0 0 1 15 1M4 5v5h5');
+    const forward = skipIcon('M20 10a8 8 0 0 0-15 1m15-6v5h-5');
+    const speedIcon = svg('<path d="M4 17a8 8 0 1 1 16 0H4Zm8-2 4-5"/>');
+    const terminalIcon = svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/>');
+    const repeatIcon = svg('<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/>');
+    const volumeIcon = svg('<path d="M4 9v6h4l5 4V5L8 9H4zm12 0a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/>');
+    const previousIcon = svg('<path d="M6 5v14m13-14L8 12l11 7z" fill="currentColor"/>');
+    const nextIcon = svg('<path d="M18 5v14M5 5l11 7-11 7z" fill="currentColor"/>');
+    root.innerHTML = '<div class="recitation-meta"><strong></strong><small></small></div>' +
+      '<div class="recitation-transport" dir="ltr"><button type="button" data-chapter="next" disabled>' + nextIcon + '</button>' +
+      '<button type="button" data-skip="5">' + forward + '</button><button type="button" data-listen>' + playIcon + '</button>' +
+      '<button type="button" data-skip="-5">' + replay + '</button><button type="button" data-chapter="previous" disabled>' + previousIcon + '</button></div>' +
+      '<div class="recitation-extras">' +
+      '<button type="button" data-repeat-settings>' + repeatIcon + '</button>' +
+      '<button type="button" data-reconfigure>' + repeatIcon + '</button>' +
+      '<button type="button" data-stop>' + svg('<path d="M6 6h12v12H6z"/>') + '</button>' +
+      '<button type="button" data-dismiss>' + svg('<path d="m6 6 12 12M18 6 6 18"/>') + '</button>' +
+      '<button type="button" data-return-transport hidden>' + playIcon + '</button>' +
+      '<button type="button" data-terminal aria-haspopup="dialog">' + terminalIcon + '</button>' +
+      '<details class="recitation-pop"><summary>' + speedIcon + '</summary><label class="recitation-float" popover="manual"><input name="speed" type="range" min=".75" max="1.5" step=".05" value="1"><bdi>1×</bdi></label></details>' +
+      '<details class="recitation-pop"><summary>' + volumeIcon + '</summary><label class="recitation-float" popover="manual"><input name="volume" type="range" min="0" max="1" step=".01" value="1"><bdi>100%</bdi></label></details></div>' +
+      '<div class="recitation-timeline" dir="ltr"><time>0:00</time><input type="range" name="position" min="0" max="0" step=".05" value="0" disabled><time>0:00</time></div>' +
+      '<output aria-live="polite"></output><dialog class="recitation-confirm"><form method="dialog"><div class="recitation-download-mark">' + svg('<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>') + '</div><header><strong></strong><small></small></header><label><span></span><input type="checkbox" name="cleanup"></label><menu><button value="cancel"></button><button value="download" autofocus></button></menu></form></dialog>' +
+      '<dialog class="recitation-editor"><header><div><strong></strong><button type="button" data-help>?</button></div><button type="button" data-close-editor>×</button></header><div class="recitation-code"><pre aria-hidden="true"></pre><textarea dir="ltr" spellcheck="false" wrap="off"></textarea></div><output aria-live="polite" dir="ltr"></output><footer class="recitation-editor-actions"></footer></dialog>' +
+      '<dialog class="recitation-help"><header><strong></strong><button type="button" data-close-help>×</button></header><nav></nav><article hidden></article><footer></footer></dialog>';
+    const find = selector => root.querySelector(selector);
+    const form = document.createElement('form');
+    form.className = 'recitation-range-setup';
+    root.prepend(form);
+    form.innerHTML = '<div class="recitation-range-endpoints">' +
+      '<button type="button" data-boundary="first" aria-haspopup="dialog"><small></small><strong></strong></button>' +
+      '<button type="button" data-start-audio>' + playIcon + '</button>' +
+      '<button type="button" data-boundary="last" aria-haspopup="dialog"><small></small><strong></strong></button></div>' +
+      '<dialog class="recitation-repeat-dialog"><header><strong></strong><button type="button" data-repeat-close>×</button></header><nav><button type="button" data-repeat-tab="range"></button><button type="button" data-repeat-tab="verse"></button></nav><div class="recitation-repeat-fields"></div></dialog>';
+    const picker = document.createElement('dialog');
+    picker.className = 'recitation-range-picker';
+    picker.innerHTML = '<header><button type="button" data-unit-back hidden>‹</button><strong></strong><button type="button" data-picker-close>×</button></header><nav></nav><div class="recitation-range-results"></div>';
+    root.append(picker);
+    const startButton = form.querySelector('[data-start-audio]');
+    const repeatDialog = form.querySelector('.recitation-repeat-dialog');
+    const countDialog = document.createElement('dialog');
+    countDialog.className = 'recitation-count-dialog';
+    countDialog.innerHTML = '<header><strong></strong><button type="button">×</button></header><div></div>';
+    root.append(countDialog);
+    let repeatTab = 'range';
+    let countTarget;
+    function repeatText(key) { return localized('recitation.' + key, '', key); }
+    function syncRepeats() {
+      if (!form.elements.range) return;
+      repeatDialog.dir = document.documentElement.dir || 'rtl';
+      repeatDialog.querySelector('header strong').textContent = repeatText('repeats');
+      repeatDialog.querySelector('[data-repeat-close]').setAttribute('aria-label', loc('action.close','Close'));
+      repeatDialog.querySelectorAll('[data-repeat-tab]').forEach(button => {
+        button.textContent = repeatText(button.dataset.repeatTab === 'range' ? 'rangeTab' : 'ayahTab');
+        button.setAttribute('aria-pressed', String(button.dataset.repeatTab === repeatTab));
+      });
+      for (const row of repeatDialog.querySelectorAll('[data-repeat-group]')) row.hidden = row.dataset.repeatGroup !== repeatTab;
+      for (const name of ['range','verse']) {
+        const input = form.elements[name];
+        const trigger = repeatDialog.querySelector('[data-count-for="' + name + '"]');
+        trigger.textContent = digits(input.valueAsNumber);
+        trigger.setAttribute('aria-label', repeatText('repeatCount'));
+        trigger.hidden = !matchMedia('(max-width: 849px)').matches;
+        input.hidden = !trigger.hidden;
+        input.closest('label').querySelector('span').textContent = repeatText('repeatCount');
+        form.elements[name + 'Pause'].closest('label').querySelector('span').textContent = repeatText('repeatGap');
+      }
+      const smart = form.elements.smart;
+      smart.disabled = form.elements.verse.valueAsNumber <= 1;
+      if (smart.disabled) smart.checked = false;
+      smart.closest('label').querySelector('span').textContent = repeatText('smartLabel');
+      repeatDialog.querySelector('[data-smart-hint]').textContent = repeatText('smartHint');
+    }
+    repeatDialog.querySelectorAll('[data-repeat-tab]').forEach(button => {
+      button.onclick = () => { repeatTab = button.dataset.repeatTab; syncRepeats(); };
+    });
+    find('[data-repeat-settings]').onclick = () => { syncRepeats(); repeatDialog.showModal(); };
+    repeatDialog.querySelector('[data-repeat-close]').onclick = () => repeatDialog.close();
+    countDialog.querySelector('header button').onclick = () => countDialog.close();
+    function chooseCount(name) {
+      countTarget = name;
+      countDialog.dir = document.documentElement.dir || 'rtl';
+      countDialog.querySelector('strong').textContent = repeatText('chooseCount');
+      countDialog.querySelector('header button').setAttribute('aria-label', loc('action.close','Close'));
+      countDialog.querySelector('div').replaceChildren(...Array.from({length:10},(_,i)=>{
+        const button=document.createElement('button');button.type='button';
+        button.textContent=digits(i+1);button.setAttribute('aria-pressed',String(form.elements[name].valueAsNumber===i+1));
+        button.onclick=()=>{form.elements[countTarget].value=i+1;countDialog.close();syncRepeats();};
+        return button;
+      }));
+      countDialog.showModal();
+    }
+
+    const firstButton = form.querySelector('[data-boundary="first"]');
+    const lastButton = form.querySelector('[data-boundary="last"]');
+    let configuring = true;
+    let dismissed = false;
+    let boundary = 'first';
+    let selectedUnit;
+    const unitKeys = { juz: 'Juz', hizb: 'Hizb', rub: 'Rub', page: 'Page', surah: 'Surah' };
+    const unitOrder = ['juz', 'hizb', 'rub', 'page'];
+    const localized = (key, ar, en, params = {}) => window.mihrabLocale?.has(key)
+      ? window.mihrabLocale.t(key, params)
+      : tr(ar, en).replace(/\{(\w+)\}/g, (_, name) => params[name]);
+    const digits = value => new Intl.NumberFormat(document.documentElement.lang || 'ar', { useGrouping: false }).format(value);
+    const boundaryLabel = side => side === 'first'
+      ? localized('recitation.rangeFrom', 'من', 'From') : localized('recitation.rangeTo', 'إلى', 'To');
+    const unitLabel = unit => localized('recitation.unit' + unitKeys[unit],
+      { juz: 'الأجزاء', hizb: 'الأحزاب', rub: 'الأرباع', page: 'الصفحات', surah: 'السور' }[unit], unitKeys[unit]);
+    const verseLabel = (state, index) => localized('recitation.rangeAyah', '{surah} · الآية {ayah}', '{surah} · Ayah {ayah}', {
+      surah: state.chapterAt(index).name, ayah: digits(state.verseNumber(index)),
+    });
+    const results = picker.querySelector('.recitation-range-results');
+    function pickerButton(label, click) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      const caption = document.createElement('span');
+      caption.className = 'recitation-result-caption';
+      caption.textContent = label;
+      button.append(caption);
+      button.onclick = click;
+      return button;
+    }
+    function renderRangePicker(unit, row) {
+      const state = context();
+      if (!state) return;
+      const available = ['surah', ...unitOrder.slice(unitOrder.indexOf(state.unit) < 0 ? 3 : unitOrder.indexOf(state.unit)).reverse()];
+      selectedUnit = available.includes(unit) ? unit : available[0];
+      picker.dir = document.documentElement.dir || 'rtl';
+      picker.querySelector('header strong').textContent = boundaryLabel(boundary) + ' · ' + (row?.label || unitLabel(selectedUnit));
+      const back = picker.querySelector('[data-unit-back]');
+      back.hidden = !row;
+      back.setAttribute('aria-label', localized('recitation.rangeBack', 'العودة إلى الوحدات', 'Back to units'));
+      picker.querySelector('[data-picker-close]').setAttribute('aria-label', loc('action.close', 'Close'));
+      const nav = picker.querySelector('nav');
+      nav.hidden = Boolean(row);
+      nav.replaceChildren(...available.map(choice => {
+        const button = pickerButton(unitLabel(choice), () => renderRangePicker(choice));
+        button.setAttribute('aria-pressed', String(choice === selectedUnit));
+        return button;
+      }));
+      const lower = boundary === 'last' ? form.elements.first.valueAsNumber : state.first;
+      const upper = boundary === 'first' ? form.elements.last.valueAsNumber : state.last;
+      const buttons = [];
+      if (row) {
+        for (let index = Math.max(row.start, lower); index <= Math.min(row.end, upper); index++) {
+          const button = pickerButton(verseLabel(state, index), () => {
+            form.elements[boundary].value = index;
+            picker.close();
+            sync();
+          });
+          const sample = document.createElement('small');
+          sample.dir = 'rtl';
+          sample.textContent = state.verseText(index);
+          button.append(sample);
+          if (index === form.elements[boundary].valueAsNumber) button.setAttribute('aria-current', 'true');
+          buttons.push(button);
+        }
+      } else {
+        state.rangeUnits(selectedUnit).forEach((entry, relativeIndex) => {
+          if (entry.start > upper || entry.end < lower) return;
+          const number = digits(['rub', 'page'].includes(selectedUnit) ? relativeIndex + 1 : entry.number);
+          const label = selectedUnit === 'surah'
+            ? localized('recitation.rangeSurah', '{surah} · {number}', '{surah} · {number}', { surah: state.surahName(entry.number), number })
+            : localized('recitation.rangeUnit', '{unit} {number}', '{unit} {number}', { unit: unitLabel(selectedUnit), number });
+          buttons.push(pickerButton(label, () => renderRangePicker(selectedUnit, { ...entry, label })));
+        });
+      }
+      results.replaceChildren(...buttons);
+      results.scrollTop = 0;
+      if (picker.open) buttons[0]?.focus({ preventScroll: true });
+    }
+    picker.querySelector('[data-unit-back]').onclick = () => renderRangePicker(selectedUnit);
+    picker.querySelector('[data-picker-close]').onclick = () => picker.close();
+    for (const button of [firstButton, lastButton]) button.onclick = () => {
+      boundary = button.dataset.boundary;
+      renderRangePicker('surah');
+      picker.showModal();
+    };
+    function openSetup() {
+      dismissed = false;
+      configuring = sequence.length === 0;
+      sync();
+    }
+    startButton.onclick = () => {
+      useCommandRange = false;
+      resetPlan();
+      listen.click();
+    };
+    find('[data-reconfigure]').onclick = () => { configuring = true; sync(); };
+    find('[data-return-transport]').onclick = () => { configuring = false; sync(); };
+    find('[data-stop]').onclick = () => { if (!useCommandRange) finishPlayback(); };
+    find('[data-dismiss]').onclick = () => {
+      stop();
+      delete form.dataset.wird;
+      dismissed = true;
+      sync();
+      root.dispatchEvent(new CustomEvent('mihrab:recitation-dismiss', { bubbles: true }));
+    };
+    const panels = [...root.querySelectorAll('.recitation-extras details')];
+    function positionPanel(details) {
+      const panel = details.querySelector('[popover]');
+      if (!panel.matches(':popover-open')) return;
+      const anchor = details.firstElementChild.getBoundingClientRect();
+      const inset = 8;
+      const below = !surface.closest('.quran-reader-footer') && anchor.bottom + panel.offsetHeight + 8 <= innerHeight - inset;
+      const x = Math.max(inset, Math.min(anchor.left, innerWidth - panel.offsetWidth - inset));
+      const y = below ? anchor.bottom + 8 : Math.max(inset, anchor.top - panel.offsetHeight - 8);
+      Object.assign(panel.style, {left: x + 'px', top: y + 'px'});
+    }
+    for (const details of panels) details.addEventListener('toggle', () => {
+      const panel = details.querySelector('[popover]');
+      if (!details.open || !root.offsetWidth) { panel.hidePopover(); return; }
+      for (const other of panels) if (other !== details) other.open = false;
+      panel.showPopover();
+      positionPanel(details);
+    });
+    const updatePanels = () => panels.filter(detail => detail.open).forEach(positionPanel);
+    window.addEventListener('resize', updatePanels);
+    document.addEventListener('scroll', updatePanels, true);
+    document.addEventListener('pointerdown', event => {
+      for (const details of panels)
+        if (details.open && !details.contains(event.target)) details.open = false;
+    });
+    const confirmation = find('.recitation-confirm');
+    const editor = find('.recitation-editor');
+    const help = find('.recitation-help');
+    const assistantLabels = {"title": ["نبرة", "Nabra"], "pending": ["بانتظار النموذج", "Model pending"], "welcome": ["كيف تريد أن تستمع؟", "How would you like to listen?"], "intro": ["صف المقطع والتكرارات بطريقتك. سنفعّل الحوار بعد ربط النموذج المحلي.", "Describe your passage and repeats in your own words. Chat will be enabled when the local model is connected."], "input": ["رسالتك إلى نبرة", "Your message to Nabra"], "placeholder": ["اكتب ما تريد سماعه…", "Describe what you want to hear…"], "send": ["إرسال الرسالة", "Send message"], "hint": ["Enter للإرسال · Shift + Enter لسطر جديد", "Enter to send · Shift + Enter for a new line"], "unavailable": ["سيظهر رد المساعد بعد ربط النموذج المحلي.", "Assistant replies will be available when the local model is connected."]};
+
+    let assistantAvailable=false,assistantBusy=false,assistantEpoch=0,assistantDiagnosticMode=false;
+    let assistantHistory=[],assistantHistorySessionId,assistantProviderId='nabra',assistantProviderModel='Qwen3.5-2B';
+    let conversationId=crypto.randomUUID(),conversationCreatedAt=new Date().toISOString(),conversationMessages=[],conversationEvents=[];
+    const recordEvent=(kind,data)=>conversationEvents.push({kind,data,timestamp:new Date().toISOString()});
+    const recordConversation=(role,content)=>conversationMessages.push({role,content,timestamp:new Date().toISOString()});
+    Object.assign(assistantLabels,{
+      ready:['محلي · جاهز','Local · ready'],generating:['جارٍ تجهيز الرد…','Preparing a reply…'],
+      failed:['تعذر تجهيز الرد. حاول مرة أخرى.','Could not prepare a reply. Please try again.'],
+      codeDraft:['هذا كود مقترح للمراجعة، ولم يُشغّل.','This is a proposed code draft. It has not been run.'],
+      applyCode:['نقل الكود إلى المحرر','Use code in editor'],applied:['نُقل الكود دون تشغيله','Code inserted without running'],
+      draftChanged:['تغير المحرر أو نطاق الورد؛ اطلب مراجعة جديدة قبل استبداله.','The editor or Wird has changed. Request a new review before replacing it.'],
+      invalidCode:['لم يجتز الكود الفحص؛ لم يُنقل إلى المحرر.','Code validation failed; the editor has not been changed.']
+    });
+    assistantLabels.subtitle = ['مساعدك في الحفظ والمراجعة','Your memorization and revision assistant'];
+    Object.assign(assistantLabels,{diagnostic:['محلي · تشخيص خام','Local · raw diagnostics'],responseTime:['مدة الاستجابة: {seconds} ث','Response time: {seconds}s'],generationTime:['توليد النموذج: {seconds} ث','Model generation: {seconds}s'],rawOutput:['الناتج الأصلي دون تعديل','Original output, unchanged']});
+    assistantLabels.newConversation = ['محادثة جديدة', 'New conversation'];
+    Object.assign(assistantLabels,{exportChat:['حفظ المحادثة محليًا','Save conversation locally'],exportSaved:['حُفظت المحادثة محليًا','Conversation saved locally'],exportUpdated:['حُدّث ملف المحادثة المحلي','Local conversation file updated'],exportEmpty:['لا توجد رسائل لحفظها بعد','No messages to save yet'],exportFailed:['تعذر حفظ المحادثة محليًا','Could not save conversation locally']});
+    assistantLabels.preview = ['معاينة الحركة — النموذج غير متصل بعد', 'Animation preview — model not connected yet'];
+    Object.assign(assistantLabels, {"speechStart": ["الكتابة بالصوت", "Voice input"], "speechStop": ["إيقاف الاستماع", "Stop listening"], "speechListening": ["جارٍ الاستماع…", "Listening…"], "speechSystem": ["أُمِل طلبك عبر نافذة النظام. قد تحتاج خدمة التعرف إلى الإنترنت.", "Dictate using the system window. Its recognition service may require internet access."], "speechError": ["تعذّر التعرف على الكلام. تحقق من الميكروفون وأذوناته ولغة الإملاء.", "Speech recognition failed. Check your microphone, permissions and dictation language."]});
+    const assistant = document.createElement('section');
+    assistant.className = 'recitation-assistant';
+    assistant.dataset.modelState = 'unavailable';
+    const assistantIcon = () => {
+      const id = 'mihrab-ai-' + crypto.randomUUID();
+      return '<svg class="mihrab-ai-emblem mihrab-logo" width="44" height="44" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<defs><linearGradient id="' + id + '-outer" x1="18" y1="3" x2="18" y2="32" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#7fd8ab"/><stop offset="65%" stop-color="#3b9377"/><stop offset="100%" stop-color="#285d50"/></linearGradient>' +
+        '<linearGradient id="' + id + '-inner" x1="18" y1="9" x2="18" y2="30" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#a6e3d2"/><stop offset="100%" stop-color="#3b9377"/></linearGradient></defs>' +
+        '<line class="m-threshold" x1="10.5" y1="30.5" x2="25.5" y2="30.5" stroke="#7fd8ab" stroke-opacity=".65" stroke-width="2" stroke-linecap="round"/>' +
+        '<path class="m-outer-arch" pathLength="1" d="M5 30.5H8V18.5C8 11.8 12.2 6.8 18 4C23.8 6.8 28 11.8 28 18.5V30.5H31" stroke="url(#' + id + '-outer)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<path class="m-inner-arch" pathLength="1" d="M11.8 30.5V20.5C11.8 16 14.3 12.6 18 10.6C21.7 12.6 24.2 16 24.2 20.5V30.5" stroke="url(#' + id + '-inner)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<g class="m-bar-wrap"><rect class="m-bar m-bar-1" x="15.1" y="21.5" width="1.6" height="5.5" rx=".8" fill="#7fd8ab"/>' +
+        '<rect class="m-bar m-bar-2" x="17.2" y="18.5" width="1.6" height="8.5" rx=".8" fill="#a6e3d2"/>' +
+        '<rect class="m-bar m-bar-3" x="19.3" y="21.5" width="1.6" height="5.5" rx=".8" fill="#7fd8ab"/></g>' +
+        '<defs><linearGradient id="' + id + '-wave" x1="0" y1="9" x2="0" y2="30" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#a6e3d2"/><stop offset="100%" stop-color="#3b9377"/></linearGradient></defs>' +
+        '<g class="wave-rise-wrap">' + [7,11.9,16.8,21.7,26.6].map((x,i) => '<rect class="w-bar w-bar-' + (i+1) + '" x="' + x + '" y="10.5" width="2.4" height="18" rx="1.2" fill="url(#' + id + '-wave)"/>').join('') + '</g></svg>';
+    };
+    assistant.innerHTML = '<header><div class="recitation-assistant-heading">' + assistantIcon() + '<div class="recitation-assistant-identity"><h3></h3><span class="recitation-assistant-subtitle"></span></div></div><span class="recitation-assistant-state"><i aria-hidden="true"></i><span></span></span></header>' +
+      '<div class="recitation-assistant-messages" role="log" aria-live="polite" aria-relevant="additions text"><div class="recitation-assistant-empty">' + assistantIcon() + '<strong></strong><p></p></div></div>' +
+      '<form class="recitation-assistant-compose"><div class="recitation-assistant-input"><textarea rows="2" maxlength="2000" dir="auto"></textarea><button type="submit" disabled>' + svg('<path d="m12 19 0-14m-6 6 6-6 6 6"/>') + '</button></div><small></small><p class="recitation-assistant-notice" role="status" hidden></p></form>';
+    editor.append(assistant);
+    let emblemDelay, emblemFinish, previewFinish;
+    function resetEmblemEntrance() {
+      clearTimeout(emblemDelay);clearTimeout(emblemFinish);
+      assistant.querySelectorAll('.mihrab-ai-emblem').forEach(icon => icon.classList.remove('is-entering','is-awaiting-entrance'));
+    }
+    function startAssistantEntrance() {
+      resetEmblemEntrance();
+      if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      assistant.querySelectorAll('.recitation-assistant-empty .mihrab-ai-emblem').forEach(icon => icon.classList.add('is-awaiting-entrance'));
+      emblemDelay=setTimeout(() => {
+        if(!editor.open || assistant.getAttribute('aria-busy')==='true')return;
+        assistant.querySelectorAll('.recitation-assistant-empty .mihrab-ai-emblem').forEach(icon => { icon.classList.remove('is-awaiting-entrance');icon.classList.add('is-entering'); });
+        emblemFinish=setTimeout(resetEmblemEntrance,1300);
+      },200);
+    }
+    function setAssistantGenerating(active) {
+      if(typeof active!=='boolean')throw new TypeError('Generating state must be boolean');
+      resetEmblemEntrance();
+      clearTimeout(previewFinish);
+      if(!active) {
+        assistant.querySelectorAll('.recitation-assistant-response-preview').forEach(row=>row.remove());
+      }
+      assistant.setAttribute('aria-busy',String(active));
+      // The title emblem is always static; only the pending response animates.
+      assistant.querySelectorAll('.mihrab-ai-emblem').forEach(icon => icon.classList.remove('is-generating'));
+      if(active)assistant.querySelectorAll('.recitation-assistant-response-preview .mihrab-ai-emblem').forEach(icon=>icon.classList.add('is-generating'));
+    }
+    editor.addEventListener('close', () => { resetEmblemEntrance();setAssistantGenerating(false);cancelAssistantRequest(false); });
+
+    const assistantInput = assistant.querySelector('textarea');
+    const assistantSend = assistant.querySelector('button[type=submit]');
+    const assistantNotice = assistant.querySelector('.recitation-assistant-notice');
+    const newConversation = document.createElement('button');
+    newConversation.type = 'button';
+    newConversation.className = 'recitation-assistant-new';
+    newConversation.innerHTML = svg('<path d="M12 5H5v14h14v-7M14 3h7v7m0-7-11 11"/>');
+    assistant.querySelector('header').append(newConversation);
+    const assistantSettings=document.createElement('button');assistantSettings.type='button';assistantSettings.className='recitation-assistant-settings';
+    assistantSettings.innerHTML=svg('<path d="m10 3-.6 2.5-2 .9-2.3-.8-2 3.5 1.8 1.7v2.4L3.1 15l2 3.5 2.3-.8 2 .9.6 2.4h4l.6-2.4 2-.9 2.3.8 2-3.5-1.8-1.8v-2.4l1.8-1.7-2-3.5-2.3.8-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/>');
+    assistant.querySelector('header').insertBefore(assistantSettings,newConversation);
+    window.createMihrabAssistantProviderSettings?.({host:editor,trigger:assistantSettings,onSaved:async()=>{
+      cancelAssistantRequest(false);setAssistantGenerating(false);assistantHistory=[];assistantHistorySessionId=undefined;
+      const status=await window.mihrabApi.getNabraStatus();applyAssistantStatus(status);
+      recordEvent('provider_changed',{providerId:assistantProviderId,model:assistantProviderModel,previousMessagesForwarded:false});
+    }});
+
+    const exportConversation=document.createElement('button');exportConversation.type='button';
+    exportConversation.className='recitation-assistant-export';
+    exportConversation.innerHTML=svg('<path d="M12 3v12m-4-4 4 4 4-4M5 16v5h14v-5"/>');
+    assistant.querySelector('header').insertBefore(exportConversation,newConversation);
+    exportConversation.hidden=true;
+    const exportNotice=document.createElement('p');exportNotice.className='recitation-assistant-export-notice';exportNotice.setAttribute('role','status');exportNotice.hidden=true;
+    assistant.append(exportNotice);
+    exportConversation.addEventListener('click',async()=>{
+      if(!conversationMessages.length){exportNotice.textContent=assistantText('exportEmpty');exportNotice.hidden=false;return;}
+      const snapshot={id:conversationId,createdAt:conversationCreatedAt,messages:conversationMessages.map(m=>({...m})),events:conversationEvents.map(e=>({...e}))};
+      exportConversation.disabled=true;
+      try{
+        const result=await window.mihrabApi.exportNabraConversation(snapshot);
+        if(conversationId!==snapshot.id)return;
+        exportNotice.textContent=assistantText(result.updated?'exportUpdated':'exportSaved')+' · '+result.path;exportNotice.hidden=false;
+      }catch{
+        if(conversationId===snapshot.id){exportNotice.textContent=assistantText('exportFailed');exportNotice.hidden=false;}
+      }finally{exportConversation.disabled=false;}
+    });
+
+    newConversation.addEventListener('click', () => {
+      cancelAssistantRequest(true);
+      conversationId=crypto.randomUUID();conversationCreatedAt=new Date().toISOString();conversationMessages=[];conversationEvents=[];exportNotice.hidden=true;
+      setAssistantGenerating(false);
+      stopSpeech();
+      assistant.querySelectorAll('.recitation-assistant-message').forEach(message => message.remove());
+      assistant.querySelector('.recitation-assistant-empty').hidden = false;
+      assistantInput.value = '';
+      assistantInput.dispatchEvent(new Event('input', { bubbles: true }));
+      assistant.querySelector('[role=log]').scrollTop = 0;
+      assistantInput.focus({ preventScroll: true });
+    });
+
+
+    const speechButton = document.createElement('button');
+    speechButton.type = 'button';speechButton.className = 'recitation-assistant-speech';speechButton.hidden = true;
+    speechButton.innerHTML = svg('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"/>');
+    assistantSend.before(speechButton);
+    let speechSupport, speechEngine, speechEpoch = 0, speechActive = false;
+    const WebSpeech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    function syncSpeechButton() {
+      speechButton.setAttribute('aria-label', assistantText(speechActive ? 'speechStop' : 'speechStart'));
+      speechButton.title = speechButton.getAttribute('aria-label');
+      speechButton.setAttribute('aria-pressed', String(speechActive));
+      speechButton.classList.toggle('is-listening', speechActive);
+    }
+    function stopSpeech() {
+      ++speechEpoch;
+      if(speechEngine){speechEngine.abort();speechEngine=null;}
+      speechActive=false;syncSpeechButton();
+    }
+    async function discoverSpeech() {
+      try { speechSupport=await window.mihrabApi?.getSpeechRecognitionStatus?.(); } catch {}
+      if(!speechSupport?.available && WebSpeech)speechSupport={available:true,mode:'web'};
+      speechButton.hidden=!speechSupport?.available;syncSpeechButton();
+    }
+    function insertSpeech(text,before,after) {
+      if(!text)return;
+      assistantInput.value=(before+(before&&!/\s$/.test(before)?' ':'')+text+(after&&!/^\s/.test(after)?' ':'')+after).slice(0,2000);
+      assistantInput.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    speechButton.addEventListener('click', async () => {
+      if(speechActive){stopSpeech();return;}
+      if(!speechSupport?.available)return;
+      assistantInput.focus({preventScroll:true});
+      const epoch=++speechEpoch;
+      const value=assistantInput.value;
+      const before=value.slice(0,assistantInput.selectionStart),after=value.slice(assistantInput.selectionEnd);
+      const code=document.documentElement.lang||'en';
+      const language={ar:'ar-SA',en:'en-US',fr:'fr-FR',tr:'tr-TR',ur:'ur-PK',bn:'bn-BD',id:'id-ID'}[code]||code;
+      speechActive=true;syncSpeechButton();
+      assistantNotice.hidden=false;assistantNotice.dataset.messageKey='speechListening';assistantNotice.textContent=assistantText('speechListening');
+      if(speechSupport.mode==='web'){
+        const engine=speechEngine=new WebSpeech();engine.lang=language;engine.continuous=false;engine.interimResults=true;
+        engine.onresult=event=>{
+          if(epoch!==speechEpoch||!editor.open)return;
+          insertSpeech(Array.from(event.results,result=>result[0].transcript).join(' '),before,after);
+        };
+        engine.onerror=event=>{
+          if(epoch!==speechEpoch)return;
+          if(event.error!=='aborted'){assistantNotice.hidden=false;assistantNotice.dataset.messageKey='speechError';assistantNotice.textContent=assistantText('speechError');}
+          if(['service-not-allowed','network','language-not-supported'].includes(event.error)){speechSupport.available=false;speechButton.hidden=true;}
+        };
+        engine.onend=()=>{if(epoch===speechEpoch){speechActive=false;speechEngine=null;syncSpeechButton();}};
+        try{engine.start();}catch{stopSpeech();assistantNotice.hidden=false;assistantNotice.dataset.messageKey='speechError';assistantNotice.textContent=assistantText('speechError');}
+        return;
+      }
+      try{
+        const result=await window.mihrabApi.startSpeechRecognition({language});
+        if(epoch!==speechEpoch||!editor.open)return;
+        if(result.mode==='system-dictation'){assistantNotice.hidden=false;assistantNotice.dataset.messageKey='speechSystem';assistantNotice.textContent=assistantText('speechSystem');}
+        else if(result.text){
+          // Preserve anything typed while a native recognizer was open.
+          const unchanged=assistantInput.value===value;
+          insertSpeech(result.text,unchanged?before:assistantInput.value,unchanged?after:'');
+        }else assistantNotice.hidden=true;
+      }catch{if(epoch===speechEpoch){assistantNotice.hidden=false;assistantNotice.dataset.messageKey='speechError';assistantNotice.textContent=assistantText('speechError');}}
+      finally{if(epoch===speechEpoch){speechActive=false;syncSpeechButton();}}
+    });
+    editor.addEventListener('close',stopSpeech);
+    discoverSpeech();
+    function assistantText(key) {
+      const entry = assistantLabels[key];
+      return localized('recitation.assistant.' + key, entry[0], entry[1]);
+    }
+    function syncAssistant() {
+      assistant.dir = document.documentElement.dir || 'rtl';
+      assistant.querySelector('h3').textContent = assistantText('title');
+      assistant.querySelector('.recitation-assistant-subtitle').textContent = assistantText('subtitle');
+      assistant.setAttribute('aria-label', assistantText('title'));
+      assistant.querySelector('[role=log]').setAttribute('aria-label', assistantText('title'));
+      assistant.querySelector('.recitation-assistant-state span').textContent = assistantText(assistantBusy?'generating':assistantAvailable?(assistantDiagnosticMode?'diagnostic':'ready'):'pending');
+      assistant.querySelector('.recitation-assistant-empty strong').textContent = assistantText('welcome');
+      assistant.querySelector('.recitation-assistant-empty p').textContent = assistantText('intro');
+      syncSpeechButton();
+      assistantInput.placeholder = assistantText('placeholder');
+      assistantInput.setAttribute('aria-label', assistantText('input'));
+      assistantSend.setAttribute('aria-label', assistantText('send'));
+      assistantSend.title = assistantText('send');
+      newConversation.setAttribute('aria-label', assistantText('newConversation'));
+      newConversation.title = assistantText('newConversation');
+      exportConversation.title=assistantText('exportChat');exportConversation.setAttribute('aria-label',assistantText('exportChat'));
+      assistant.querySelector('.recitation-assistant-compose > small').textContent = assistantText('hint');
+      if (!assistantNotice.hidden) assistantNotice.textContent = assistantText(assistantNotice.dataset.messageKey || 'unavailable')+(assistantNotice.dataset.errorDetail||'');
+    }
+    assistantInput.addEventListener('input', () => {
+      assistantSend.disabled = assistantBusy || !assistantInput.value.trim();
+      assistantInput.style.height = 'auto';
+      assistantInput.style.height = Math.min(104, assistantInput.scrollHeight) + 'px';
+      assistantNotice.hidden = true;
+    });
+    assistantInput.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        if (assistantInput.value.trim()) assistant.querySelector('form').requestSubmit();
+      }
+    });
+    assistant.querySelector('form').addEventListener('submit', event => {
+      event.preventDefault();
+      if (assistantBusy || !assistantInput.value.trim()) return;
+      const requestText=assistantInput.value.trim();
+      const message = document.createElement('div');
+      message.className = 'recitation-assistant-message recitation-assistant-message-user';
+      message.dir = 'auto';
+      message.textContent = assistantInput.value.trim();
+      const log = assistant.querySelector('[role=log]');
+      assistant.querySelector('.recitation-assistant-empty').hidden = true;
+      log.append(message);
+      recordConversation('user',requestText);
+      assistantInput.value = '';
+      assistantInput.style.height = 'auto';
+      assistantSend.disabled = true;
+      requestAnimationFrame(() => log.scrollTo({ top: log.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
+      if(typeof window.mihrabApi?.chatWithNabra==='function') {
+        sendToNabra(requestText);
+        return;
+      }
+      // Explicit animation preview while the real model is not connected.
+      setAssistantGenerating(false);
+      const preview=document.createElement('div');
+      preview.className='recitation-assistant-response-preview';
+      preview.innerHTML=assistantIcon()+'<small></small>';
+      preview.querySelector('small').textContent=assistantText('preview');
+      log.append(preview);
+      setAssistantGenerating(true);
+      // Finish the disconnected demo after a full cycle; real responses finish via appendAssistantReply.
+      previewFinish=setTimeout(()=>setAssistantGenerating(false),7000);
+      // Render the user's real message; no model reply is fabricated.
+      assistantNotice.dataset.messageKey = 'unavailable';
+      assistantNotice.textContent = assistantText('unavailable');
+      assistantNotice.hidden = false;
+      assistantInput.focus({ preventScroll: true });
+    });
+
+    function cancelAssistantRequest(clearHistory) {
+      assistantEpoch++;assistantBusy=false;
+      if(clearHistory)assistantHistory=[];
+      window.mihrabApi?.cancelNabra?.().catch(()=>{});
+      assistantSend.disabled=!assistantInput.value.trim();
+      syncAssistant();
+    }
+    function assistantScope() {
+      const state=context();if(!state)return window.MihrabNabraContext.build(null);
+      let editorRange;
+      try{const parsed=rules(state.first,state.last,codeInput.value);editorRange={valid:true,first:parsed.first,last:parsed.last,global:!!parsed.global};}
+      catch(error){editorRange={valid:false,diagnostic:String(error.message)};}
+      return window.MihrabNabraContext.build(state,{
+        listening:{first:form.elements.first?.valueAsNumber,last:form.elements.last?.valueAsNumber},editor:editorRange,
+        labels:{from:firstButton.textContent,to:lastButton.textContent},
+        settings:{unitRepeat:form.elements.range?.valueAsNumber,ayahRepeat:form.elements.verse?.valueAsNumber,
+          automatic:!!form.elements.smart?.checked,speed:find('[name="speed"]')?.valueAsNumber}});
+    }
+    async function sendToNabra(requestText) {
+      const currentSessionId=context()?.identity;
+      if(assistantHistorySessionId!==currentSessionId){assistantHistory=[];assistantHistorySessionId=currentSessionId;}
+      const epoch=++assistantEpoch,draftBefore=codeInput.value,identity=context()?.identity;
+      const log=assistant.querySelector('[role=log]');
+      assistantBusy=true;assistantSend.disabled=true;assistantNotice.hidden=true;delete assistantNotice.dataset.errorDetail;
+      setAssistantGenerating(false);
+      const pending=document.createElement('div');pending.className='recitation-assistant-response-preview';
+      pending.innerHTML=assistantIcon()+'<small></small>';pending.querySelector('small').textContent=assistantText('generating');
+      log.append(pending);setAssistantGenerating(true);syncAssistant();
+      assistantHistory.push({role:'user',content:requestText});
+      recordEvent('turn_context',{messageIndex:conversationMessages.length-1,scope:assistantScope(),editorCode:draftBefore});
+      const turnStartedAt=performance.now();
+      let codeRepairs=0,formatRepairs=0,generationSeconds=0;
+      try {
+        for(let round=0;round<6;round++) {
+          const result=await window.mihrabApi.chatWithNabra({language:(document.documentElement.lang||'ar').split('-')[0],scope:assistantScope(),messages:assistantHistory.slice(-32)});
+          if(epoch!==assistantEpoch)return;
+          if(context()?.identity!==identity){cancelAssistantRequest(false);setAssistantGenerating(false);return;}
+          generationSeconds+=Number(result?.seconds)||0;
+          if(assistantDiagnosticMode && result?.answer?.action!=='tool_call'){
+            const answer=result?.answer;
+            const raw=String(result?.rawResponse??result?.raw??(answer?JSON.stringify(answer):''));
+            recordEvent('model_response',{answer,raw,seconds:result.seconds,contextUsage:result.contextUsage,diagnosticMode:true,runtimeContext:result.runtimeContext,providerId:result.providerId||assistantProviderId,model:result.model||assistantProviderModel});
+            assistantHistory.push({role:'assistant',content:raw.slice(0,16000)});
+            const parts=answer&&typeof answer==='object'?[answer.message,answer.question].filter(t=>typeof t==='string'&&t.trim()):[];
+            if(typeof answer?.code==='string')parts.push('```dsl\n'+answer.code+'\n```');
+            const message=parts.length?parts.join('\n\n'):raw;
+            if(!appendAssistantReply({message,rawResponse:raw,suggestions:answer?.suggestions,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds,reveal:true}))throw Error('EMPTY_MODEL_RESPONSE');
+            if(typeof answer?.code==='string'){
+              const button=document.createElement('button');button.type='button';button.className='recitation-assistant-apply';button.textContent=assistantText('applyCode');
+              button.onclick=()=>{codeInput.value=answer.code;codeInput.dispatchEvent(new Event('input',{bubbles:true}));button.disabled=true;button.textContent=assistantText('applied');};
+              log.lastElementChild.append(button);
+            }
+            return;
+          }
+          if(result?.formatError){
+            recordEvent('model_response',{formatError:result.formatError,raw:result.raw,seconds:result.seconds});
+            if(formatRepairs>=2)throw Error(result.formatError);
+            formatRepairs++;
+            assistantHistory.push({role:'assistant',content:String(result.raw||'').slice(0,12000)});
+            assistantHistory.push({role:'user',content:JSON.stringify({format_feedback:result.formatError,original_request:requestText,
+              request:'Return ONE valid JSON object only. For code use {"action":"repair","code":"..."}; escape newlines in JSON strings. No Markdown fences around JSON. Preserve the requested meaning and values; do not execute anything.'})});
+            continue;
+          }
+          const answer=result?.answer;if(!answer||typeof answer!=='object')throw Error('INVALID_RESPONSE');
+          recordEvent('model_response',{answer,runtimeContext:result.runtimeContext,providerId:result.providerId||assistantProviderId,model:result.model||assistantProviderModel,raw:result.rawResponse,contextUsage:result.contextUsage,seconds:result.seconds,includedHistoryMessages:Math.min(32,assistantHistory.length),totalHistoryMessages:assistantHistory.length});
+          assistantHistory.push({role:'assistant',content:JSON.stringify(answer)});
+          if(answer.action==='tool_call') {
+            const tool=answer.name||answer.tool;
+            const allowed=assistantTools?.list().some(entry=>entry.name===tool);
+            const output=allowed?await assistantTools.invoke(tool,answer.arguments||{}):{ok:false,tool,error:{message:'Unknown or unavailable tool'}};
+            if(epoch!==assistantEpoch)return;
+            recordEvent('tool_result',{name:tool,result:output});
+            assistantHistory.push({role:'user',content:JSON.stringify({tool_result:output})});
+            continue;
+          }
+          if(['compile','repair'].includes(answer.action)) {
+            const validation=await assistantTools.invoke('validate_recitation_code',{code:answer.code});
+            if(epoch!==assistantEpoch)return;
+            recordEvent('code_validation',{code:answer.code,result:validation});
+            if(!validation.ok||!validation.data?.valid) {
+              if(codeRepairs<2){
+                codeRepairs++;
+                assistantHistory.push({role:'user',content:JSON.stringify({validation_feedback:validation,original_request:requestText,invalid_code:answer.code,attempt:codeRepairs,
+                  grammar:'repeat [each] [all|relative] ayah [N[..M]] [in surah|page|rub|hizb|juz K[..L]] [speed X] = COUNT. The keyword in is mandatory before a container. Example pattern: repeat ayah N in surah R = C.',
+                  numbering:assistantScope().numbering,allowedRepeatTargets:assistantScope().allowed?.repeat,
+                  request:'Correct the actual reported error; do not echo the same invalid code. Keep user-requested ayah numbers, repeat counts, speed and scope meaning. Map unit numbers only with the live table. Never clamp values or substitute an unsupported request. If ambiguous ask a question; if unsupported offer an alternative for consent. Return ONE valid JSON object with action repair and corrected code, or clarify/offer_alternative. Do not execute anything.'})});
+                continue;
+              }
+              appendAssistantReply({message:assistantText('invalidCode')});return;
+            }
+            const explanation=typeof answer.message==='string'?answer.message:assistantText('codeDraft');
+            const closingQuestion=typeof answer.question==='string'&&answer.question.trim()?'\n\n'+answer.question.trim():'';
+            appendAssistantReply({message:explanation+'\n\n```dsl\n'+answer.code+'\n```'+closingQuestion,suggestions:answer.suggestions,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds,reveal:true});
+            const row=log.lastElementChild,button=document.createElement('button');button.type='button';button.className='recitation-assistant-apply';button.textContent=assistantText('applyCode');
+            button.addEventListener('click',async()=>{
+              if(codeInput.value!==draftBefore||context()?.identity!==identity){assistantNotice.textContent=assistantText('draftChanged');assistantNotice.hidden=false;return;}
+              const checked=await assistantTools.invoke('validate_recitation_code',{code:answer.code});
+              if(!checked.ok||!checked.data?.valid){assistantNotice.textContent=assistantText('invalidCode');assistantNotice.hidden=false;return;}
+              codeInput.value=answer.code;codeInput.dispatchEvent(new Event('input',{bubbles:true}));
+              button.disabled=true;button.textContent=assistantText('applied');
+            });row.append(button);return;
+          }
+          const message=[answer.message,answer.question].filter(value=>typeof value==='string'&&value.trim()).join('\n\n');
+          if(!appendAssistantReply({message,suggestions:answer.suggestions}))throw Error('INVALID_RESPONSE');
+          return;
+        }
+        throw Error('TOOL_LIMIT');
+      } catch(error) {
+        if(epoch!==assistantEpoch)return;
+        setAssistantGenerating(false);
+        assistantNotice.dataset.messageKey='failed';assistantNotice.dataset.errorDetail=' ('+(String(error.message).match(/(?:PROVIDER_[A-Z0-9_]+|API_KEY_REQUIRED|INVALID_[A-Z_]+|CANCELLED)/)?.[0]||'REQUEST_FAILED')+')';assistantNotice.textContent=assistantText('failed')+assistantNotice.dataset.errorDetail;assistantNotice.hidden=false;
+        recordConversation('error',assistantNotice.textContent);
+      } finally {
+        if(epoch===assistantEpoch){assistantBusy=false;setAssistantGenerating(false);assistantSend.disabled=!assistantInput.value.trim();syncAssistant();}
+      }
+    }
+    function applyAssistantStatus(status){
+      assistantAvailable=!!status.available;assistantDiagnosticMode=!!status.diagnosticMode;
+      assistantProviderId=status.providerId||'nabra';assistantProviderModel=status.model||'Qwen3.5-2B';
+      exportConversation.hidden=!(status.exportAvailable&&typeof window.mihrabApi?.exportNabraConversation==='function');
+      assistant.querySelector('.recitation-assistant-state').title=(status.providerLabel||'Nabra')+' · '+assistantProviderModel;
+      syncAssistant();
+    }
+    window.mihrabApi?.getNabraStatus?.().then(applyAssistantStatus).catch(()=>{});
+
+    // Render model text as data: limited Markdown, never raw HTML or script actions.
+    function appendAssistantReply(payload) {
+      if(!payload || typeof payload.message!=='string' || !payload.message.trim() || payload.message.length>40000)return false;
+      recordConversation('assistant',payload.message);
+      const row=document.createElement('div');
+      row.className='recitation-assistant-message recitation-assistant-message-model';row.dir='auto';
+      const heading=document.createElement('header');heading.className='recitation-assistant-reply-heading';
+      const pendingIcon=assistant.querySelector('.recitation-assistant-response-preview > svg');
+      if(pendingIcon){pendingIcon.classList.remove('is-generating');heading.append(pendingIcon);}else heading.innerHTML=assistantIcon();
+      row.append(heading);
+      if(Number.isFinite(payload.seconds)){
+        const duration=document.createElement('small');const format=n=>new Intl.NumberFormat(document.documentElement.lang||'ar',{maximumFractionDigits:1}).format(n);
+        duration.textContent=assistantText('responseTime').replace('{seconds}',format(payload.seconds));
+        if(Number.isFinite(payload.generationSeconds))duration.title=assistantText('generationTime').replace('{seconds}',format(payload.generationSeconds));
+        heading.append(duration);
+      }
+      const body=document.createElement('div');body.className='recitation-assistant-reply-body';row.append(body);
+
+      const inline=(parent,text)=>{
+        const pattern=/`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+        let end=0;
+        for(const match of text.matchAll(pattern)) {
+          parent.append(document.createTextNode(text.slice(end,match.index)));
+          const node=document.createElement(match[1]?'code':match[2]?'strong':'a');
+          node.textContent=match[1]||match[2]||match[3];
+          if(match[4]) {
+            try { const url=new URL(match[4]);if(url.protocol!=='https:'||url.username||url.password)throw Error();node.href=url.href;node.target='_blank';node.rel='noopener noreferrer'; }
+            catch { parent.append(document.createTextNode(match[0]));end=match.index+match[0].length;continue; }
+          }
+          parent.append(node);end=match.index+match[0].length;
+        }
+        parent.append(document.createTextNode(text.slice(end)));
+      };
+      let fence=null,list=null;
+      for(const line of payload.message.split(/\r?\n/)) {
+        if(/^\s*```/.test(line)) {
+          if(fence)fence=null;
+          else {const pre=document.createElement('pre');fence=document.createElement('code');pre.dir='ltr';pre.append(fence);body.append(pre);}
+          list=null;continue;
+        }
+        if(fence){fence.append(document.createTextNode(line+'\n'));continue;}
+        if(!line.trim()){list=null;continue;}
+        const item=/^\s*(?:[-*]|\d+\.)\s+(.+)$/.exec(line);
+        if(item){if(!list){list=document.createElement('ul');body.append(list);}const li=document.createElement('li');inline(li,item[1]);list.append(li);continue;}
+        list=null;
+        const heading=/^#{1,3}\s+(.+)$/.exec(line);
+        const block=document.createElement(heading?'h4':'p');inline(block,heading?heading[1]:line);body.append(block);
+      }
+      if(typeof payload.rawResponse==='string'){
+        const details=document.createElement('details');details.className='recitation-assistant-raw';
+        const summary=document.createElement('summary');summary.textContent=assistantText('rawOutput');
+        const pre=document.createElement('pre');pre.dir='ltr';pre.textContent=payload.rawResponse;details.append(summary,pre);row.append(details);
+      }
+      const suggestions=Array.isArray(payload.suggestions)?payload.suggestions.slice(0,4):[];
+      const choices=document.createElement('div');choices.className='recitation-assistant-suggestions';
+      for(const suggestion of suggestions) {
+        if(typeof suggestion?.label!=='string'||!suggestion.label.trim()||suggestion.label.length>100||typeof suggestion.prompt!=='string'||!suggestion.prompt.trim()||suggestion.prompt.length>2000)continue;
+        const button=document.createElement('button');button.type='button';button.textContent=suggestion.label;
+        button.addEventListener('click',()=>{assistantInput.value=suggestion.prompt;assistantInput.dispatchEvent(new Event('input',{bubbles:true}));assistantInput.focus({preventScroll:true});});
+        choices.append(button);
+      }
+      if(choices.childElementCount)row.append(choices);
+      setAssistantGenerating(false);
+      assistant.querySelector('.recitation-assistant-empty').hidden=true;
+      const log=assistant.querySelector('[role=log]');log.append(row);log.scrollTop=log.scrollHeight;
+      if(payload.reveal&&!matchMedia('(prefers-reduced-motion: reduce)').matches)revealAssistantReply(row,body,log);
+      return true;
+    }
+
+    function revealAssistantReply(row,body,log){
+      const walker=document.createTreeWalker(body,NodeFilter.SHOW_TEXT),nodes=[];let node;
+      const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
+      while((node=walker.nextNode())){const text=node.textContent;const chars=segmenter?[...segmenter.segment(text)].map(s=>s.segment):Array.from(text);nodes.push({node,chars});node.textContent='';}
+      const total=nodes.reduce((sum,n)=>sum+n.chars.length,0);if(!total)return;
+      row.classList.add('is-revealing');const began=performance.now(),duration=Math.min(900,Math.max(120,total/2));
+      function frame(now){
+        if(!row.isConnected)return;
+        let remaining=Math.min(total,Math.ceil(total*(now-began)/duration));
+        for(const part of nodes){const length=Math.max(0,Math.min(part.chars.length,remaining));part.node.textContent=part.chars.slice(0,length).join('');remaining-=part.chars.length;}
+        if(log.scrollHeight-log.scrollTop-log.clientHeight<160)log.scrollTop=log.scrollHeight;
+        if(now-began<duration)requestAnimationFrame(frame);else row.classList.remove('is-revealing');
+      }
+      requestAnimationFrame(frame);
+    }
+
+    const cloudButton = document.createElement('button');
+    cloudButton.type = 'button';
+    cloudButton.setAttribute('aria-haspopup', 'dialog');
+    cloudButton.innerHTML = svg('<path d="M7 17H6a4 4 0 0 1-1-8 7 7 0 0 1 13-1 4.5 4.5 0 0 1 0 9h-1m-5-5v9m-3-3 3 3 3-3"/>');
+    find('.recitation-extras').prepend(cloudButton);
+    const downloads = document.createElement('dialog');
+    downloads.className = 'recitation-downloads';
+    downloads.innerHTML = '<header><h2></h2><button type="button">×</button></header><select></select>' +
+      '<section class="recitation-full-download"><button type="button"></button><small role="status"></small></section><div aria-live="polite"></div>';
+    root.append(downloads);
+    downloads.querySelector('header button').onclick = () => downloads.close();
+    const scriptControls = document.createElement('div');
+    scriptControls.className = 'recitation-script-controls';
+    scriptControls.hidden = true;
+    scriptControls.innerHTML = '<button type="button" data-script-pause></button><button type="button" data-script-stop>' +
+      svg('<path d="M6 6h12v12H6z" fill="currentColor"/>') + '</button>';
+    editor.querySelector('.recitation-code').append(scriptControls);
+    const pauseScript = scriptControls.firstElementChild;
+    const stopScript = scriptControls.lastElementChild;
+    const naming = document.createElement('dialog');
+    naming.className = 'recitation-name';
+    naming.innerHTML = '<form><label><span></span><input required maxlength="70"></label><menu><button type="submit"></button><button type="button">×</button></menu></form>';
+    naming.querySelector('[type="submit"]').innerHTML = svg('<path d="m5 12 4 4L19 6"/>');
+    naming.querySelector('[type="button"]').addEventListener('click', () => naming.close());
+    root.append(naming);
+    const tools = editor.querySelector('footer');
+    const iconButton = (key, shape) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset[key] = '';
+      button.innerHTML = shape;
+      tools.append(button);
+      return button;
+    };
+    const run = iconButton('apply', playIcon);
+    const fontSmaller = iconButton('fontSmaller', svg('<path d="m3 17 5-10 5 10m-8-3h6m4-2h6"/>'));
+    const fontLarger = iconButton('fontLarger', svg('<path d="m3 17 5-10 5 10m-8-3h6m4-2h6m-3-3v6"/>'));
+    let codeSize = 15;
+    function resizeCode(delta) {
+      codeSize = Math.max(12, Math.min(24, codeSize + delta));
+      editor.style.setProperty('--recitation-code-size', codeSize + 'px');
+    }
+    fontSmaller.addEventListener('click', () => resizeCode(-1));
+    fontLarger.addEventListener('click', () => resizeCode(1));
+    const clear = iconButton('clearCode', svg('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7"/>'));
+    const save = iconButton('saveCode', svg('<path d="M5 4h12l3 3v13H4V4zm3 0v6h8V4M8 20v-6h8v6"/>'));
+    const saved = document.createElement('select');
+    saved.dataset.nativeSelect = '';
+    tools.append(saved);
+    const storageKey = 'mihrab.recitation.rule-presets.v2';
+    let presets = [];
+    try {
+      const current = localStorage.getItem(storageKey);
+      const stored = JSON.parse(current ?? localStorage.getItem('mihrab.recitation.rule-presets.v1') ?? '[]');
+      if (Array.isArray(stored)) presets = stored.filter(item => typeof item?.name === 'string' && typeof item?.code === 'string');
+      if (current === null) {
+        presets = presets.map(({ name, code }) => ({ name, code: code
+          .replace(/^([ \t]*repeat[ \t]+)ayah[ \t]+1:(\d+)([ \t]*=)/gim, '$1ayah $2 in surah 1$3')
+          .replace(/^([ \t]*repeat[ \t]+)ayah(?=[ \t]*(?:=|in\b|\d+[ \t]*=))/gim, '$1all ayah')
+          .replace(/^([ \t]*pause[ \t]+)(each|between)[ \t]+ayah\b/gim,
+            (_, prefix, timing) => prefix + (timing.toLowerCase() === 'each' ? 'reply' : 'between') + ' all ayah') }));
+      }
+    } catch {}
+    const wordsForTools = {
+      ar: ['الدليل','مسح الأوامر','حفظ القالب','القوالب المحفوظة','اسم القالب'],
+      en: ['Guide','Clear commands','Save preset','Saved presets','Preset name'],
+      fr: ['Guide','Effacer les commandes','Enregistrer le modèle','Modèles enregistrés','Nom du modèle'],
+      id: ['Panduan','Hapus perintah','Simpan preset','Preset tersimpan','Nama preset'],
+      tr: ['Kılavuz','Komutları temizle','Şablonu kaydet','Kayıtlı şablonlar','Şablon adı'],
+      ur: ['رہنما','احکامات صاف کریں','سانچہ محفوظ کریں','محفوظ سانچے','سانچے کا نام'],
+      bn: ['নির্দেশিকা','কমান্ড মুছুন','নমুনা সংরক্ষণ করুন','সংরক্ষিত নমুনা','নমুনার নাম'],
+    };
+    const toolLabels = () => wordsForTools[document.documentElement.lang] || wordsForTools.en;
+    function syncPresets() {
+      saved.replaceChildren(new Option(toolLabels()[3], ''), ...presets.map((item, i) => new Option(item.name, String(i))));
+    }
+    const speed = find('[name="speed"]');
+    const volume = find('[name="volume"]');
+    const position = find('[name="position"]');
+    const times = root.querySelectorAll('.recitation-timeline time');
+    const volumeLabels = { ar: 'مستوى الصوت', en: 'Volume', fr: 'Volume', tr: 'Ses düzeyi', id: 'Volume', ur: 'آواز کی سطح', bn: 'শব্দের মাত্রা' };
+    const timelineLabels = { ar: 'موضع التلاوة', en: 'Playback position', fr: 'Position de lecture', tr: 'Oynatma konumu', id: 'Posisi pemutaran', ur: 'تلاوت کا مقام', bn: 'তিলাওয়াতের অবস্থান' };
+    const loc = (key, fallback) => window.mihrabLocale?.has(key) ? window.mihrabLocale.t(key) : fallback;
+    const tr = (ar, en) => document.documentElement.lang === 'ar' ? ar : en;
+    const time = seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+
+    function syncTimeline() {
+      const current = track ? Math.min(audio.currentTime || 0, track.end) : 0;
+      const duration = track?.end ?? 0;
+      position.max = duration;
+      position.value = current;
+      position.style.setProperty('--recitation-progress', (duration ? current / duration * 100 : 0) + '%');
+      times[0].textContent = time(current);
+      times[1].textContent = time(duration);
+    }
+    let ruleText = '';
+    let useCommandRange = false;
+    let pauseTimer = 0;
+    const guides = {
+      ar: 'اكتب أمرًا في كل سطر. آخر سطر ينطبق على المقطع له الأولوية. الفواصل لا تعمل إلا بين إعادتين للمقطع نفسه.',
+      en: 'One rule per line. The last matching rule wins. Pauses apply only between repeats of the same passage.',
+      fr: 'Une règle par ligne. La dernière règle applicable prime. Les pauses séparent les répétitions du même passage.',
+      id: 'Satu aturan per baris. Aturan terakhir yang cocok berlaku. Jeda hanya di antara pengulangan bagian yang sama.',
+      tr: 'Her satıra bir kural yazın. Son eşleşen kural geçerlidir. Bekleme yalnızca aynı bölümün tekrarları arasındadır.',
+      ur: 'ہر سطر میں ایک اصول۔ آخری قابل اطلاق اصول کو ترجیح ہے۔ وقفہ صرف اسی حصے کی تکرار کے درمیان ہے۔',
+      bn: 'প্রতি লাইনে একটি নিয়ম। সর্বশেষ প্রযোজ্য নিয়ম কার্যকর। বিরতি শুধু একই অংশের পুনরাবৃত্তির মাঝে।',
+    };
+    const notice = find('output');
+    const listen = find('[data-listen]');
+    const audio = new Audio();
+    audio.preload = 'none';
+    audio.preservesPitch = true;
+    let track, objectUrl, request = 0, sequence = [], cursor = 0, end = 0, playbackFrame;
+    let loadedWird;
+    const language = () => langs[document.documentElement.lang] || langs.en;
+    const cacheKey = key => new URL(key, 'https://mihrab-cache.invalid/recitations/').href;
+    const cacheName = 'mihrab-recitation-wird-v2';
+    const husaryHafsRelease = 'https://github.com/Mohamed2006-Dev/mihrab-app/releases/download/husary-hafs-opus-v1/';
+
+    async function fetchPackage(input) {
+      const url = new URL(input, document.baseURI);
+      const release = 'https://github.com/Mohamed2006-Dev/mihrab-app/releases/download/recitations-opus-v1/';
+      const origin = [release, husaryHafsRelease].find(base => url.href.startsWith(base));
+      if (!origin) return fetch(url);
+      const name = url.href.slice(origin.length);
+      const pattern = origin === husaryHafsRelease
+        ? /^hafs-husary-\d{3}\.opus$/ : /^(?:fatiha\.json|(?:hafs|warsh)-\d{3}\.opus)$/;
+      if (!pattern.test(name)) return fetch(url);
+      if (window.mihrabApi?.readRecitationAsset) {
+        return new Response(await window.mihrabApi.readRecitationAsset(name));
+      }
+      const capacitor = window.Capacitor;
+      const http = capacitor?.Plugins?.CapacitorHttp;
+      if (capacitor?.isNativePlatform() && http) {
+        const response = await http.get({ url: url.href, responseType: 'arraybuffer', connectTimeout: 15000, readTimeout: 30000 });
+        if (response.status !== 200) throw Error('Recitation asset could not be fetched');
+        if (name === 'fatiha.json' && typeof response.data === 'object') {
+          return new Response(JSON.stringify(response.data));
+        }
+        return new Response(Uint8Array.from(atob(response.data), character => character.charCodeAt(0)));
+      }
+      return fetch(url);
+    }
+
+    async function verifiedPackage(response, item) {
+      if (!response || !item || !Number.isSafeInteger(item.bytes)) return null;
+      const bytes = await response.arrayBuffer();
+      const header = new TextDecoder().decode(bytes.slice(0, 64));
+      if (bytes.byteLength !== item.bytes || !header.startsWith('OggS') || !header.includes('OpusHead')) return null;
+      if (item.sha256) {
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        if (Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('') !== item.sha256) return null;
+      }
+      return new Blob([bytes], { type: 'audio/ogg; codecs=opus' });
+    }
+
+    const cacheLimit = 100_000_000;
+    const twelveHours = 12 * 60 * 60 * 1000;
+    async function openWirdCache() {
+      const native = window.mihrabApi?.recitationCache;
+      if (!native) {
+        try { return await window.caches?.open(cacheName); } catch { return null; }
+      }
+      const asset = key => (key.url ?? key).split('/').at(-1);
+      return {
+        async keys() {
+          return (await native('list')).filter(item => item.headers).map(item => ({
+            url: cacheKey(item.name.split('-')[0] + '/' + item.name), headers: item.headers,
+          }));
+        },
+        async match(key) {
+          if (key.headers) return new Response(null, { headers: key.headers });
+          const entry = await native('get', asset(key));
+          return entry && new Response(new Uint8Array(entry.bytes?.data ?? entry.bytes), { headers: entry.headers });
+        },
+        async put(key, response) {
+          await native('put', asset(key), new Uint8Array(await response.arrayBuffer()), Object.fromEntries(response.headers));
+        },
+        touch: (key, time) => native('touch', asset(key), time),
+        delete: key => native('delete', asset(key)),
+      };
+    }
+    async function trimCache(cache, riwaya, keep = new Set()) {
+      if (!cache) return;
+      const entries = [];
+      const prefix = cacheKey(riwaya + '/');
+      for (const key of await cache.keys()) {
+        if (!key.url.startsWith(prefix)) continue;
+        const item = (await cache.match(key))?.headers;
+        if (!item) continue;
+        const expiry = Number(item.get('x-mihrab-expires'));
+        if (expiry && expiry <= Date.now()) await cache.delete(key);
+        else if (!item.has('x-mihrab-oversized')) {
+          entries.push({ key, bytes: Number(item.get('content-length')), used: Number(item.get('x-mihrab-used')) });
+        }
+      }
+      let total = entries.reduce((sum, entry) => sum + entry.bytes, 0);
+      for (const entry of entries.sort((a, b) => a.used - b.used)) {
+        if (total <= cacheLimit) break;
+        if (keep.has(entry.key.url ?? entry.key)) continue;
+        if (await cache.delete(entry.key)) total -= entry.bytes;
+      }
+    }
+
+    const downloadEdition = downloads.querySelector('select');
+    const fullDownload = downloads.querySelector('.recitation-full-download button');
+    const fullStatus = downloads.querySelector('.recitation-full-download small');
+    const activeDownloads = new Set();
+    const exactSize = bytes => new Intl.NumberFormat(document.documentElement.lang).format(bytes) + ' ' + tr('بايت', 'bytes');
+    const labeled = (key, ar, en, values = {}) => {
+      const id = 'reader.recitationDownloads.' + key;
+      return window.mihrabLocale?.has(id) ? window.mihrabLocale.t(id, values) :
+        tr(ar, en).replace(/\{(\w+)\}/g, (_, name) => values[name]);
+    };
+    function storedAudio(blob, item, expiry = 0, protectedPackage = false) {
+      const headers = new Headers({
+        'content-type': 'audio/ogg; codecs=opus', 'content-length': String(item.bytes),
+        'x-mihrab-expires': String(expiry), 'x-mihrab-used': String(Date.now()),
+      });
+      if (item.sha256) headers.set('x-mihrab-sha256', item.sha256);
+      if (protectedPackage) headers.set('x-mihrab-oversized', '1');
+      return new Response(blob, { headers });
+    }
+    async function fetchAudio(item) {
+      const response = await fetchPackage(new URL(item.file,
+        item.file.startsWith('hafs-husary-') ? husaryHafsRelease : manifestUrl));
+      const blob = response.ok && await verifiedPackage(response, item);
+      if (!blob) throw Error('Recitation asset failed verification');
+      return blob;
+    }
+    async function readLocalAudio(cache, key, item, touch = false) {
+      const local = await cache?.match(key);
+      const expiry = Number(local?.headers.get('x-mihrab-expires') || 0);
+      if (!local || (expiry && expiry <= Date.now())) return { blob: null, expiry: 0 };
+      const blob = await verifiedPackage(local, item);
+      if (blob && touch) {
+        if (cache.touch) await cache.touch(key, Date.now()).catch(() => {});
+        else {
+          const headers = new Headers(local.headers);
+          headers.set('x-mihrab-used', String(Date.now()));
+          await cache.put(key, new Response(blob, { headers })).catch(() => {});
+        }
+      }
+      return { blob, expiry };
+    }
+    downloadEdition.innerHTML = '<option value="hafs">حفص · Hafs</option><option value="warsh">ورش · Warsh</option>';
+    async function renderDownloads() {
+      const riwaya = downloadEdition.value;
+      const list = downloads.querySelector('div');
+      list.textContent = tr('جارٍ فحص التخزين…', 'Checking storage…');
+      const cache = await openWirdCache();
+      const storedKeys = await cache?.keys() ?? [];
+      const available = new Map();
+      for (const key of storedKeys) {
+        if (!key.url.startsWith(cacheKey(riwaya + '/'))) continue;
+        const headers = (await cache.match(key))?.headers;
+        const expiry = Number(headers?.get('x-mihrab-expires'));
+        if (headers && (!expiry || expiry > Date.now())) available.set(key.url, headers);
+      }
+      const catalog = window.MIHRAB_RECITATION_CATALOG?.[riwaya] ?? {};
+      if (!downloads.open || downloadEdition.value !== riwaya) return;
+      const entries = Object.values(catalog).map(item => {
+        const key = cacheKey(riwaya + '/' + item.file);
+        const headers = available.get(key);
+        const hash = headers?.get('x-mihrab-sha256');
+        const stored = Boolean(headers && Number(headers.get('content-length')) === item.bytes && (!hash || hash === item.sha256));
+        return { item, key, stored, rank: stored ? 0 : item.bundled ? 1 : 2 };
+      }).sort((a, b) => a.rank - b.rank || a.item.chapter - b.item.chapter);
+      const total = entries.reduce((sum, { item }) => sum + item.bytes, 0);
+      fullDownload.textContent = labeled('complete', 'تحميل المصحف كاملًا', 'Download the complete Mushaf');
+      fullDownload.disabled = !cache || !entries.length || activeDownloads.has(riwaya);
+      if (!activeDownloads.size) fullStatus.textContent = labeled('total', 'حجم المصحف كاملًا {size}', 'Complete Mushaf size {size}', { size: exactSize(total) });
+      fullDownload.onclick = async () => {
+        if (activeDownloads.has(riwaya)) return;
+        activeDownloads.add(riwaya);
+        fullDownload.disabled = true;
+        downloadEdition.disabled = true;
+        let result;
+        try {
+          const missing = [];
+          for (const { item, key } of entries) {
+            if (item.bundled) continue;
+            if (!(await readLocalAudio(cache, key, item)).blob) missing.push({ item, key });
+          }
+          const bytes = missing.reduce((sum, { item }) => sum + item.bytes, 0);
+          if (missing.length && !window.confirm(labeled('confirm',
+            'حجم المصحف كاملًا {size}، والمتبقي للتنزيل {missing}. هل تريد المتابعة؟',
+            'Complete Mushaf size {size}. Download remaining {missing}?',
+            { size: exactSize(total), missing: exactSize(bytes) }))) return;
+          for (const { item, key } of entries) {
+            if (item.bundled || missing.some(entry => entry.key === key)) continue;
+            const local = await readLocalAudio(cache, key, item);
+            if (local.blob) await cache.put(key, storedAudio(local.blob, item, 0, true));
+          }
+          for (const [index, { item, key }] of missing.entries()) {
+            fullStatus.textContent = labeled('progress', 'التنزيل {done} من {count}', 'Downloading {done} of {count}',
+              { done: index + 1, count: missing.length });
+            await cache.put(key, storedAudio(await fetchAudio(item), item, 0, true));
+          }
+          result = labeled('ready', 'المصحف كاملًا متاح دون اتصال.', 'The complete Mushaf is available offline.');
+        } catch {
+          result = labeled('failed', 'توقّف التنزيل. أعد المحاولة لتنزيل الملفات الناقصة.', 'Download interrupted. Retry to fetch remaining files.');
+        } finally {
+          activeDownloads.delete(riwaya);
+          downloadEdition.disabled = false;
+          if (downloads.open) await renderDownloads().catch(() => {});
+          if (result) fullStatus.textContent = result;
+        }
+      };
+      const rows = entries.map(({ item, key, stored }) => {
+        const row = document.createElement('article');
+        const title = document.createElement('span');
+        const name = context()?.surahName?.(item.chapter) ?? tr('السورة ', 'Surah ') + item.chapter;
+        const size = (item.bytes / 1024 ** 2).toFixed(2) + ' MiB';
+        title.textContent = name + ' · ' + size;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = item.bundled ? tr('مدمجة', 'Bundled') :
+          stored ? tr('حذف', 'Delete') : tr('تحميل', 'Download');
+        button.disabled = item.bundled || !cache || activeDownloads.has(riwaya);
+        button.onclick = async () => {
+          if (activeDownloads.has(riwaya)) return;
+          if (stored) {
+            if (!window.confirm(tr('حذف التسجيل المحمّل؟', 'Delete the downloaded recording?'))) return;
+            await cache.delete(key);
+            for (const media of loadedWird?.values() ?? []) if (media.key === key) media.expiry = 1;
+          } else {
+            if (!window.confirm(tr('تحميل التسجيل؟ ', 'Download recording? ') + size)) return;
+            button.disabled = true;
+            button.textContent = tr('جارٍ التحميل…', 'Downloading…');
+            try {
+              await cache.put(key, storedAudio(await fetchAudio(item), item));
+              await trimCache(cache, riwaya);
+            } catch {
+              button.textContent = tr('تعذّر التحميل · أعد المحاولة', 'Download failed · Retry');
+              button.disabled = false;
+              return;
+            }
+          }
+          if (downloads.open) await renderDownloads();
+        };
+        row.append(title, button);
+        return row;
+      });
+      list.replaceChildren(...rows);
+    }
+    downloadEdition.onchange = renderDownloads;
+    cloudButton.onclick = () => {
+      downloadEdition.value = context()?.edition ?? 'hafs';
+      downloadEdition.setAttribute('aria-label', tr('الرواية', 'Edition'));
+      downloads.querySelector('h2').textContent = cloudButton.title;
+      downloads.querySelector('header button').setAttribute('aria-label', tr('إغلاق', 'Close'));
+      downloads.showModal();
+      renderDownloads().catch(() => { downloads.querySelector('div').textContent = tr('تعذّر قراءة التخزين', 'Storage unavailable'); });
+    };
+
+    function playbackRules(state) {
+      const fields = form.elements;
+      if (!useCommandRange && !form.reportValidity()) throw Error('[Value Error] Check the playback range and repeat counts.');
+      return useCommandRange ? rules(state.first, state.last)
+        : rules(fields.first.valueAsNumber, fields.last.valueAsNumber, '');
+    }
+
+    async function loadWird(state, requested, id) {
+      const catalog = window.MIHRAB_RECITATION_CATALOG?.[state.edition];
+      if (!catalog) throw Error('Recitation catalog unavailable');
+      const chapters = state.chapters.filter(chapter => chapter.start <= requested.last && chapter.end >= requested.first);
+      for (const chapter of chapters) {
+        if (catalog[chapter.number]?.ayahs?.length !== chapter.end - chapter.start + 1) {
+          const text = {
+            ar: 'توقيت الآيات غير متاح بعد',
+            en: 'Ayah timing is not available yet',
+            fr: 'Le minutage des versets est encore indisponible',
+            id: 'Penanda waktu ayat belum tersedia',
+            tr: 'Ayet zamanlaması henüz hazır değil',
+            ur: 'آیات کے اوقات ابھی دستیاب نہیں',
+            bn: 'আয়াতের সময়সূচি এখনও উপলভ্য নয়',
+          };
+          throw Error('[Timing Error] ' + chapter.name + ' · ' + (text[document.documentElement.lang] || text.en));
+        }
+      }
+      const active = new Map();
+      const missing = [];
+      const cache = await openWirdCache();
+      let oldCache;
+      if (chapters.some(chapter => chapter.number === 1)) {
+        try { oldCache = await window.caches?.open('mihrab-recitation-fatiha-v1'); } catch {}
+      }
+      const current = () => id === request && context()?.identity === state.identity;
+      for (const chapter of chapters) {
+        const item = catalog[chapter.number];
+        const key = cacheKey(state.edition + '/' + item.file);
+        let blob;
+        let expiry = 0;
+        if (item.bundled) {
+          const bundledFile = item.bundleFile ?? item.file;
+          const file = window.mihrabApi?.readBundledRecitationAsset
+            ? new Response(await window.mihrabApi.readBundledRecitationAsset(bundledFile))
+            : await fetch(new URL('recitation-assets/' + bundledFile, document.baseURI));
+          blob = await verifiedPackage(file, item);
+          if (!blob) throw Error('Bundled recitation asset failed verification');
+        } else {
+          ({ blob, expiry } = await readLocalAudio(cache, key, item, true));
+          if (!blob && chapter.number === 1) {
+            const legacy = await oldCache?.match(new URL('recitations/' + state.edition, document.baseURI)).catch(() => null);
+            const oldExpiry = Number(legacy?.headers.get('x-mihrab-expires') || 0);
+            if (legacy && (!oldExpiry || oldExpiry > Date.now())) {
+              blob = await verifiedPackage(legacy, item);
+              if (blob) expiry = oldExpiry;
+            }
+          }
+        }
+        const media = { ...item, name: chapter.name, start: chapter.start, blob, expiry, key,
+          end: item.ayahs.at(-1)[1] };
+        active.set(chapter.number, media);
+        if (!blob) missing.push(media);
+        if (!current()) return null;
+      }
+      if (!missing.length) return active;
+      const total = missing.reduce((bytes, item) => bytes + item.bytes, 0);
+      confirmation.returnValue = '';
+      confirmation.querySelector('header strong').textContent = missing.map(item => item.name).join('، ');
+      const unit = total < 1024 ** 2 ? 'KiB' : 'MiB';
+      const size = total / (unit === 'KiB' ? 1024 : 1024 ** 2);
+      confirmation.querySelector('header small').textContent = find('.recitation-meta small').textContent + ' · ' +
+        new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: 1 }).format(size) + ' ' + unit;
+      confirmation.querySelector('input').checked = false;
+      const reply = new Promise(resolve => confirmation.addEventListener('close', () => resolve(confirmation.returnValue), { once: true }));
+      confirmation.showModal();
+      if (await reply !== 'download' || !current()) return null;
+      const expiry = confirmation.querySelector('input').checked ? Date.now() + twelveHours : 0;
+      for (const media of missing) {
+        const cached = await readLocalAudio(cache, media.key, media, true);
+        media.blob = cached.blob || await fetchAudio(media);
+        if (!current()) return null;
+        if (!media.blob) throw Error('Recitation asset failed verification');
+        media.expiry = expiry;
+        if (!cached.blob) await cache?.put(media.key, storedAudio(media.blob, media, expiry, total > cacheLimit)).catch(() => {});
+      }
+      // Newly downloaded items have the newest activity timestamp and are evicted last.
+      if (!activeDownloads.has(state.edition))
+        await trimCache(cache, state.edition, new Set([...active.values()].map(media => media.key))).catch(() => {});
+      return active;
+    }
+
+    function stop() {
+      ++request;
+      for (const detail of panels) detail.open = false;
+      clearTimeout(pauseTimer);
+      pauseTimer = 0;
+      audio.pause();
+      cancelAnimationFrame(playbackFrame);
+      sequence = [];
+      highlight(null);
+      if (confirmation.open) confirmation.close();
+      if (naming.open) naming.close();
+      if (help.open) help.close();
+      if (editor.open) editor.close();
+      if (downloads.open) downloads.close();
+      if (picker.open) picker.close();
+      if (repeatDialog.open) repeatDialog.close();
+      if (countDialog.open) countDialog.close();
+      configuring = true;
+      dismissed = false;
+      if (objectUrl) {
+        audio.removeAttribute('src');
+        audio.load();
+        URL.revokeObjectURL(objectUrl);
+      }
+      objectUrl = track = null;
+      loadedWird = null;
+      listen.disabled = false;
+      useCommandRange = false;
+      sync();
+    }
+
+    function sync() {
+      const state = context();
+      const text = language();
+      root.hidden = !state || dismissed;
+      root.toggleAttribute('data-configuring', configuring);
+      // Configure above the footer; keep active playback in the toolbar.
+      const footer = surface.closest('#quran-reader-dialog')?.querySelector('.quran-reader-footer');
+      const dock = desktopDock.matches && configuring && footer ? footer : surface;
+      if (root.parentElement !== dock) dock.append(root);
+
+      root.toggleAttribute('data-script-active', useCommandRange);
+      startButton.disabled = listen.disabled || useCommandRange;
+      startButton.setAttribute('aria-label', text[13]);
+      find('[data-return-transport]').hidden = !configuring || !sequence.length;
+      find('[data-return-transport]').setAttribute('aria-label', localized('recitation.audioControls', 'العودة إلى أدوات التشغيل', 'Back to playback controls'));
+      find('[data-reconfigure]').setAttribute('aria-label', text[1]);
+      find('[data-stop]').setAttribute('aria-label', localized('recitation.stopPlayback', 'إيقاف التلاوة', 'Stop recitation'));
+      find('[data-stop]').hidden = useCommandRange;
+      find('[data-dismiss]').setAttribute('aria-label', localized('recitation.closePlayback', 'إغلاق المشغّل وإعادة ضبط التلاوة', 'Close and reset recitation'));
+      if (!state || root.closest('[data-hide-chrome],[data-reader-focus]')) {
+        for (const detail of panels) detail.open = false;
+      }
+      const playing = !audio.paused || Boolean(pauseTimer);
+      scriptControls.hidden = !useCommandRange;
+      pauseScript.innerHTML = playing ? pauseIcon : playIcon;
+      pauseScript.setAttribute('aria-label', playing ? text[14] : text[13]);
+      pauseScript.title = pauseScript.getAttribute('aria-label');
+      pauseScript.disabled = listen.disabled;
+      stopScript.title = tr('إيقاف السكريبت', 'Stop script');
+      stopScript.setAttribute('aria-label', stopScript.title);
+      cloudButton.title = tr('التلاوات والتنزيلات', 'Recitations and downloads');
+      cloudButton.setAttribute('aria-label', cloudButton.title);
+      listen.innerHTML = playing ? pauseIcon : playIcon;
+      listen.setAttribute('aria-label', playing ? text[14] : text[track ? 13 : 0]);
+      listen.title = listen.getAttribute('aria-label');
+      speed.setAttribute('aria-label', text[8]);
+      speed.closest('details').querySelector('summary').setAttribute('aria-label', text[8]);
+      const lang = document.documentElement.lang;
+      volume.setAttribute('aria-label', volumeLabels[lang] || volumeLabels.en);
+      volume.closest('details').querySelector('summary').setAttribute('aria-label', volume.getAttribute('aria-label'));
+      position.setAttribute('aria-label', timelineLabels[lang] || timelineLabels.en);
+      position.disabled = !track || Boolean(pauseTimer);
+      find('[data-chapter="next"]').setAttribute('aria-label', loc('action.next', 'Next'));
+      find('[data-chapter="previous"]').setAttribute('aria-label', loc('action.previous', 'Previous'));
+      for (const direction of ['next', 'previous']) {
+        find('[data-chapter="' + direction + '"]').disabled = chapterPosition(direction) < 0 || Boolean(pauseTimer);
+      }
+      syncTimeline();
+      const terminal = find('[data-terminal]');
+      terminal.title = text[9];
+      terminal.setAttribute('aria-label', text[9]);
+      editor.querySelector('strong').textContent = text[9];
+      syncAssistant();
+      fontSmaller.setAttribute('aria-label', loc('action.decreaseFont', 'A−'));
+      fontLarger.setAttribute('aria-label', loc('action.increaseFont', 'A+'));
+      [editor.querySelector('[data-help]'), clear, save, saved].forEach((node, i) => {
+        node.setAttribute('aria-label', toolLabels()[i]);
+        node.title = toolLabels()[i];
+      });
+      help.querySelector('strong').textContent = toolLabels()[0];
+      syncPresets();
+      editor.querySelector('[data-apply]').setAttribute('aria-label', text[13]);
+      if (!state) return;
+      const meta = find('.recitation-meta');
+      const native = ['ar', 'ur'].includes(lang);
+      meta.querySelector('strong').textContent = track?.name || state.name || (native ? 'الفاتحة' : 'Al-Fātiḥah');
+      meta.querySelector('small').textContent = native ? 'محمود خليل الحصري' : 'Mahmoud Khalil Al-Husary';
+      findAllSkips().forEach(button => { button.disabled = !track || Boolean(pauseTimer);
+        button.setAttribute('aria-label', (Number(button.dataset.skip) > 0 ? '+' : '−') + '5 s'); });
+      confirmation.querySelector('label span').textContent = text[10];
+      confirmation.querySelector('[value="download"]').textContent = text[2];
+      confirmation.querySelector('[value="cancel"]').textContent = loc('action.cancel', 'Cancel');
+      if (!form.elements.first) {
+        const field = name => '<section data-repeat-group="' + name + '"><label><span></span><input name="' + name +
+          '" type="number" value="1" min="1" max="10" required><button type="button" data-count-for="' + name +
+          '"></button></label><label><span></span><input name="' + name + 'Pause" type="number" value="0" min="0" max="3600" step=".5" required></label></section>';
+        form.querySelector('.recitation-repeat-fields').innerHTML =
+          '<input type="number" name="first" hidden><input type="number" name="last" hidden>' +
+          field('range') + field('verse') + '<section data-repeat-group="verse"><label><span></span><input name="smart" type="checkbox" role="switch"></label><small data-smart-hint></small></section>';
+        repeatDialog.querySelectorAll('[data-count-for]').forEach(button => {
+          button.onclick = () => chooseCount(button.dataset.countFor);
+        });
+      }
+      if (form.dataset.wird !== state.identity) {
+        form.dataset.wird = state.identity;
+        form.elements.first.value = state.first;
+        form.elements.last.value = state.last;
+        form.elements.range.value = 1;
+        form.elements.verse.value = 1;
+        form.elements.smart.checked = false;
+      }
+      syncRepeats();
+      form.dir = document.documentElement.dir || 'rtl';
+      for (const button of [firstButton, lastButton]) {
+        button.querySelector('small').textContent = boundaryLabel(button.dataset.boundary);
+        button.querySelector('strong').textContent = verseLabel(state, form.elements[button.dataset.boundary].valueAsNumber);
+      }
+    }
+    const findAllSkips = () => [...root.querySelectorAll('[data-skip]')];
+
+    function rules(first, last, source = ruleText, diagnostics = null) {
+      const state = context();
+      const parsed = [];
+      const explanations = [];
+      const scopes = ['juz', 'hizb', 'rub', 'page', 'ayah'];
+      const lines = source.split(/\r?\n/).map(line => line.replace(/\/\/.*$/, '').replace(/(\d)\s*\.\.\.\s*(?=\d)/g, '$1..'));
+      const firstCommand = lines.findIndex(text => text.trim());
+      const global = firstCommand >= 0 && /^use global;$/i.test(lines[firstCommand].trim());
+      if (global) explanations.push({ line: firstCommand, action: 'global' });
+      const allowed = type => {
+        if (type === 'surah') return true;
+        const minimum = state.unit === 'surah' ? scopes.indexOf('page') : scopes.indexOf(state.unit);
+        return scopes.indexOf(type) >= minimum;
+      };
+      const endpoints = new Map();
+      const report = (line, column, reason, kind = 'Syntax') => {
+        const message = '[' + kind + ' Error] ' + (line + 1) + ':' + column + ' — ' + reason;
+        if (!diagnostics) throw Error(message);
+        diagnostics.set(line, { message, column });
+      };
+      let repeatSeen = false;
+      let automaticLine;
+      for (const [line, raw] of lines.entries()) {
+        const text = raw.trim();
+        if (!text || (global && line === firstCommand)) continue;
+        if (/^automatic (?:repeat ayah|ayah repeat)\s*;?$/i.test(text)) {
+          if (automaticLine !== undefined) report(line, 1, 'Set automatic repeat ayah only once', 'Duplicate');
+          else automaticLine = line;
+          continue;
+        }
+        if (!/^(start|end)\b/i.test(text)) { repeatSeen = true; continue; }
+        const match = /^(start|end)\s+(juz|hizb|rub|surah|page)\s+([1-9]\d*)(?:\s+ayah\s+([1-9]\d*))?\s*;?$/i.exec(text);
+        if (!match) { report(line, 1, 'Expected start or end, one unit and its number, optionally followed by an ayah for surah'); continue; }
+        const [, keyword, unit, id, verseId] = match;
+        const side = keyword.toLowerCase();
+        const type = unit.toLowerCase();
+        if (repeatSeen) { report(line, 1, 'Place start and end before repeat and pause rules', 'Order'); continue; }
+        if (endpoints.has(side)) { report(line, 1, 'Set ' + side + ' only once', 'Duplicate'); continue; }
+        if (!allowed(type)) { report(line, 1, 'Unit ' + type + ' is larger than this Wird (' + state.unit + ')', 'Scope'); continue; }
+        if (verseId && type !== 'surah') { report(line, 1, 'An ayah can qualify only a surah boundary'); continue; }
+        const bounds = verseId ? null : state.bounds(type, Number(id), global);
+        const result = verseId ? state.resolveBoundary(Number(id), Number(verseId), global) :
+          bounds && bounds[0] >= state.first && bounds[1] <= state.last
+            ? { value: side === 'start' ? bounds[0] : bounds[1] }
+            : { field: 'surah', error: 'Boundary is outside the current Wird or has no audio in this pilot' };
+        if (result.error) {
+          const column = raw.search(result.field === 'surah' ? /\d/ : /\d+\s*;?\s*$/) + 1;
+          report(line, column, result.error, result.field === 'ayah' && result.error.includes('does not exist') ? 'Value' : 'Scope');
+          continue;
+        }
+        endpoints.set(side, { value: result.value, line, verseQualified:Boolean(verseId) });
+        explanations.push({ line, action: side, unit: type, from: Number(id), to: Number(id),
+          numbered: true, position: result.value, verseId });
+      }
+      first = endpoints.get('start')?.value ?? first;
+      last = endpoints.get('end')?.value ?? last;
+      if (!Number.isInteger(first) || !Number.isInteger(last) || first < state.first || last > state.last || first > last) {
+        report(endpoints.get('end')?.line ?? endpoints.get('start')?.line ?? 0, 1, 'The start must be at or before the end, within the Wird', 'Range');
+        return { first, last, parsed, explanations, automatic: false };
+      }
+      const aliases = { a: 'ayah', p: 'page', j: 'juz', h: 'hizb', r: 'rub', s: 'surah' };
+      const unitPattern = '(ayah|page|surah|hizb|juz|rub|a|p|s|h|j|r)';
+      const indexPattern = '([1-9]\\d*)(?:\\s*\\.\\.\\s*([1-9]\\d*))?';
+      const targetPattern = new RegExp('^(?:(all|relative|\\*|%)\\s*)?' + unitPattern +
+        '(?:\\s*' + indexPattern + ')?(?:\\s+in\\s+(?:(wird)|' + unitPattern + '\\s*' + indexPattern + '))?$', 'i');
+      const unitName = name => aliases[name] ?? name;
+      const clip = (a, b) => [Math.max(a[0], b[0]), Math.min(a[1], b[1])];
+      const overlaps = (a, b) => a[0] <= b[1] && b[0] <= a[1];
+      const contains = (a, b) => a[0] <= b[0] && a[1] >= b[1];
+      const playable = [first, last];
+
+      function unitsWithin(unit, scope) {
+        const ranges = [];
+        for (let index = 1, bounds; (bounds = state.bounds(unit, index, false)); index++) {
+          if (overlaps(bounds, scope)) ranges.push(bounds);
+        }
+        return ranges;
+      }
+
+      for (const [line, raw] of lines.entries()) {
+        const text = raw.trim();
+        if (!text || (global && line === firstCommand) || /^(start|end)\b/i.test(text) || /^automatic (?:repeat ayah|ayah repeat)\s*;?$/i.test(text)) continue;
+        const generalSpeed = /^set\s+speed\s*=\s*(\d+(?:\.\d+)?)\s*;?$/i.exec(text);
+        if (generalSpeed) {
+          const rate = Number(generalSpeed[1]);
+          if (rate < .75 || rate > 1.5) report(line, raw.indexOf(generalSpeed[1]) + 1, 'Speed must be between 0.75 and 1.5', 'Value');
+          else {
+            parsed.push({ speedOnly: true, rate, bounds: playable, declaration: playable, specificity: -1, scopeRank: 0 });
+            explanations.push({ line, action: 'speed', rate });
+          }
+          continue;
+        }
+        const scopedSpeed = /^set\s+(.+?)\s+speed\s*=\s*(\d+(?:\.\d+)?)\s*;?$/i.exec(text);
+        const command = /^(repeat|pause)\s+(?:(reply|replay|each|between)\s+)?(.+?)\s*=\s*(\d+(?:\.\d+)?)\s*(times|min|s)?\s*;?$/i.exec(text);
+        const repeatOrPause = text.includes('=') && command;
+        const targetText = scopedSpeed?.[1] ?? repeatOrPause?.[3];
+        const inline = repeatOrPause?.[1].toLowerCase() === 'repeat' && /\s+speed\s+(\d+(?:\.\d+)?)$/i.exec(targetText);
+        const originalTarget = inline ? targetText.slice(0, inline.index) : targetText;
+        const eachRequested = (!scopedSpeed && command?.[2]?.toLowerCase()==='each') || /^each\s+/i.test(originalTarget || '');
+        const targetSpec = originalTarget?.replace(/^each\s+/i, '');
+        const clipRequested = /\s+clip$/i.test(targetSpec || '');
+        const target = targetSpec && targetPattern.exec(clipRequested ? targetSpec.replace(/\s+clip$/i, '') : targetSpec);
+        if (!target) {
+          report(line, raw.search(/\S/) + 1, 'Expected repeat, pause reply/between, or set speed');
+          continue;
+        }
+        const rate = scopedSpeed || inline ? Number(scopedSpeed?.[2] ?? inline[1]) : undefined;
+        const delay = !scopedSpeed && command[1].toLowerCase() === 'pause';
+        const timing = !scopedSpeed && !(command[1].toLowerCase()==='repeat' && command[2]?.toLowerCase()==='each') && command[2]?.toLowerCase();
+        const suffix = scopedSpeed ? undefined : command[5]?.toLowerCase();
+        const value = scopedSpeed ? 1 : Number(command[4]);
+        const amount = delay ? value * (suffix === 'min' ? 60000 : 1000) : value;
+        const modifier = target[1]?.toLowerCase();
+        const all = modifier === 'all' || modifier === '*';
+        const relative = modifier === 'relative' || modifier === '%';
+        const unit = unitName(target[2].toLowerCase());
+        const outer = target[6] && unitName(target[6].toLowerCase());
+        const from = Number(target[3] || 1);
+        const to = Number(target[4] || from);
+        const outerFrom = Number(target[7] || 1);
+        const outerTo = Number(target[8] || outerFrom);
+        const verse = unit === 'ayah';
+        const verseLayer = verse && (eachRequested || (!target[4] && !all));
+        const boundary = timing === 'between' ? (verse && !verseLayer ? 'block' : unit) : undefined;
+        const fail = (reason, kind = 'Value', token = targetText) => report(line, raw.indexOf(token) + 1, reason, kind);
+        if (rate !== undefined && (rate < .75 || rate > 1.5)) {
+          fail('Speed must be between 0.75 and 1.5', 'Value', scopedSpeed?.[2] ?? inline[1]); continue;
+        }
+
+        if (delay && command[2]?.toLowerCase()==='each') { fail('pause each is no longer supported; use pause reply each or pause between each', 'Syntax'); continue; }
+        if (eachRequested && !verse) { fail('each applies only to ayah targets', 'Syntax'); continue; }
+        if (!delay && timing) { fail('Replay and between are pause keywords', 'Syntax'); continue; }
+        if (delay ? !['s', 'min'].includes(suffix) || amount > 3600000 :
+          ![undefined, 'times'].includes(suffix) || !Number.isInteger(value) || value < 1 || value > 10) {
+          fail(delay ? 'Use a duration from 0s to 60min' : 'Use a whole repeat count from 1 to 10, optionally followed by times', 'Value', raw.slice(raw.indexOf('=') + 1).trim());
+          continue;
+        }
+        if (![from, to, outerFrom, outerTo].every(Number.isSafeInteger) || from > to || outerFrom > outerTo) {
+          fail('Range bounds must be safe integers in ascending order', 'Range'); continue;
+        }
+        if ((!verse && !allowed(unit) && !(scopedSpeed && unit === 'surah')) || 
+          (outer && (outer === 'ayah' || !allowed(outer)))) {
+          fail('This unit or nesting is unavailable for the current Wird', 'Scope'); continue;
+        }
+        if ((relative && (!verse || !target[3])) || (!verse && all && target[3]) || (delay && !timing && verse)) {
+          fail('Use relative with a numbered ayah target and reply or between with an ayah pause', 'Syntax'); continue;
+        }
+
+        if (clipRequested && all) { fail('all and clip cannot be combined; choose the full scope or an explicit clipped target', 'Syntax'); continue; }
+        if (clipRequested && !outer && !target[5]) { fail('clip requires an explicit in container', 'Syntax'); continue; }
+        const outerFirst = outer && state.bounds(outer, outerFrom, global);
+        const outerLast = outer && state.bounds(outer, outerTo, global);
+        if (outer && (!outerFirst || !outerLast || !(clipRequested ? overlaps(playable, [outerFirst[0], outerLast[1]]) : contains(playable, [outerFirst[0], outerLast[1]])))) {
+          fail('The full container must be inside the playback range; implicit clipping is not allowed', 'Scope'); continue;
+        }
+        const declaredContainer = outer ? [outerFirst[0], outerLast[1]] : [state.first,state.last];
+        const scope = outer ? (clipRequested ? clip(declaredContainer,playable) : declaredContainer) : playable;
+        let selected;
+        let specificity;
+        let declaration;
+        let unitSizes;
+        if (verse) {
+          const ordinalScope = relative && outer ? declaredContainer : scope;
+          const length = ordinalScope[1] - ordinalScope[0] + 1;
+          if (relative && (from > length || (!clipRequested && to > length))) {
+            fail('Relative ayah positions in this scope are 1..' + length, 'Range'); continue;
+          }
+          if (!target[3] || relative) {
+            const ordinal = [ordinalScope[0]+from-1,Math.min(ordinalScope[1],ordinalScope[0]+to-1)];
+            if (relative && !overlaps(ordinal,scope)) { fail('No relative ayah remains inside the playback scope', 'Scope'); continue; }
+            if (relative && !clipRequested && !contains(scope,ordinal)) { fail('The full relative ayah interval must be inside its scope', 'Scope'); continue; }
+            selected = [all ? scope : relative ? (clipRequested ? clip(ordinal,scope) : ordinal) : [scope[0]+from-1,Math.min(scope[1],scope[0]+to-1)]];
+          } else {
+            const matches = [];
+            let previous;
+            for (let position = scope[0]; position <= scope[1]; position++) {
+              const number = state.verseNumber?.(position) ?? position;
+              if (number < from || number > to) { previous = undefined; continue; }
+              if (previous && number > (state.verseNumber?.(position - 1) ?? position - 1)) {
+                previous[1] = position;
+              } else {
+                if (matches.length && !all) break;
+                previous = [position, position];
+                matches.push(previous);
+              }
+            }
+            selected = matches;
+          }
+          specificity = all && !target[3] ? 0 : from === to ? (all ? 3 : 4) : all ? 1 : 2;
+          declaration = scope;
+        } else {
+          const relativeUnits = unitsWithin(unit, outer ? declaredContainer : scope);
+          const resolve = index => outer ? relativeUnits[index - 1] : state.bounds(unit, index, global);
+          const endpoints = target[3] ? [resolve(from), resolve(to)] : [];
+          if (target[3] && endpoints.some(range => !range || (!clipRequested && !contains(scope,range)))) {
+            fail('The full target unit must be inside its scope; implicit clipping is not allowed', 'Scope'); continue;
+          }
+          const extent = target[3] ? [endpoints[0][0], endpoints[1][1]] : scope;
+          if (clipRequested && !overlaps(extent,scope)) { fail('No intersection remains after clip', 'Scope'); continue; }
+          const chosenUnits = relativeUnits.filter(range => overlaps(range, scope) && overlaps(range, extent));
+          // Surahs have no fixed place in juz/hizb/rub/page ordering. Compare original sizes, before clipping.
+          if (!clipRequested && chosenUnits.some(range => !contains(scope, range))) {
+            fail('The full target unit must be inside its scope; implicit clipping is not allowed', 'Scope'); continue;
+          }
+          selected = clipRequested ? chosenUnits.map(range=>clip(range,scope)) : chosenUnits;
+          unitSizes = chosenUnits.map(range => { const declared = outer ? clip(range,[outerFirst[0],outerLast[1]]) : range; return declared[1]-declared[0]+1; });
+          specificity = 1;
+          declaration = clip(extent, scope);
+        }
+        if (!selected.length) { fail('No ayah or unit matches this target in the playback range', 'Scope'); continue; }
+
+        if (!clipRequested && verse && target[3] && !relative && selected.some(bounds =>
+          (state.verseNumber?.(bounds[0]) ?? bounds[0]) !== from ||
+          (state.verseNumber?.(bounds[1]) ?? bounds[1]) !== to)) {
+          fail('The full requested ayah interval must exist inside its scope; implicit clipping is not allowed', 'Scope'); continue;
+        }
+        const explicit = verseLayer && !(all && !target[3]);
+        if (verse && !verseLayer) { specificity=1;unitSizes=selected.map(bounds=>bounds[1]-bounds[0]+1); }
+        if (verseLayer && eachRequested && target[3] && from===to) specificity=3;
+        const scopeRank = outer ? 1 : 0;
+        const candidates = selected.map((bounds, index) => ({ delay, verse:verseLayer, bounds, amount, boundary, explicit, each:eachRequested, specificity, declaration, scopeRank, rate, unit, clipped:clipRequested, unitSize:clipRequested ? bounds[1]-bounds[0]+1 : unitSizes?.[index], speedOnly: Boolean(scopedSpeed) }));
+        const overlapsWithoutNesting = (a, b) => overlaps(a, b) && !contains(a, b) && !contains(b, a);
+        if (parsed.some(rule => rule.speedOnly === Boolean(scopedSpeed) && rule.verse === verseLayer && rule.delay === delay &&
+          rule.boundary === boundary &&
+          candidates.some(candidate => (verseLayer || Boolean(rule.clipped) === clipRequested) && (verseLayer ? rule.specificity === specificity : rule.unitSize === candidate.unitSize) && overlaps(rule.bounds, candidate.bounds) &&
+            (overlapsWithoutNesting(rule.bounds, candidate.bounds) ||
+              (contains(rule.bounds, candidate.bounds) && contains(candidate.bounds, rule.bounds) &&
+                overlapsWithoutNesting(rule.declaration, declaration)))))) {
+          fail('Overlapping targets of equal specificity must be nested', 'Conflict'); continue;
+        }
+        parsed.push(...candidates);
+        explanations.push({ line, action: scopedSpeed ? 'speed' : delay ? (boundary ? 'between' : 'reply') : 'repeat',
+          rate, amount, unit, from, to, numbered: Boolean(target[3]), all, relative,
+          outer, outerFrom, outerTo, each:eachRequested, block:verse&&!verseLayer, clip:clipRequested });
+      }
+      const automatic = automaticLine !== undefined;
+      const hasSmartCap = parsed.some(rule => !rule.delay && !rule.speedOnly && !rule.boundary && !rule.each && rule.amount > 1);
+      if (automaticLine !== undefined) explanations.push({ line: automaticLine, action: hasSmartCap ? 'automatic' : 'automaticInactive' });
+      explanations.sort((a, b) => a.line - b.line);
+      return { first, last, parsed, automatic, explanations, global };
+    }
+
+    function plan(preview) {
+      const state = context();
+      const fields = form.elements;
+      if (!preview && !useCommandRange && !form.checkValidity()) throw Error('[Value Error] Check the playback range and repeat counts.');
+      const { first, last, parsed: overrides, automatic } = preview ?? (useCommandRange
+        ? rules(state.first, state.last)
+        : rules(fields.first.valueAsNumber, fields.last.valueAsNumber, ''));
+      const span = range => range[1] - range[0];
+      const priority = rule => [rule.specificity, -span(rule.bounds), -span(rule.declaration), rule.scopeRank];
+      const compare = (a, b) => {
+        if (Boolean(a.verse) !== Boolean(b.verse)) return a.verse ? 1 : -1;
+        if (!a.verse && Boolean(a.clipped) !== Boolean(b.clipped)) return a.clipped ? 1 : -1;
+        if (!a.verse && a.clipped && b.clipped) return span(b.bounds)-span(a.bounds) || span(b.declaration)-span(a.declaration);
+
+        if (!a.verse && !b.verse && Number.isFinite(a.unitSize) && Number.isFinite(b.unitSize)) {
+          // Fewer original ayahs means a more specific unit, independent of its name.
+          return b.unitSize-a.unitSize || span(b.declaration)-span(a.declaration) || a.scopeRank-b.scopeRank;
+        }
+        const right = priority(b);
+        return priority(a).map((value, index) => value - right[index]).find(Boolean) ?? 0;
+      };
+      const best = predicate => overrides.reduce((winner, rule) =>
+        predicate(rule) && (!winner || compare(rule, winner) >= 0) ? rule : winner, undefined);
+      const lookup = (verse, delay, from, to) => best(rule =>
+        !rule.speedOnly && !rule.boundary && rule.verse === verse && rule.delay === delay && rule.bounds[0] <= from && rule.bounds[1] >= to);
+      const limit = preview || useCommandRange ? 1 : fields.verse.valueAsNumber;
+      let longest = 1;
+      for (let index = first; index <= last; index++) longest = Math.max(longest, state.words(index));
+      // In automatic mode repeat counts become caps, not extra block passes.
+      const smartStates=new Map(),smartLongest=new Map();
+      if (automatic) for (let ayah=first;ayah<=last;ayah++) {
+        const eligible=rule=>!rule.speedOnly&&!rule.boundary&&!rule.delay&&rule.bounds[0]<=ayah&&rule.bounds[1]>=ayah;
+        const winner=best(eligible);
+        const fixedEach=Boolean(best(rule=>eligible(rule)&&rule.each));
+        const ceiling=winner?.amount ?? 1;
+        smartStates.set(ayah,{winner,fixedEach,ceiling});
+        if (!fixedEach && ceiling>1) smartLongest.set(winner,Math.max(smartLongest.get(winner)||1,state.words(ayah)));
+      }
+      const groups = [];
+      for (let ayah = first; ayah <= last; ayah++) {
+        const rule = automatic ? undefined : lookup(false, false, ayah, ayah);
+        const previous = groups.at(-1);
+        if (previous && previous.rule === rule) previous.last = ayah;
+        else groups.push({ first: ayah, last: ayah, rule });
+      }
+      const parts = [];
+      const mediaFor = !preview && state.chapterAt ? ayah => loadedWird.get(state.chapterAt(ayah).number) : null;
+      if (!preview && !mediaFor && first === 1) parts.push({ start: track.intro, end: track.basmala ?? track.verses[0], ayah: null });
+      for (const group of groups) {
+        const repeats = automatic ? 1 : group.rule?.amount ?? (preview || useCommandRange ? 1 : fields.range.valueAsNumber);
+        const repeatPause = lookup(false, true, group.first, group.last)?.amount ?? (!preview && !useCommandRange ? fields.rangePause.valueAsNumber * 1000 : 0);
+        for (let loop = 0; loop < repeats; loop++) {
+          if (!preview && !mediaFor && group.first === 1 && track.basmala != null)
+            parts.push({ start: track.basmala, end: track.verses[0], ayah: 'basmala' });
+          for (let ayah = group.first; ayah <= group.last; ayah++) {
+            const media = mediaFor?.(ayah);
+            const timing = media?.ayahs[ayah - media.start];
+            if (media && ayah === media.start) {
+              if (Number.isFinite(media.intro) && media.intro < (media.basmala ?? timing[0])) {
+                parts.push({ media, start: media.intro, end: media.basmala ?? timing[0], ayah: null });
+              }
+              if (Number.isFinite(media.basmala) && media.basmala < timing[0]) {
+                parts.push({ media, start: media.basmala, end: timing[0], ayah: { chapter: media.chapter, index: ayah } });
+              }
+            }
+            const words = state.words(ayah);
+            const rate = Math.max(1, words) / longest;
+            const verseRule = lookup(true, false, ayah, ayah);
+            const ceiling = verseRule?.amount ?? limit;
+            const smart = !preview && !useCommandRange && fields.smart.checked;
+            const smartState=smartStates.get(ayah);
+            const count = automatic
+              ? smartState.fixedEach ? (verseRule?.amount ?? smartState.ceiling)
+                : smartState.ceiling>1 ? Math.max(1,Math.ceil(smartState.ceiling*Math.max(1,words)/(smartLongest.get(smartState.winner)||1))) : 1
+              : smart && !verseRule?.explicit ? Math.max(1, Math.ceil(ceiling * rate)) : ceiling;
+            const versePause = lookup(true, true, ayah, ayah)?.amount ?? (!preview && !useCommandRange ? fields.versePause.valueAsNumber * 1000 : 0);
+            const playbackRate = best(rule => rule.rate !== undefined && rule.bounds[0] <= ayah && rule.bounds[1] >= ayah)?.rate;
+            for (let repeat = 0; repeat < count; repeat++) parts.push({
+              media, start: timing?.[0] ?? track?.verses?.[ayah - 1], end: timing?.[1] ?? (track?.verses?.[ayah] ?? track?.end),
+              ayah, playbackRate,
+              waitAfter: repeat < count - 1 ? versePause :
+                ayah === group.last && loop < repeats - 1 ? repeatPause : 0,
+            });
+          }
+        }
+      }
+      for (let i=0;i+1<parts.length;i++) {
+        const current=parts[i];let following=i+1,next=parts[following];
+        while(next&&!Number.isInteger(next.ayah))next=parts[++following];
+        if(!next||current.waitAfter||!Number.isInteger(current.ayah)||next.ayah<=current.ayah)continue;
+        const transition=best(rule=>rule.boundary&&rule.bounds[0]<=current.ayah&&rule.bounds[1]>=current.ayah&&
+          (rule.boundary==='block' ? current.ayah===rule.bounds[1]
+            : rule.boundary==='ayah' || state.crossesBoundary(rule.boundary,current.ayah,next.ayah)));
+        if(transition)current.waitAfter=transition.amount;
+      }
+      if (preview) return parts;
+      sequence = parts;
+      cursor = 0;
+    }
+    function seekPart() {
+      const part = sequence[cursor];
+      if (part.media && part.media !== track) {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        track = part.media;
+        objectUrl = URL.createObjectURL(track.blob);
+        audio.src = objectUrl;
+        sync();
+      }
+      applyRate();
+      audio.currentTime = part.start;
+      end = part.end;
+      highlight(part.ayah);
+    }
+    function advance() {
+        if (!sequence.length) return;
+        const wait = sequence[cursor].waitAfter;
+        cursor++;
+        if (cursor >= sequence.length) {
+          finishPlayback();
+          return;
+        }
+        if (wait) {
+          audio.pause();
+          highlight(null);
+          pauseTimer = setTimeout(() => {
+            pauseTimer = 0;
+            seekPart();
+            audio.play().catch(() => { sync(); notice.textContent = language()[11]; });
+          }, wait);
+          sync();
+          return;
+        }
+        const part = sequence[cursor];
+        if ((!part.media || part.media === track) && !audio.ended && Math.abs(part.start - end) < .001) {
+          end = sequence[cursor].end;
+          applyRate();
+          highlight(sequence[cursor].ayah);
+        } else {
+          seekPart();
+          if (audio.paused) audio.play().catch(finishPlayback);
+        }
+    }
+    function tick() {
+      if (audio.paused) return;
+      syncTimeline();
+      if (audio.currentTime >= end) {
+        advance();
+      }
+      playbackFrame = requestAnimationFrame(tick);
+    }
+    audio.addEventListener('play', () => { sync(); cancelAnimationFrame(playbackFrame); tick(); });
+    audio.addEventListener('pause', sync);
+    audio.addEventListener('ended', advance);
+    function finishPlayback() {
+      configuring = true;
+      useCommandRange = false;
+      resetPlan();
+    }
+    document.addEventListener('keydown', event => {
+      if (!useCommandRange || root.hidden || !event.ctrlKey || event.altKey ||
+          event.key.toLowerCase() !== 'c' ||
+          event.target.closest?.('input, textarea, [contenteditable]') ||
+          document.getSelection()?.type === 'Range') return;
+      event.preventDefault();
+      finishPlayback();
+    });
+    form.addEventListener('submit', event => event.preventDefault());
+    function applyRate() {
+      audio.playbackRate = sequence[cursor]?.playbackRate ?? Number(speed.value);
+      speed.nextElementSibling.textContent = audio.playbackRate.toFixed(2) + '×';
+    }
+    speed.addEventListener('input', applyRate);
+    volume.addEventListener('input', () => {
+      audio.volume = Number(volume.value);
+      volume.nextElementSibling.textContent = Math.round(audio.volume * 100) + '%';
+    });
+    function resetPlan() {
+      ++request;
+      listen.disabled = false;
+      if (confirmation.open) confirmation.close();
+      clearTimeout(pauseTimer);
+      pauseTimer = 0;
+      audio.pause();
+      sequence = [];
+      applyRate();
+      highlight(null);
+      sync();
+    }
+    form.addEventListener('change', sync);
+    const codeInput = editor.querySelector('textarea');
+    const codeMirror = editor.querySelector('.recitation-code pre');
+    const suggestion = document.createElement('span');
+    suggestion.className = 'recitation-suggestion';
+    suggestion.dir = 'ltr';
+    suggestion.setAttribute('aria-hidden', 'true');
+    const explanation = document.createElement('section');
+    explanation.className = 'recitation-explanation';
+    explanation.hidden = true;
+    editor.querySelector('footer').before(explanation);
+    const examples = ['repeat each all ayah = 2', 'repeat relative ayah 1 = 2', 'repeat page 1 = 2', 'repeat surah 1 = 3', 'repeat surah 1 in page 5 clip = 2',
+      'pause reply all ayah = 2s', 'pause between all ayah = 1s', 'set speed = 1.2',
+      'set ayah 1 speed = 1.1', 'set surah 1 speed = 1.2', 'automatic repeat ayah',
+      'start surah 1', 'end surah 1', 'use global;'];
+    function completion() {
+      const cursor = codeInput.selectionStart;
+      if (cursor !== codeInput.selectionEnd || (codeInput.value[cursor] && codeInput.value[cursor] !== '\n')) return '';
+      const before = codeInput.value.slice(0, cursor).split('\n');
+      const prefix = before.at(-1).trimStart().toLowerCase();
+      if (!prefix || prefix.startsWith('//')) return '';
+      const row = before.length - 1;
+      const otherLines = codeInput.value.split('\n').filter((_, index) => index !== row)
+        .map(line => line.replace(/\/\/.*$/, '').trim().toLowerCase().replace(/\s*;$/, ''));
+      const example = examples.find(example => example.startsWith(prefix) && example !== prefix &&
+        !otherLines.includes(example.replace(/;$/, '')));
+      if (example) return example.slice(prefix.length);
+      if (examples.includes(prefix.trim()) || !/^(repeat|pause|set|start|end)\s/.test(prefix)) return '';
+      const word = /[a-z]+$/.exec(prefix)?.[0];
+      const tokens = /\bin\s+[a-z]*$/.test(prefix) ? ['juz', 'hizb', 'rub', 'page', 'surah', 'wird'] :
+        /^(start|end)\s+[a-z]*$/.test(prefix) ? ['surah', 'page', 'rub', 'hizb', 'juz'] :
+        ['speed', 'ayah', 'reply', 'between', 'relative', 'all', 'in', 'clip', 'times', 'surah', 'page', 'rub', 'hizb', 'juz'];
+      const match = word && tokens.find(token => token.startsWith(word) && token !== word);
+      return match ? match.slice(word.length) + ' ' : '';
+    }
+    function showCompletion() {
+      suggestion.remove();
+      const suffix = document.activeElement === codeInput ? completion() : '';
+      if (!suffix) return;
+      const row = codeInput.value.slice(0, codeInput.selectionStart).split('\n').length - 1;
+      suggestion.textContent = suffix;
+      codeMirror.children[row]?.append(suggestion);
+    }
+    function acceptCompletion() {
+      const suffix = completion();
+      if (!suffix) return false;
+      codeInput.setRangeText(suffix, codeInput.selectionStart, codeInput.selectionEnd, 'end');
+      codeInput.dispatchEvent(new Event('input'));
+      codeInput.focus();
+      return true;
+    }
+    codeInput.addEventListener('keydown', event => {
+      if (event.key === 'Tab' && !event.shiftKey && acceptCompletion()) event.preventDefault();
+    });
+    for (const event of ['click', 'keyup', 'select', 'focus', 'blur']) codeInput.addEventListener(event, showCompletion);
+    function explain(state, parsed) {
+      const text = (key, ar, en, values = {}) => {
+        const id = 'reader.recitationExplain.' + key;
+        const locale = window.mihrabLocale;
+        if (locale?.has(id)) return locale.t(id, values);
+        return tr(ar, en).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+      };
+      const unitLabel = unit => ({
+        juz: text('juz', 'الجزء', 'Juz'), hizb: text('hizb', 'الحزب', 'Hizb'),
+        rub: text('rub', 'الربع', 'Rub'), page: text('page', 'الصفحة', 'Page'),
+        surah: text('surah', 'السورة', 'Surah'), ayah: text('ayah', 'الآية', 'Ayah'),
+      })[unit];
+      function unitName(unit, from, to, position) {
+        if (unit === 'wird') return text('wird', 'الورد', 'the Wird');
+        const label = unitLabel(unit);
+        const chapterName = number => {
+          if (unit !== 'surah') return '';
+          const index = position ?? state.bounds('surah', number, parsed.global)?.[0];
+          const chapter = index === undefined ? null : state.chapterAt?.(Math.max(state.first, index));
+          return chapter?.name || (parsed.global ? state.surahName?.(number) : '');
+        };
+        const named = number => {
+          const name = chapterName(number);
+          return name ? number + ' «' + name + '»' : number;
+        };
+        return from === to
+          ? text('oneUnit', '{unit} رقم {index}', '{unit} {index}', { unit: label, index: named(from) })
+          : text('unitRange', '{unit} من {first} إلى {last}', '{unit} {first} through {last}',
+              { unit: label, first: named(from), last: named(to) });
+      }
+      function target(rule) {
+        const { unit, from, to, numbered, all, relative, outer, outerFrom, outerTo } = rule;
+        let result;
+        if (!unit) return text('allAyahs', 'جميع الآيات', 'all ayahs');
+        if (unit !== 'ayah') {
+          result = numbered ? unitName(unit, from, to) :
+            text('eachUnit', 'كل وحدة من نوع «{unit}»', 'every unit of type {unit}', { unit: unitLabel(unit) });
+        } else if (!numbered) {
+          result = all ? text('allAyahs', 'جميع الآيات', 'all ayahs') :
+            text('firstAyah', 'أول آية', 'the first ayah');
+        } else if (relative) {
+          result = from === to
+            ? text('relativeAyah', 'الآية في الموضع {first}', 'the ayah at position {first}', { first: from })
+            : text('relativeAyahs', 'الآيات في المواضع من {first} إلى {last}', 'ayahs at positions {first} through {last}', { first: from, last: to });
+        } else if (from === to) {
+          result = all ? text('allNumberedAyahs', 'جميع الآيات التي تحمل الرقم {first}', 'all ayahs numbered {first}', { first: from })
+            : text('firstNumberedAyah', 'أول آية تحمل الرقم {first}', 'the first ayah numbered {first}', { first: from });
+        } else {
+          result = all ? text('allNumberedRange', 'جميع الآيات التي أرقامها من {first} إلى {last}', 'all ayahs numbered {first} through {last}', { first: from, last: to })
+            : text('firstNumberedRange', 'أول مجموعة من الآيات التي أرقامها من {first} إلى {last}', 'the first matching run of ayahs numbered {first} through {last}', { first: from, last: to });
+        }
+        return outer ? text('within', '{target} ضمن {scope}', '{target} within {scope}',
+          { target: result, scope: unitName(outer, outerFrom, outerTo) }) : result;
+      }
+      function describe(rule) {
+        const { action, unit, amount, rate, position, verseId, from, to } = rule;
+        if (action === 'global') return text('global', 'استخدم أرقام المصحف عند تحديد الوحدات.', 'Use Mushaf numbers when selecting units.');
+        if (action === 'automatic') return text('automatic', 'احسب تكرار كل آية حسب طولها وسقف القاعدة الفائزة، مع تثبيت المجالات التي تستخدم each.', 'Adapt each ayah to its winning cap; keep each scopes fixed.');
+        if (action === 'automaticInactive') return text('automaticInactive', 'التكرار الآلي غير نشط. حدّد سقفًا مثل repeat all ayah = 4 لتفعيله.', 'Automatic repeats are inactive. Set a cap such as repeat all ayah = 4 to enable them.');
+        if (action === 'start' || action === 'end') {
+          const scope = unitName(unit, from, to, position);
+          const bound = verseId ? text('ayahInUnit', 'الآية {ayah} من {scope}', 'ayah {ayah} of {scope}', { ayah: verseId, scope }) : scope;
+          return action === 'start' ? text('start', 'ابدأ من {target}.', 'Start at {target}.', { target: bound })
+            : text('end', 'توقّف عند نهاية {target}.', 'Stop at the end of {target}.', { target: bound });
+        }
+        const intent = rule.each ? text('eachTarget','كل آية على حدة من {target}','each ayah individually in {target}',{target:target(rule)}) : rule.block ? text('blockTarget','المقطع {target} بالتسلسل','the contiguous block {target} in order',{target:target(rule)}) : target(rule);
+        const description = rule.clip ? text('clippedTarget','الجزء المتقاطع فقط من {target} داخل الحدود المسموحة','only the intersection of {target} with the allowed bounds',{target:intent}) : intent;
+        if (action === 'speed') return text('speed', 'اضبط سرعة {target} على ×{rate}.', 'Set the speed for {target} to {rate}×.', { target: description, rate });
+        if (action === 'repeat') return rate === undefined
+          ? text('repeat', 'كرّر {target} {count} مرة.', 'Play {target} {count} times.', { target: description, count: amount })
+          : text('repeatSpeed', 'كرّر {target} {count} مرة بسرعة ×{rate}.', 'Play {target} {count} times at {rate}×.', { target: description, count: amount, rate });
+        const duration = amount / 1000;
+        return action === 'reply'
+          ? text('reply', 'انتظر {seconds} ث قبل إعادة {target}.', 'Wait {seconds} s before replaying {target}.', { seconds: duration, target: description })
+          : text('between', 'انتظر {seconds} ث بعد {target} قبل الانتقال إلى التالي.', 'Wait {seconds} s after {target} before advancing.', { seconds: duration, target: description });
+      }
+      const title = document.createElement('strong');
+      title.textContent = text('title', 'شرح السكريبت سطرًا بسطر', 'Script explained line by line');
+      const list = document.createElement('ol');
+      const source = codeInput.value.split(/\r?\n/);
+      for (const rule of parsed.explanations) {
+        const row = document.createElement('li');
+        row.value = rule.line + 1;
+        const command = document.createElement('code');
+        command.dir = 'ltr';
+        command.textContent = source[rule.line].trim();
+        const description = document.createElement('p');
+        description.textContent = describe(rule);
+        row.append(command, description);
+        list.append(row);
+      }
+      explanation.replaceChildren(title, list);
+      explanation.hidden = !parsed.explanations.length;
+    }
+    let diagnosisTimer;
+    function checkEditor(validate = true) {
+      const errors = new Map();
+      const state = context();
+      const parsed = validate && state && codeInput.value.trim() ? rules(state.first, state.last, codeInput.value, errors) : null;
+      explanation.hidden = true;
+      if (parsed && !errors.size) explain(state, parsed);
+      codeMirror.replaceChildren(...codeInput.value.split(/\r?\n/).map((line, index) => {
+        const row = document.createElement('span');
+        const error = errors.get(index);
+        const chunks = line.match(/\/\/.*|\b(?:use|global|start|end|automatic|repeat|pause|reply|replay|each|between|set|speed|in|all|relative|clip|juz|hizb|rub|surah|page|ayah|wird)\b|\b[apjhrs](?=\d|\b)|times\b|\d+(?:\.\d+)?(?:min|s)?|\.\.|[^]/gi) || [' '];
+        let offset = 0;
+        for (const token of chunks) {
+          const piece = document.createElement('span');
+          piece.textContent = token;
+          if (/^(use|global|start|end|automatic|repeat|pause|reply|replay|each|between|set|speed|in|all|relative|clip|juz|hizb|rub|surah|page|ayah|wird|times|[apjhrs])$/i.test(token)) piece.className = 'recitation-keyword token-' + token.toLowerCase();
+          else if (/^\d/.test(token)) piece.className = 'recitation-number';
+          if (error && offset + token.length >= error.column) piece.classList.add('recitation-syntax-error');
+          offset += token.length;
+          row.append(piece);
+        }
+        if (error && offset < error.column) {
+          const marker = document.createElement('span');
+          marker.className = 'recitation-syntax-error';
+          marker.textContent = ' ';
+          row.append(marker);
+        }
+        return row;
+      }));
+      showCompletion();
+      editor.querySelector('output').textContent = [...errors.values()].map(error => error.message).join('\n');
+      codeMirror.scrollTop = codeInput.scrollTop;
+      codeMirror.scrollLeft = codeInput.scrollLeft;
+      return errors;
+    }
+    codeInput.addEventListener('input', () => {
+      clearTimeout(diagnosisTimer);
+      checkEditor(false);
+      diagnosisTimer = setTimeout(checkEditor, 2000);
+    });
+    editor.addEventListener('close', () => clearTimeout(diagnosisTimer));
+    clear.addEventListener('click', () => {
+      codeInput.value = '';
+      clearTimeout(diagnosisTimer);
+      checkEditor(false);
+      codeInput.focus();
+    });
+    save.addEventListener('click', () => {
+      if (!codeInput.value.trim() || checkEditor().size) return;
+      naming.querySelector('label span').textContent = toolLabels()[4];
+      naming.querySelector('[type="submit"]').setAttribute('aria-label', toolLabels()[2]);
+      const input = naming.querySelector('input');
+      input.value = '';
+      naming.showModal();
+      input.focus();
+    });
+    naming.querySelector('form').addEventListener('submit', event => {
+      event.preventDefault();
+      const name = naming.querySelector('input').value.trim();
+      if (!name) return;
+      const next = [...presets.filter(item => item.name !== name), { name, code: codeInput.value }];
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next));
+        presets = next;
+        syncPresets();
+        saved.value = String(next.length - 1);
+        naming.close();
+      } catch (error) {
+        naming.close();
+        editor.querySelector('output').textContent = '[Storage Error] Unable to save the preset on this device.';
+      }
+    });
+    saved.addEventListener('change', () => {
+      if (saved.value === '') return;
+      codeInput.value = presets[Number(saved.value)].code;
+      checkEditor();
+    });
+    const helpIcons = [
+      svg('<path d="m3 7 9-4 9 4-9 4zm0 5 9 4 9-4m-18 5 9 4 9-4"/>'),
+      svg('<path d="M5 8h14M5 16h14M9 4 7 20m10-16-2 16"/>'),
+      terminalIcon,
+      repeatIcon,
+      svg('<path d="M4 4h16v16H4zM8 9h8m-8 5h5"/>'),
+    ];
+    const guideCopy={"scopeTitle": ["المجال والترقيم", "Bounds and numbering"], "scopeIntro": ["تُفحص حدود الورد ثم start/end ثم الحاوية in. الاحتواء الكامل إلزامي ما لم تطلب clip صراحةً. لا يوسّع أي أمر حدود الورد.", "Validate Wird bounds, then start/end, then the in container. Require full containment unless clip is explicit. No command expands the Wird."], "bounds": ["حدود الاستماع", "Listening bounds"], "boundsHelp": ["start/end قبل بقية الأوامر. يمكن تأهيل السورة برقم آية. غياب أحدهما يبقي حد الورد المقابل.", "Place start/end before other commands. A surah boundary may specify an ayah. An omitted boundary keeps the corresponding Wird bound."], "numbers": ["نسبي أم مطلق؟", "Relative or absolute?"], "numbersHelp": ["بدون use global; أرقام الوحدات نسبية للورد. معها أرقام المصحف. داخل in يبقى الهدف مرقمًا محليًا داخل الحاوية. رقم ayah العادي رقم الآية في سورتها؛ relative يحوله إلى موضع داخل المرجع، ولا يعاد ترقيمه بعد clip.", "Unit numbers are Wird-relative unless use global; is first. Inside in, target indexes stay local to the container. Ordinary ayah numbers are actual surah verse numbers; relative means ordinal position in the reference and does not renumber after clip."], "unitsTitle": ["الوحدات والأولوية والقص", "Units, priority and clipping"], "unitsIntro": ["السورة والصفحة والربع والحزب والجزء وحدات قابلة للتكرار. الأضيق بعدد الآيات يتقدم؛ لا توجد رتبة ثابتة لاسم الوحدة.", "Surah, page, rub, hizb and juz are repeatable units. Smaller ayah spans win; unit names do not determine rank."], "units": ["تكرار السور والوحدات", "Repeat surahs and units"], "unitsHelp": ["مجال السور يكرر كل سورة على حدة. قاعدة الوحدة الأضيق تستبدل الأوسع في منطقة التداخل دون ضرب أعداد الوحدات. قد تنقسم الوحدة الأوسع إلى مقاطع متتابعة.", "A surah range repeats each surah separately. Narrower unit rules replace broader rules in their intersection without multiplying unit counts. A broader unit may split into contiguous segments."], "clip": ["قص صريح فقط", "Explicit clipping only"], "clipHelp": ["مع in فقط، أضف clip بعد الحاوية وقبل speed الاختيارية. يُرفض التقاطع الجزئي بدونه. clip يتوافق مع each وrelative ولا يتوافق مع all. لا يغيّر القص هل التكرار للمقطع أو لكل آية. المقاطع المقتصة تتقدم على العادية، والأقصر بعد القص يتقدم؛ التطابق يتبع آخر سطر والتقاطع المتساوي دون احتواء تعارض.", "After an explicit in container, add clip before optional speed. Partial overlap is rejected without it. Clip works with each and relative, never all, and preserves block/per-ayah intent. Clipped blocks outrank ordinary blocks; smaller effective clips win. Identical targets use the last rule; equal-priority partial crossings are conflicts."], "eachTitle": ["المقطع وeach وall", "Blocks, each and all"], "eachIntro": ["مجال الآيات دون each مقطع متتابع. each يطبق التأثير على كل آية منفردة. الآية المفردة المخصصة أقوى من قاعدة each العامة بغض النظر عن ترتيب السطور.", "An ayah range without each is a contiguous block. Each applies the effect to individual ayahs. A direct single-ayah rule overrides an each range in either line order."], "block": ["إعادة المقطع", "Replay the block"], "blockHelp": ["تُقرأ الآيات 3 إلى 10 بالتسلسل، ثم يُعاد المقطع.", "Read ayahs 3 through 10 in order, then replay the block."], "each": ["كل آية على حدة", "Each ayah individually"], "eachHelp": ["تُكرر كل آية في المجال مرتين، باستثناء الآية 7 أربع مرات.", "Repeat each ayah in the range twice, except ayah 7 four times."], "all": ["كل التطابقات", "All matches"], "allHelp": ["بلا all يؤخذ أول تطابق. مع all تؤخذ جميع المجموعات المطابقة، أو المجال كله دون أرقام. repeat all ayah يعيد المجال كمقطع؛ repeat each all ayah يكرر آياته منفردة. all لا يجتمع مع relative أو clip.", "Without all use the first match. All selects every matching run, or the entire scope without numbers. repeat all ayah replays the scope as a block; repeat each all ayah repeats its ayahs individually. All cannot combine with relative or clip."], "relative": ["المواضع النسبية", "Ordinal ayah positions"], "relativeHelp": ["relative مستقل عن each. يعد من بداية المرجع المحدد، لا من بداية التقاطع بعد القص. use global; لا يغيّر معنى relative ayah.", "Relative is independent of each. Count from the declared reference, not from the post-clip intersection. use global; does not change relative ayah positions."], "pauseTitle": ["الفواصل والسرعة", "Pauses and speed"], "pauseIntro": ["reply بين إعادات الهدف نفسه؛ between عند الانتقال إلى هدف آخر. each يحدد الآيات المنفردة، وغيابه عن مجال الآيات يحدد المقطع. pause each القديمة مرفوضة.", "Reply pauses between replays of the same target; between pauses on transitions to another target. Each selects individual ayahs; an ayah range without it selects a block. The old pause each alias is rejected."], "reply": ["فاصل الإعادة", "Replay gap"], "replyHelp": ["انتظار ثانيتين بين إعادات كل آية. لا يضيف pause تكرارات، ولا توجد وقفة إعادة بعد آخر تكرار. للمقطع احذف each من repeat وpause reply.", "Wait two seconds between replays of each ayah. Pause creates no repeats and adds no replay gap after the final replay. For a block omit each from repeat and pause reply."], "between": ["فاصل الانتقال", "Transition gap"], "betweenHelp": ["مع each وقفة بين الآيات المتتابعة. دونها لا توجد وقفات داخل المقطع، بل عند مغادرته لهدف تالٍ. لا توجد وقفة انتقال إن لم يوجد هدف تالٍ.", "With each, pause between successive ayahs. Without it, do not pause inside a block: pause when leaving it for a next target. No next target means no transition pause."], "speed": ["السرعة", "Speed"], "speedHelp": ["السرعة من 0.75 إلى 1.5؛ القاعدة الأخص تتقدم على العامة.", "Speed ranges from 0.75 to 1.5; more specific rules override general ones."], "autoTitle": ["التكرار الآلي المستقل", "Independent automatic repeats"], "autoIntro": ["يعمل بين start/end ويأخذ السقف من قاعدة التكرار الفائزة عند كل آية. يحسب طول الآية بالنسبة لأطول آية في مجال السقف الفائز، ثم يقرب العدد للأعلى داخل السقف.", "Within start/end, take each ayah cap from its winning repeat rule. Compare its length with the longest ayah sharing that winning cap, round up, and never exceed the cap."], "auto": ["سقوف مختلفة", "Different caps"], "autoHelp": ["في الوضع الآلي الأعداد سقوف لكل آية، وليست دورات إضافية للمقطع. السقف 1 يمنع الزيادة ولا يُستبدل بسقف أعم. بلا سقف أكبر من 1 تمر الآية مرة واحدة.", "In automatic mode counts are per-ayah caps, not extra block cycles. A winning cap of one prevents increases and cannot fall back to a broader cap. Without a cap greater than one, play once."], "fixed": ["استثناء each الثابت", "Fixed each exception"], "fixedHelp": ["داخل مجال each تُعطل الآلية وتبقى الأعداد ثابتة. قاعدة آية مفردة أقوى من each تظل ثابتة داخل هذا الاستثناء. خارج each تبقى الآلية نشطة بحسب السقوف والأولويات.", "Disable adaptation inside each scopes and keep their fixed counts. A stronger single-ayah override remains fixed there. Outside each, automatic mode follows winning caps and priorities."]};
+    const guideText=key=>loc("recitation.guide."+key,guideCopy[key][document.documentElement.lang==="ar"?0:1]);
+    const helpPages=()=>[["scopeTitle", "scopeIntro", [["bounds", "start surah 1 ayah 3\nend surah 1 ayah 10", "boundsHelp"], ["numbers", "use global;\nrepeat surah 67 = 2", "numbersHelp"]]], ["unitsTitle", "unitsIntro", [["units", "repeat surah 1..3 = 2", "unitsHelp"], ["clip", "repeat surah 1 in page 5 clip = 2", "clipHelp"]]], ["eachTitle", "eachIntro", [["block", "repeat ayah 3..10 in surah 1 = 2", "blockHelp"], ["each", "repeat each ayah 3..10 in surah 1 = 2\nrepeat ayah 7 in surah 1 = 4", "eachHelp"], ["all", "repeat each all ayah = 2", "allHelp"], ["relative", "repeat each relative ayah 3..10 in surah 1 = 2", "relativeHelp"]]], ["pauseTitle", "pauseIntro", [["reply", "repeat each ayah 3..10 in surah 1 = 2\npause reply each ayah 3..10 in surah 1 = 2s", "replyHelp"], ["between", "pause between each ayah 3..10 in surah 1 = 2s", "betweenHelp"], ["speed", "set speed = 1.2\nset ayah 7 in surah 1 speed = 1.1", "speedHelp"]]], ["autoTitle", "autoIntro", [["auto", "automatic repeat ayah\nrepeat all ayah = 4\nrepeat page 1 = 6", "autoHelp"], ["fixed", "automatic repeat ayah\nrepeat all ayah = 5\nrepeat each ayah 1..3 in surah 1 = 2", "fixedHelp"]]]].map(([title,intro,examples])=>[guideText(title),guideText(intro),examples.map(([title,code,help])=>[guideText(title),code,guideText(help)])]);
+    function showHelp(index = -1) {
+      const pages = helpPages();
+      const nav = help.querySelector('nav');
+      const article = help.querySelector('article');
+      const footer = help.querySelector('footer');
+      nav.hidden = index >= 0;
+      article.hidden = index < 0;
+      const item = (text, action) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = text;
+        button.addEventListener('click', action);
+        return button;
+      };
+      nav.replaceChildren(...pages.map(([title], i) => {
+        const button = item(title, () => showHelp(i));
+        button.insertAdjacentHTML('afterbegin', helpIcons[i]);
+        return button;
+      }));
+      footer.replaceChildren();
+      if (index < 0) return;
+      const [title, intro, examples] = pages[index];
+      const heading = document.createElement('h3');
+      const description = document.createElement('p');
+      heading.textContent = title;
+      heading.insertAdjacentHTML('afterbegin', helpIcons[index]);
+      description.textContent = intro;
+      article.replaceChildren(heading, description);
+      for (const [label, snippet, explanation] of examples) {
+        const block = document.createElement('section');
+        const caption = document.createElement('h4');
+        const code = document.createElement('pre');
+        const notes = document.createElement('p');
+        caption.textContent = label;
+        code.textContent = snippet;
+        code.dir = 'ltr';
+        notes.textContent = explanation;
+        block.append(caption, code, notes);
+        article.append(block);
+      }
+      help.scrollTop = 0;
+      footer.append(item(toolLabels()[0], () => showHelp()));
+      if (index > 0) footer.append(item(loc('action.previous', 'Previous'), () => showHelp(index - 1)));
+      if (index + 1 < pages.length) footer.append(item(loc('action.next', 'Next'), () => showHelp(index + 1)));
+    }
+    editor.querySelector('[data-help]').addEventListener('click', () => { showHelp(); help.showModal(); });
+    help.querySelector('[data-close-help]').addEventListener('click', () => help.close());
+    codeInput.addEventListener('scroll', () => {
+      codeMirror.scrollTop = codeInput.scrollTop;
+      codeMirror.scrollLeft = codeInput.scrollLeft;
+    });
+    find('[data-terminal]').addEventListener('click', () => {
+      for (const detail of panels) detail.open = false;
+      codeInput.value = ruleText;
+      checkEditor();
+      editor.showModal();
+      startAssistantEntrance();
+      codeInput.focus();
+    });
+    editor.querySelector('[data-close-editor]').addEventListener('click', () => editor.close());
+    editor.querySelector('[data-apply]').addEventListener('click', () => {
+      if (checkEditor().size) return;
+      ruleText = codeInput.value;
+      useCommandRange = true;
+      resetPlan();
+      listen.click();
+    });
+    pauseScript.onclick = () => listen.click();
+    stopScript.onclick = finishPlayback;
+
+    function seekTo(time) {
+      if (track && !sequence.length) {
+        try { plan(); seekPart(); }
+        catch (error) { notice.textContent = error.message; return; }
+      }
+      const active = sequence[cursor];
+      if (!active) return;
+      const slice = sequence.map((part, index) => ({ part, index })).filter(({ part }) => part.media === active.media);
+      const desired = Math.max(Math.min(...slice.map(({ part }) => part.start)),
+        Math.min(Math.max(...slice.map(({ part }) => part.end)), time));
+      if (desired < active.start || desired >= active.end) {
+        const targets = desired >= active.end ? slice.filter(({ index }) => index > cursor) :
+          slice.filter(({ index }) => index < cursor).reverse();
+        const match = targets.find(({ part }) => part.start <= desired && desired < part.end);
+        if (match) cursor = match.index;
+        end = sequence[cursor].end;
+        applyRate();
+        highlight(sequence[cursor].ayah);
+      }
+      audio.currentTime = Math.max(sequence[cursor].start, Math.min(end - .01, desired));
+      syncTimeline();
+    }
+
+    findAllSkips().forEach(button => button.addEventListener('click', () =>
+      seekTo(audio.currentTime + Number(button.dataset.skip))));
+    position.addEventListener('input', () => seekTo(position.valueAsNumber));
+    function chapterPosition(direction) {
+      const current = sequence[cursor]?.media?.chapter;
+      if (!current) return -1;
+      const target = direction === 'next' ? current + 1 : current - 1;
+      return sequence.findIndex(part => part.media?.chapter === target);
+    }
+    for (const direction of ['next', 'previous']) {
+      find('[data-chapter="' + direction + '"]').addEventListener('click', () => {
+        const index = chapterPosition(direction);
+        if (index < 0) return;
+        const playing = !audio.paused;
+        cursor = index;
+        seekPart();
+        if (playing) audio.play().catch(finishPlayback);
+      });
+    }
+
+    listen.addEventListener('click', async () => {
+      if (pauseTimer) {
+        clearTimeout(pauseTimer);
+        pauseTimer = 0;
+        seekPart();
+        sync();
+        return;
+      }
+      if (!audio.paused) { audio.pause(); return; }
+      const state = context();
+      if (!state) return;
+      const id = ++request;
+      listen.disabled = true;
+      sync();
+      notice.textContent = '';
+      try {
+        const requested = playbackRules(state);
+        const signature = [state.identity, requested.first, requested.last].join(':');
+        if (loadedWird?.signature !== signature ||
+            [...loadedWird.values()].some(media => media.expiry && media.expiry <= Date.now())) {
+          const media = await loadWird(state, requested, id);
+          if (!media || id !== request) {
+            if (id === request) finishPlayback();
+            return;
+          }
+          loadedWird = media;
+          loadedWird.signature = signature;
+          sequence = [];
+        }
+        if (!sequence.length) { plan(); seekPart(); }
+        applyRate();
+        configuring = false;
+        if (editor.open) editor.close();
+        await audio.play();
+      } catch (error) {
+        if (id === request) {
+          const message = /^\[[A-Za-z]+ Error\]/.test(error.message) ? error.message : language()[11];
+          finishPlayback();
+          notice.textContent = message;
+          if (editor.open) editor.querySelector('output').textContent = message;
+        }
+      } finally {
+        if (id === request) { listen.disabled = false; sync(); }
+      }
+    });
+    window.addEventListener('mihrab:interface-language-changed', sync);
+    setInterval(async () => {
+      const cache = await openWirdCache();
+      for (const riwaya of ['hafs', 'warsh']) {
+        if (!activeDownloads.has(riwaya)) await trimCache(cache, riwaya,
+          new Set([...loadedWird?.values() ?? []].map(media => media.key))).catch(() => {});
+      }
+    }, 60_000);
+    const assistantTools = window.createMihrabAssistantTools?.({
+      getApi: () => window.mihrabApi,
+      readWirdContext: args => window.MihrabNabraContext.query(assistantScope(),args),
+      readCurrentCode: () => {
+        const state=context();
+        return {code:codeInput.value,scope:assistantScope(),readOnly:true,executed:false};
+      },
+      readAppLinks: () => [...document.querySelectorAll('a[href]')].filter(a=>!a.closest('.recitation-assistant')).map(a=>({title:a.textContent.trim(),url:a.href})),
+      readPrivacyLinks: () => [...document.querySelectorAll('a[data-privacy-link],a[href*="privacy"],a[href*="PRIVACY"]')].filter(a=>!a.closest('.recitation-assistant')).map(a => ({title:a.textContent.trim(),url:a.href})),
+      validateCode: source => {
+        const state=context();
+        if(!state)throw new Error('[Scope Error] Open a Wird before validating recitation code');
+        const parsed=rules(state.first,state.last,source);
+        return {first:parsed.first,last:parsed.last,ruleCount:parsed.parsed.length,automatic:Boolean(parsed.automatic)};
+      }
+    });
+    return {
+      assistantTools,
+      appendAssistantReply,
+      setAssistantGenerating,
+      sync() {
+        if (loadedWird && !loadedWird.signature.startsWith(context()?.identity + ':')) stop();
+        sync();
+      },
+      stop,
+      openSetup,
+    };
+  };
+})();
