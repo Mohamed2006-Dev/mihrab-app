@@ -110,6 +110,8 @@
   function numbersAfter(n, end) {
     const tail = n.slice(end, end + 48);
     let m = new RegExp('^\\s*' + FILLER + '(\\d+)(?:' + RANGE_SEP + '(?:(?:' + unitAlternation + ')\\s*)?(\\d+))?(?![\\d.])(?!\\s*(?:' + COUNT_NOUN + ')(?![\\p{L}]))', 'iu').exec(tail);
+    // Numbers directly followed by another unit word belong to THAT unit ("Meâric suresi 2-7 ayetlerini").
+    if (m && new RegExp('^\\s*(?:[وفبل])?(?:' + unitAlternation + ')(?![\\p{L}])', 'iu').test(tail.slice(m[0].length))) m = null;
     if (m) return { from: Number(m[1]), to: m[2] ? Number(m[2]) : null, consumed: m[0].length };
     if ((m = new RegExp('^\\s*(?:' + LAST + ')' + R, 'iu').exec(tail))) return { from: -1, to: null, consumed: m[0].length, ordinal: true };
     for (const [value, words] of Object.entries(ORDINAL)) {
@@ -120,7 +122,9 @@
   }
   function numbersBefore(n, start) {
     const head = n.slice(Math.max(0, start - 40), start);
-    let m = /(\d+)\s*\.\s*$/u.exec(head);                                   // Turkish "3. sayfa"
+    let m = /(\d+)\s*[-–]\s*(\d+)\s*\.?\s*$/u.exec(head);                   // "15-16. sayfaları", "2-7 ayetlerini"
+    if (m) return { from: Number(m[1]), to: Number(m[2]) };
+    m = /(\d+)\s*\.\s*$/u.exec(head);                                       // Turkish "3. sayfa"
     if (m) return { from: Number(m[1]), to: null };
     m = new RegExp('(?:' + WORDS.firstN + ')\\s*(\\d+)\\s*$', 'iu').exec(head);
     if (m) return { from: 1, to: Number(m[1]), firstN: true };
@@ -207,11 +211,14 @@
     return new RegExp(L + '(?:[وفبل])?' + each + '\\s+(?:\\p{L}+\\s+)?' + ayah + R, 'iu').test(n)
       || new RegExp(L + each + '(?:\\s+(?:one|of them|منها|واحده|biri|un|ek|satu))?\\s*(?:\\d+|' + Object.values(WORD_NUM).join('|') + '|مرتين|twice|thrice|once)', 'iu').test(n);
   }
+  const FRAGMENT = lexNorm('كلمات|كلمه|الكلمات|الكلمه|كلمتين|حروف|حرف|words?|letters?|mots?|lettres?|kelime\\p{L}*|harf\\p{L}*|الفاظ|لفظ|শব্দ\\S*|অক্ষর\\S*|kata|huruf');
   function extract(text, scope) {
     const n = normalize(text);
     const isRepeat = has(n, 'repeat'), isPause = has(n, 'pause'), speed = parseSpeed(n);
     if (!isRepeat && !isPause && speed === null) return null;
-    const ir = { lang: null, rules: [], speed, automatic: has(n, 'automatic'), bounds: null, notes: [], missing: [] };
+    // Word or letter fragments of an ayah are not a playback unit: unsupported, never approximated.
+    if (isRepeat && new RegExp(L + '(?:' + FRAGMENT + ')' + R, 'iu').test(n)) return { understood: false, reason: 'unsupported_fragment', n };
+    const ir = { schema: 'nabra-ir-1', intent: 'code_new', rules: [], speed, automatic: has(n, 'automatic'), bounds: null, missing: [] };   // contract: nabra-eval/encoder/nabra-ir-1.schema.json
     ir.numbering = has(n, 'absolute') ? 'absolute' : has(n, 'relative') ? 'relative' : 'auto';
     const all = mentions(n, scope), count = parseCount(n);
     const wantsEach = eachApplies(n);
@@ -252,7 +259,12 @@
     if (isRepeat && !(isPause && !count && !ms.length)) {
       if (!target && (wantsAll || ir.automatic)) target = { unit: 'ayah', from: null, all: true };
       if (!target) return textIsPause ? null : { understood: false, reason: 'no_target', n };
-      if (target.unit === 'ayah' && target.from === null) target.all = true;
+      // An ayah without a number means "all ayahs" only when the user said so (each/all/the Wird/automatic);
+      // otherwise ask which ayah instead of silently repeating the whole Wird.
+      if (target.unit === 'ayah' && target.from === null) {
+        if (wantsAll || wantsEach || ir.automatic || target.all) target.all = true;
+        else return { understood: false, reason: 'unit_number', unit: 'ayah', n };
+      }
       if (target.unit !== 'ayah' && target.from === null && !target.surahAbs && !clip) {
         // "every page / كل صفحة / chaque page" = repeat all page (each matching unit separately).
         const quantified = target.index !== undefined && new RegExp('(?:' + WORDS.each + '|' + WORDS.all + ')\\s*$', 'iu').test(n.slice(Math.max(0, target.index - 16), target.index));
@@ -378,43 +390,43 @@
 
   // ---------- replies (fixed templates, 7 languages) ----------
   const T = {
-    ar: { code: 'هذا كود مقترح للورد الحالي، وقد اجتاز فحص المحلل:', block: 'الآيات {range} تُكرَّر كمقطع واحد متتابع.', mapped: '{unit} {given} في المصحف هي {unit} {rel} في وردك.', named: 'سورة {name} هي السورة {rel} في وردك.',
+    ar: { fragment: 'أصغر وحدة تشغيل في محراب هي الآية الكاملة؛ لا يمكن تكرار كلمات أو أجزاء من آية. يمكنك تكرار الآية كاملة بذكر رقمها.', code: 'هذا كود مقترح للورد الحالي، وقد اجتاز فحص المحلل:', block: 'الآيات {range} تُكرَّر كمقطع واحد متتابع.', mapped: '{unit} {given} في المصحف هي {unit} {rel} في وردك.', named: 'سورة {name} هي السورة {rel} في وردك.',
       askCount: 'كم مرة تريد التكرار؟ (من 1 إلى 10)', countRange: 'عدد التكرار يجب أن يكون من 1 إلى 10؛ ذكرتَ {value}.', speedRange: 'السرعة المتاحة من 0.75 إلى 1.5؛ ذكرتَ {value}.',
       outside: '{unit} {value} ليست ضمن وردك الحالي.', ambiguous: 'الرقم {value} يحتمل {unit} {rel} من وردك أو {unit} {abs} في المصحف. أيهما تقصد؟',
       notUnderstood: 'لم أتمكن من تحديد المطلوب بدقة. اذكر الوحدة ورقمها وعدد التكرار، مثل: «كرر الصفحة 3 مرتين» أو «كرر الآيات 1 إلى 5 من سورة الملك 3 مرات».', unitNumber: 'أي {unit} تقصد؟ اذكر رقمها.',
       invalid: 'لم يجتز الكود المقترح فحص المحلل: {diagnostic}', planMode: 'هل الخطة للحفظ الجديد أم للمراجعة؟', plan: 'هذه خطة مبدئية قابلة للتعديل للورد الحالي، وليست تقييمًا للحفظ:', cancelled: 'حسنًا، ألغيتُ المقترح.',
       eachInstead: 'كل آية على حدة', blockInstead: 'كمقطع واحد', relPick: '{unit} {rel} من الوردي', absPick: '{unit} {abs} في المصحف', memorization: 'للحفظ', review: 'للمراجعة', pauseLength: 'كم ثانية تريد أن تكون الوقفة؟' },
-    en: { code: 'Here is proposed code for the current Wird; it passed the parser:', block: 'Ayahs {range} repeat as one continuous passage.', mapped: '{unit} {given} in the Mushaf is {unit} {rel} in your Wird.', named: 'Surah {name} is surah {rel} in your Wird.',
+    en: { fragment: 'The smallest playback unit in Mihrab is a whole ayah; words or parts of an ayah cannot be repeated. You can repeat the whole ayah by giving its number.', code: 'Here is proposed code for the current Wird; it passed the parser:', block: 'Ayahs {range} repeat as one continuous passage.', mapped: '{unit} {given} in the Mushaf is {unit} {rel} in your Wird.', named: 'Surah {name} is surah {rel} in your Wird.',
       askCount: 'How many times should it repeat? (1 to 10)', countRange: 'Repeat counts must be 1 to 10; you asked for {value}.', speedRange: 'Speed must be 0.75 to 1.5; you asked for {value}.',
       outside: '{unit} {value} is not inside your current Wird.', ambiguous: 'Number {value} could mean {unit} {rel} of your Wird or {unit} {abs} of the Mushaf. Which one?',
       notUnderstood: 'I could not determine the request precisely. Name the unit, its number and the count, e.g. “repeat page 3 twice” or “repeat ayahs 1 to 5 of Al-Mulk 3 times”.', unitNumber: 'Which {unit} do you mean? Please give its number.',
       invalid: 'The proposed code did not pass the parser: {diagnostic}', planMode: 'Is the plan for new memorization or for review?', plan: 'Here is an editable starting plan for the current Wird (not a memory assessment):', cancelled: 'OK, I dropped that proposal.',
       eachInstead: 'Each ayah separately', blockInstead: 'As one passage', relPick: '{unit} {rel} of my Wird', absPick: '{unit} {abs} of the Mushaf', memorization: 'Memorization', review: 'Review', pauseLength: 'How many seconds should the pause be?' },
-    fr: { code: 'Voici un code proposé pour le Wird actuel ; il a passé l’analyseur :', block: 'Les versets {range} se répètent comme un seul passage continu.', mapped: '{unit} {given} du Mushaf correspond à {unit} {rel} de votre Wird.', named: 'La sourate {name} est la sourate {rel} de votre Wird.',
+    fr: { fragment: 'La plus petite unité de lecture dans Mihrab est le verset entier ; on ne peut pas répéter des mots ou une partie de verset. Vous pouvez répéter le verset entier en indiquant son numéro.', code: 'Voici un code proposé pour le Wird actuel ; il a passé l’analyseur :', block: 'Les versets {range} se répètent comme un seul passage continu.', mapped: '{unit} {given} du Mushaf correspond à {unit} {rel} de votre Wird.', named: 'La sourate {name} est la sourate {rel} de votre Wird.',
       askCount: 'Combien de fois répéter ? (de 1 à 10)', countRange: 'Le nombre de répétitions doit être de 1 à 10 ; vous avez demandé {value}.', speedRange: 'La vitesse doit être entre 0,75 et 1,5 ; vous avez demandé {value}.',
       outside: '{unit} {value} n’est pas dans votre Wird actuel.', ambiguous: 'Le nombre {value} peut désigner {unit} {rel} de votre Wird ou {unit} {abs} du Mushaf. Lequel ?',
       notUnderstood: 'Je n’ai pas pu déterminer la demande avec précision. Indiquez l’unité, son numéro et le nombre de répétitions, par ex. « répète la page 3 deux fois ».', unitNumber: 'Quelle {unit} voulez-vous ? Indiquez son numéro.',
       invalid: 'Le code proposé n’a pas passé l’analyseur : {diagnostic}', planMode: 'Le plan est-il pour la mémorisation ou la révision ?', plan: 'Voici un plan de départ modifiable pour le Wird actuel (ce n’est pas une évaluation) :', cancelled: 'D’accord, j’ai annulé la proposition.',
       eachInstead: 'Chaque verset séparément', blockInstead: 'Comme un seul passage', relPick: '{unit} {rel} de mon Wird', absPick: '{unit} {abs} du Mushaf', memorization: 'Mémorisation', review: 'Révision', pauseLength: 'Combien de secondes de pause ?' },
-    tr: { code: 'Mevcut vird için önerilen kod; ayrıştırıcıdan geçti:', block: '{range} ayetleri tek bir kesintisiz bölüm olarak tekrarlanır.', mapped: 'Mushaftaki {unit} {given}, virdinizde {unit} {rel} oluyor.', named: '{name} suresi virdinizdeki {rel}. suredir.',
+    tr: { fragment: 'Mihrab’da en küçük oynatma birimi tam ayettir; kelimeler veya ayetin bir kısmı tekrarlanamaz. Numarasını yazarak ayetin tamamını tekrarlayabilirsiniz.', code: 'Mevcut vird için önerilen kod; ayrıştırıcıdan geçti:', block: '{range} ayetleri tek bir kesintisiz bölüm olarak tekrarlanır.', mapped: 'Mushaftaki {unit} {given}, virdinizde {unit} {rel} oluyor.', named: '{name} suresi virdinizdeki {rel}. suredir.',
       askCount: 'Kaç kez tekrarlansın? (1–10)', countRange: 'Tekrar sayısı 1–10 olmalı; siz {value} dediniz.', speedRange: 'Hız 0,75–1,5 olmalı; siz {value} dediniz.',
       outside: '{unit} {value} mevcut virdinizde değil.', ambiguous: '{value} sayısı virdinizdeki {unit} {rel} ya da Mushaftaki {unit} {abs} olabilir. Hangisi?',
       notUnderstood: 'İsteği tam belirleyemedim. Birimi, numarasını ve tekrar sayısını yazın; örn. “3. sayfayı 2 kez tekrarla”.', unitNumber: 'Hangi {unit}? Lütfen numarasını yazın.',
       invalid: 'Önerilen kod ayrıştırıcıdan geçmedi: {diagnostic}', planMode: 'Plan yeni ezber için mi, tekrar (revizyon) için mi?', plan: 'Mevcut vird için düzenlenebilir bir başlangıç planı (ezber değerlendirmesi değildir):', cancelled: 'Tamam, öneriyi iptal ettim.',
       eachInstead: 'Her ayet ayrı ayrı', blockInstead: 'Tek bölüm olarak', relPick: 'Virdimdeki {unit} {rel}', absPick: 'Mushaftaki {unit} {abs}', memorization: 'Ezber', review: 'Tekrar', pauseLength: 'Duraklama kaç saniye olsun?' },
-    ur: { code: 'موجودہ ورد کے لیے مجوزہ کوڈ، جو پارسر سے پاس ہو گیا:', block: 'آیات {range} ایک مسلسل حصے کے طور پر دہرائی جائیں گی۔', mapped: 'مصحف میں {unit} {given} آپ کے ورد میں {unit} {rel} ہے۔', named: 'سورہ {name} آپ کے ورد میں سورہ {rel} ہے۔',
+    ur: { fragment: 'محراب میں سب سے چھوٹی اکائی پوری آیت ہے؛ الفاظ یا آیت کا حصہ دہرایا نہیں جا سکتا۔ نمبر بتا کر پوری آیت دہرا سکتے ہیں۔', code: 'موجودہ ورد کے لیے مجوزہ کوڈ، جو پارسر سے پاس ہو گیا:', block: 'آیات {range} ایک مسلسل حصے کے طور پر دہرائی جائیں گی۔', mapped: 'مصحف میں {unit} {given} آپ کے ورد میں {unit} {rel} ہے۔', named: 'سورہ {name} آپ کے ورد میں سورہ {rel} ہے۔',
       askCount: 'کتنی بار دہرانا ہے؟ (1 سے 10)', countRange: 'تکرار 1 سے 10 تک ہونی چاہیے؛ آپ نے {value} کہا۔', speedRange: 'رفتار 0.75 سے 1.5 تک ہونی چاہیے؛ آپ نے {value} کہا۔',
       outside: '{unit} {value} آپ کے موجودہ ورد میں نہیں۔', ambiguous: 'نمبر {value} آپ کے ورد کا {unit} {rel} یا مصحف کا {unit} {abs} ہو سکتا ہے۔ کون سا؟',
       notUnderstood: 'درخواست واضح طور پر متعین نہیں ہو سکی۔ اکائی، اس کا نمبر اور تکرار بتائیں، جیسے «صفحہ 3 دو بار دہرائیں»۔', unitNumber: 'کون سا {unit}؟ اس کا نمبر بتائیں۔',
       invalid: 'مجوزہ کوڈ پارسر سے پاس نہیں ہوا: {diagnostic}', planMode: 'منصوبہ نئے حفظ کے لیے ہے یا دہرائی کے لیے؟', plan: 'موجودہ ورد کے لیے قابلِ ترمیم ابتدائی منصوبہ (حفظ کا جائزہ نہیں):', cancelled: 'ٹھیک ہے، تجویز منسوخ کر دی۔',
       eachInstead: 'ہر آیت الگ', blockInstead: 'ایک حصے کے طور پر', relPick: 'میرے ورد کا {unit} {rel}', absPick: 'مصحف کا {unit} {abs}', memorization: 'حفظ', review: 'دہرائی', pauseLength: 'وقفہ کتنے سیکنڈ کا ہو؟' },
-    bn: { code: 'বর্তমান উইর্দের জন্য প্রস্তাবিত কোড; এটি পার্সার পাস করেছে:', block: 'আয়াত {range} একটি ধারাবাহিক অংশ হিসেবে পুনরাবৃত্তি হবে।', mapped: 'মুসহাফের {unit} {given} আপনার উইর্দে {unit} {rel}।', named: 'সূরা {name} আপনার উইর্দে সূরা {rel}।',
+    bn: { fragment: 'মিহরাবে সবচেয়ে ছোট একক হলো পূর্ণ আয়াত; শব্দ বা আয়াতের অংশ পুনরাবৃত্তি করা যায় না। নম্বর দিয়ে পুরো আয়াত পুনরাবৃত্তি করতে পারেন।', code: 'বর্তমান উইর্দের জন্য প্রস্তাবিত কোড; এটি পার্সার পাস করেছে:', block: 'আয়াত {range} একটি ধারাবাহিক অংশ হিসেবে পুনরাবৃত্তি হবে।', mapped: 'মুসহাফের {unit} {given} আপনার উইর্দে {unit} {rel}।', named: 'সূরা {name} আপনার উইর্দে সূরা {rel}।',
       askCount: 'কতবার পুনরাবৃত্তি হবে? (১ থেকে ১০)', countRange: 'পুনরাবৃত্তি ১ থেকে ১০ হতে হবে; আপনি {value} বলেছেন।', speedRange: 'গতি ০.৭৫ থেকে ১.৫ হতে হবে; আপনি {value} বলেছেন।',
       outside: '{unit} {value} আপনার বর্তমান উইর্দে নেই।', ambiguous: '{value} সংখ্যাটি আপনার উইর্দের {unit} {rel} বা মুসহাফের {unit} {abs} হতে পারে। কোনটি?',
       notUnderstood: 'অনুরোধটি নির্দিষ্টভাবে বুঝতে পারিনি। একক, তার নম্বর ও পুনরাবৃত্তির সংখ্যা লিখুন, যেমন «পৃষ্ঠা ৩ দুইবার পুনরাবৃত্তি করো»।', unitNumber: 'কোন {unit}? নম্বরটি লিখুন।',
       invalid: 'প্রস্তাবিত কোড পার্সার পাস করেনি: {diagnostic}', planMode: 'পরিকল্পনাটি নতুন মুখস্থের জন্য, নাকি রিভিশনের জন্য?', plan: 'বর্তমান উইর্দের জন্য সম্পাদনযোগ্য প্রাথমিক পরিকল্পনা (মুখস্থের মূল্যায়ন নয়):', cancelled: 'ঠিক আছে, প্রস্তাবটি বাতিল করেছি।',
       eachInstead: 'প্রতিটি আয়াত আলাদা', blockInstead: 'একটি অংশ হিসেবে', relPick: 'আমার উইর্দের {unit} {rel}', absPick: 'মুসহাফের {unit} {abs}', memorization: 'মুখস্থ', review: 'রিভিশন', pauseLength: 'বিরতি কত সেকেন্ড হবে?' },
-    id: { code: 'Berikut kode usulan untuk wird saat ini; sudah lolos parser:', block: 'Ayat {range} diulang sebagai satu bagian berurutan.', mapped: '{unit} {given} di mushaf adalah {unit} {rel} di wird Anda.', named: 'Surah {name} adalah surah ke-{rel} di wird Anda.',
+    id: { fragment: 'Unit terkecil di Mihrab adalah satu ayat utuh; kata atau bagian ayat tidak dapat diulang. Anda bisa mengulang ayat utuh dengan menyebut nomornya.', code: 'Berikut kode usulan untuk wird saat ini; sudah lolos parser:', block: 'Ayat {range} diulang sebagai satu bagian berurutan.', mapped: '{unit} {given} di mushaf adalah {unit} {rel} di wird Anda.', named: 'Surah {name} adalah surah ke-{rel} di wird Anda.',
       askCount: 'Berapa kali diulang? (1 sampai 10)', countRange: 'Jumlah ulangan harus 1 sampai 10; Anda meminta {value}.', speedRange: 'Kecepatan harus 0,75 sampai 1,5; Anda meminta {value}.',
       outside: '{unit} {value} tidak ada di wird Anda saat ini.', ambiguous: 'Angka {value} bisa berarti {unit} {rel} di wird Anda atau {unit} {abs} di mushaf. Yang mana?',
       notUnderstood: 'Saya belum bisa menentukan permintaan dengan tepat. Sebutkan unit, nomornya, dan jumlah ulangan, mis. “ulangi halaman 3 dua kali”.', unitNumber: '{unit} yang mana? Sebutkan nomornya.',
@@ -477,6 +489,7 @@
     if (!x) return null;
     if (!x.understood) {
       if (x.reason === 'unit_number') return { kind: 'clarify', lang, message: say(lang, 'unitNumber', { unit: unitName(x.unit) }), pending: null };
+      if (x.reason === 'unsupported_fragment') return { kind: 'clarify', lang, message: say(lang, 'fragment'), pending: null };
       if (x.reason === 'pause_length') return { kind: 'clarify', lang, message: say(lang, 'pauseLength'), pending: null };
       return { kind: 'clarify', lang, message: say(lang, 'notUnderstood'), pending: null };
     }
@@ -522,7 +535,17 @@
     const unitName = u => (UNIT_NAMES[lang] || UNIT_NAMES.en)[u] || u;
     return finalize(structuredClone(ir), lang, ctx, unitName);
   }
-  const api = { respond, fromIR, extract, build, normalize, detectLanguage, finalize, say, version: 'nabra-intent-1' };
+  // Rule-extractor view of a request as nabra-ir-1 (null when it is not a code or plan request).
+  // The future encoder + assembler must produce the same object, so both can be compared field by field.
+  function toIR(text, scope) {
+    const plan = planRequest(normalize(text));
+    if (plan) return { schema: 'nabra-ir-1', intent: 'plan', rules: [], plan: { mode: plan.args.mode || null, intensity: plan.args.intensity }, missing: plan.missing };
+    const x = extract(text, scope);
+    if (!x) return null;
+    if (!x.understood) return { schema: 'nabra-ir-1', intent: 'code_new', rules: [], missing: [x.reason === 'unit_number' ? 'unit_number' : x.reason === 'pause_length' ? 'pause_length' : 'count'] };
+    return x.ir;
+  }
+  const api = { respond, fromIR, toIR, extract, build, normalize, detectLanguage, finalize, say, version: 'nabra-intent-1', irSchema: 'nabra-ir-1' };
   if (typeof module !== 'undefined') module.exports = api;
   if (typeof window !== 'undefined') window.MihrabNabraIntent = api;
 })();
