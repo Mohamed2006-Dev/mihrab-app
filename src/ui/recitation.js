@@ -1,6 +1,30 @@
 (() => {
   // Deterministic Nabra request engine, shared with the phone; loaded beside this file without touching index.html.
   if (!window.MihrabNabraIntent && document.currentScript?.src) { const engine = document.createElement('script'); engine.src = new URL('nabra-intent.js', document.currentScript.src).href; document.head.append(engine); }
+  // Nabra encoder (multilingual-e5-small, int8 ONNX, CPU wasm): reads where the values are; the rules and the real parser still decide.
+  // Assets live in ./nabra-encoder/. Loaded lazily on the first Nabra request; until ready (or if loading fails) the rules answer alone.
+  const nabraAssetBase = document.currentScript?.src ? new URL('nabra-encoder/', document.currentScript.src).href : null;
+  let nabraEncoder = null, nabraEncoderLoading = null;
+  const loadNabraBytes = (url, type) => new Promise((resolve, reject) => {
+    // XHR, not fetch: Electron pages are file:// where fetch is refused.
+    const xhr = new XMLHttpRequest(); xhr.open('GET', url); xhr.responseType = type;
+    xhr.onload = () => (xhr.status === 200 || xhr.status === 0) && xhr.response ? resolve(xhr.response) : reject(new Error('Nabra encoder asset ' + url));
+    xhr.onerror = () => reject(new Error('Nabra encoder asset ' + url)); xhr.send();
+  });
+  const loadNabraScript = src => new Promise((resolve, reject) => { const tag = document.createElement('script'); tag.src = src; tag.onload = resolve; tag.onerror = () => reject(new Error('Nabra encoder script ' + src)); document.head.append(tag); });
+  function ensureNabraEncoder() {
+    if (nabraEncoderLoading || !nabraAssetBase) return nabraEncoderLoading;
+    nabraEncoderLoading = (async () => {
+      if (!window.MihrabNabraEncoder) await loadNabraScript(new URL('../nabra-encoder.js', nabraAssetBase).href);
+      if (!window.ort) await loadNabraScript(nabraAssetBase + 'ort.wasm.min.js');
+      const [wasm, model, tokenizerJson, labels] = await Promise.all([loadNabraBytes(nabraAssetBase + 'ort-wasm-simd-threaded.wasm', 'arraybuffer'),
+        loadNabraBytes(nabraAssetBase + 'nabra-encoder.int8.onnx', 'arraybuffer'), loadNabraBytes(nabraAssetBase + 'tokenizer.json', 'json'), loadNabraBytes(nabraAssetBase + 'runtime-labels.json', 'json')]);
+      Object.assign(window.ort.env.wasm, { numThreads: 1, proxy: false, wasmBinary: wasm, wasmPaths: { mjs: nabraAssetBase + 'ort-wasm-simd-threaded.js', wasm: nabraAssetBase + 'ort-wasm-simd-threaded.wasm' } });
+      nabraEncoder = await window.MihrabNabraEncoder.createEncoder({ ort: window.ort, modelSource: new Uint8Array(model), tokenizerJson, labels });
+      return nabraEncoder;
+    })().catch(error => { console.warn('Nabra encoder unavailable; rules only.', error); return null; });
+    return nabraEncoderLoading;
+  }
   const langs = {
     ar: ['استماع','إعدادات التلاوة','تحميل التلاوة','من آية','إلى آية','تكرار النطاق','تكرار الآية','حسب طول الآية','السرعة','أوامر التكرار','نظّف الحزمة بعد 12 ساعة','تعذر تحميل التلاوة','أوامر غير صالحة','تشغيل','إيقاف مؤقت'],
     en: ['Listen','Recitation settings','Download recitation','First verse','Last verse','Range repeats','Verse repeats','By verse length','Speed','Repeat rules','Delete package after 12 hours','Unable to load recitation','Invalid repeat rules','Play','Pause'],
@@ -563,9 +587,23 @@
       const engine=window.MihrabNabraIntent;if(!engine||!assistantTools)return false;
       const scope=assistantScope();if(!scope?.available)return false;
       const uiLanguage=(document.documentElement.lang||'ar').split('-')[0];
-      let reply;
+      let reply;const hadPending=!!nabraPending;
       try{reply=await engine.respond(requestText,{scope,validate:engineValidate,pending:nabraPending,uiLanguage});}
       catch(error){console.error(error);return false;}
+      ensureNabraEncoder();
+      if(nabraEncoder&&!hadPending){
+        // Decision rule: rules and encoder agree -> rules; rules could not read it and the encoder is confident -> encoder;
+        // they disagree -> ask. The encoder never bypasses build() or the real parser check.
+        try{
+          const coder=window.MihrabNabraEncoder,analysis=await nabraEncoder.analyse(requestText);
+          const encoderIR=coder.assemble(analysis,requestText,scope,engine);
+          const decision=coder.decide({rulesIR:engine.toIR(requestText,scope),encoderIR,analysis});
+          const lang=engine.detectLanguage(requestText,uiLanguage),ask={kind:'clarify',lang,message:engine.say(lang,'notUnderstood'),pending:null};
+          if(decision.use==='clarify')reply=ask;
+          else if(decision.use==='encoder')reply=engine.unusedNumbers(requestText,encoderIR).length?ask:await engine.fromIR(encoderIR,{scope,validate:engineValidate},lang);
+          else if(decision.use==='route'&&!reply&&decision.route==='unsupported_request')reply=ask;
+        }catch(error){console.warn('Nabra encoder skipped.',error);}
+      }
       if(!reply)return false;
       nabraPending=reply.pending||null;
       await renderDeterministic(reply,requestText,userMessage);

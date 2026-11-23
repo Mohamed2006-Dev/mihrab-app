@@ -79,6 +79,7 @@
     return { encodeSequence, encodePair, PAD };
   }
 
+  const ROLE_TYPES = new Set(['NUM', 'NUM_WORD', 'ORDINAL', 'LAST', 'COUNT', 'SURAH_NAME', 'SPEED_VALUE', 'DURATION']);
   const softmax = (row, t = 1) => { const m = Math.max(...row); const e = row.map(x => Math.exp((x - m) / t)); const s = e.reduce((a, b) => a + b, 0); return e.map(x => x / s); };
   const argmax = row => row.reduce((bi, x, i, a) => (x > a[bi] ? i : bi), 0);
 
@@ -110,12 +111,19 @@
         else if (tag.startsWith('I-') && cur) { cur.end = Math.max(cur.end, b); cur.tokens.push(i); cur.p.push(slotP); }
         else cur = null;
       }
+      // XLM-R emits a bare '▁' piece whose offset overlaps the next piece ('574' -> '▁'[12,13] + '574'[12,15]),
+      // and splits words into touching pieces ('al'+'-'+'mul'+'k'). Same-type spans that overlap or touch are one span.
+      for (let i = spans.length - 1; i > 0; i--) {
+        const a = spans[i - 1], b = spans[i];
+        if (a.type === b.type && b.start <= a.end) { a.end = Math.max(a.end, b.end); a.tokens.push(...b.tokens); a.p.push(...b.p); spans.splice(i, 1); }
+      }
       for (const s of spans) {
         s.text = text.slice(s.start, s.end);
         s.confidence = Math.min(...s.p);
         const mean = labels.roles.map((_, k) => s.tokens.reduce((acc, i) => acc + role[i][k], 0) / s.tokens.length);
         const rp = softmax(mean); const r = argmax(rp);
-        s.role = labels.roles[r]; s.roleConfidence = rp[r];
+        // Only value spans were trained with a role; units, markers and keywords carry none.
+        if (ROLE_TYPES.has(s.type)) { s.role = labels.roles[r]; s.roleConfidence = rp[r]; } else { s.role = null; s.roleConfidence = null; }
         delete s.tokens; delete s.p;
       }
       const ii = argmax(intentP), ri = argmax(refP);
@@ -153,13 +161,43 @@
     const rule = { op: 'repeat', unit, from, to: tTo ? value(tTo) : null, surahAbs, all: !from && !surahAbs && (all || each), each: unit === 'ayah' && each,
       container: container && !container.unresolved ? container : null, clip: spans.some(s => s.type === 'CLIP') && !!container, count: countSpan ? value(countSpan) : null };
     if (container?.unresolved) ir.missing.push('surah_name');
+    if (tFrom?.type === 'SURAH_NAME' && !surahAbs) ir.missing.push('surah_name');
+    // Self-checks: anything the encoder is unsure of leaves the request to the rules (never guessed).
+    if (spans.some(s => s.confidence < 0.5)) ir.missing.push('low_confidence');
+    for (const s of [tFrom, tTo, cFrom]) if (s && s.type !== 'SURAH_NAME' && !Number.isFinite(value(s))) ir.missing.push('number');
+    if (tTo) {
+      const sep = spans.find(s => s.type === 'RANGE_SEP' && s.start >= tFrom?.end && s.end <= tTo.start);
+      // A conjunction ('4 and 5') is a list, not a range: ask instead of writing 4..5.
+      if (!sep || /^(?:و|and|et|ve|dan|اور|এবং|ও)$/iu.test(sep.text.trim())) ir.missing.push('range');
+    }
+    if (each && unit !== 'ayah') ir.missing.push('each_unit');
     if (rule.count === null) ir.missing.push('count');
+    // One repeat clause only: several counts / targets mean a multi-clause request the rules must own.
+    const counts = spans.filter(s => s.type === 'COUNT' || s.role === 'count');
+    if (counts.length > 1 || byRole('target_from').length > 1 || byRole('container_from').length > 1) ir.missing.push('multi_clause');
     ir.rules.push(rule);
+    // Bounds (start/end ayah of a surah).
+    const bFrom = byRole('bounds_from')[0], bTo = byRole('bounds_to')[0];
+    if (bFrom || bTo || spans.some(s => s.type === 'BOUNDS_ONLY')) {
+      if (bFrom && bTo && container?.unit === 'surah') ir.bounds = { surah: container.surahAbs ? { abs: container.surahAbs } : { num: container.from }, from: value(bFrom), to: value(bTo) };
+      else ir.missing.push('bounds');
+    }
+    // Pauses: one duration, attached to the repeat rule.
+    const durs = spans.filter(s => s.type === 'DURATION' || s.role === 'pause_seconds');
+    const marks = spans.filter(s => s.type === 'PAUSE_REPLY' || s.type === 'PAUSE_BETWEEN');
+    if (durs.length > 1) ir.missing.push('pause');
+    else if (durs.length === 1) {
+      const seconds = engine.readNumber(durs[0].text, false);
+      if (!Number.isFinite(seconds)) ir.missing.push('pause');
+      else ir.rules.push({ op: marks.some(s => s.type === 'PAUSE_BETWEEN') && !marks.some(s => s.type === 'PAUSE_REPLY') ? 'pause_between' : 'pause_reply', of: 0, seconds });
+    } else if (marks.length) ir.missing.push('pause');
+    if (speed && !Number.isFinite(ir.speed)) ir.missing.push('speed');
+    ir.automatic = spans.some(s => s.type === 'AUTOMATIC');
     return ir;
   }
 
   // Critical fields only (what the user would see change in the code).
-  const critical = ir => JSON.stringify((ir?.rules || []).map(r => [r.op, r.unit, r.from ?? null, r.to ?? null, r.surahAbs ?? null, !!r.each, !!r.all, r.container ? [r.container.unit, r.container.from ?? null, r.container.surahAbs ?? null] : null, r.count ?? null]).concat([ir?.speed ?? null]));
+  const critical = ir => JSON.stringify((ir?.rules || []).map(r => [r.op, r.unit, r.from ?? null, r.to ?? null, r.surahAbs ?? null, !!r.each, !!r.all, r.container ? [r.container.unit, r.container.from ?? null, r.container.surahAbs ?? null] : null, r.count ?? null, r.seconds ?? null]).concat([ir?.speed ?? null, ir?.bounds ? JSON.stringify(ir.bounds) : null]));
 
   // Decision rule (README): execute only when confident AND consistent with the rule extractor; otherwise the safe path.
   //  - rules understood it and the encoder agrees on critical fields      -> rules IR (agreement)
