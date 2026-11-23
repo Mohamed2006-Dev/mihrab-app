@@ -800,3 +800,12 @@ html[data-a11y-font='clear'] #quran-reader-dialog .recitation-assistant :is(.rec
 #quran-reader-dialog .recitation-assistant .recitation-assistant-retry svg { inline-size:15px;block-size:15px; }
 @media(hover:hover) { #quran-reader-dialog .recitation-assistant .recitation-assistant-retry:hover { background:#ff9fae1f;border-color:#ff9fae; } }
 @media(prefers-reduced-motion:no-preference) { .recitation-assistant-message-error { animation:nabraBlockIn .3s ease-out both; } }
+
+/* ---- Stop button while a reply is being prepared ---- */
+#quran-reader-dialog .recitation-assistant button[type=submit].is-stop { background:#e6eef8;color:#10231d;opacity:1;cursor:pointer; }
+@media(hover:hover) { #quran-reader-dialog .recitation-assistant button[type=submit].is-stop:hover { background:#ffffff;transform:none; } }
+@media(prefers-reduced-motion:no-preference) {
+  #quran-reader-dialog .recitation-assistant button[type=submit].is-stop { animation:nabraStopRing 1.6s ease-out infinite; }
+}
+@keyframes nabraStopRing { 0% { box-shadow:0 0 0 0 #e6eef866; } 70%,100% { box-shadow:0 0 0 7px #e6eef800; } }
+.recitation-assistant-stopped { display:block;margin-block-start:.25rem;font-size:.7rem;color:#c9d8ec;opacity:.8; }

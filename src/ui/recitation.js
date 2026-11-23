@@ -454,8 +454,7 @@
       syncSpeechButton();
       assistantInput.placeholder = assistantText('placeholder');
       assistantInput.setAttribute('aria-label', assistantText('input'));
-      assistantSend.setAttribute('aria-label', assistantText('send'));
-      assistantSend.title = assistantText('send');
+      if (!assistantSend.classList.contains('is-stop')) { assistantSend.setAttribute('aria-label', assistantText('send')); assistantSend.title = assistantText('send'); }
       newConversation.setAttribute('aria-label', assistantText('newConversation'));
       newConversation.title = assistantText('newConversation');
       exportConversation.title=assistantText('exportChat');exportConversation.setAttribute('aria-label',assistantText('exportChat'));
@@ -463,7 +462,7 @@
       if (!assistantNotice.hidden) assistantNotice.textContent = assistantText(assistantNotice.dataset.messageKey || 'unavailable')+(assistantNotice.dataset.errorDetail||'');
     }
     assistantInput.addEventListener('input', () => {
-      assistantSend.disabled = assistantBusy || !assistantInput.value.trim();
+      assistantSend.disabled = assistantSend.classList.contains('is-stop') ? false : !assistantInput.value.trim();
       assistantInput.style.height = 'auto';
       assistantInput.style.height = Math.min(104, assistantInput.scrollHeight) + 'px';
       assistantNotice.hidden = true;
@@ -609,8 +608,44 @@
       assistantHistory.push({role:'user',content:requestText},{role:'assistant',content:JSON.stringify({action:code?'compile':reply.kind==='clarify'?'clarify':'reply',message,code:code||undefined,source:'deterministic_engine'})});
     }
 
+    // ---- Stop a reply in progress (the send button turns into a stop button while Nabra is preparing) ----
+    const stopPhrases={
+      ar:['إيقاف الرد','أُوقف الرد'],en:['Stop reply','Reply stopped'],fr:['Arrêter la réponse','Réponse arrêtée'],
+      tr:['Yanıtı durdur','Yanıt durduruldu'],ur:['جواب روکیں','جواب روک دیا گیا'],bn:['উত্তর থামান','উত্তর থামানো হয়েছে'],
+      id:['Hentikan jawaban','Jawaban dihentikan']
+    };
+    const stopText=index=>(stopPhrases[(document.documentElement.lang||'ar').split('-')[0]]||stopPhrases.en)[index];
+    const sendIcon=assistantSend.innerHTML,stopIcon=svg('<rect x="7" y="7" width="10" height="10" rx="2.2" fill="currentColor" stroke="none"/>');
+    function setSendStopMode(active){
+      assistantSend.classList.toggle('is-stop',active);
+      assistantSend.innerHTML=active?stopIcon:sendIcon;
+      const label=active?stopText(0):assistantText('send');
+      assistantSend.setAttribute('aria-label',label);assistantSend.title=label;
+      assistantSend.disabled=active?false:!assistantInput.value.trim();
+    }
+    function stopAssistantReply(){
+      if(!assistantBusy)return;
+      const users=assistant.querySelectorAll('.recitation-assistant-message-user'),userMessage=users[users.length-1];
+      cancelAssistantRequest(false);setAssistantGenerating(false);setSendStopMode(false);
+      // The unanswered turn is removed from the model history so the next request is not confused by it.
+      if(userMessage){
+        const index=Number(userMessage.dataset.historyIndex);
+        if(userMessage.dataset.historySession===String(assistantHistorySessionId)&&Number.isInteger(index))assistantHistory=assistantHistory.slice(0,index);
+        if(!userMessage.querySelector('.recitation-assistant-stopped')){
+          const note=document.createElement('small');note.className='recitation-assistant-stopped';note.textContent=stopText(1);
+          userMessage.append(note);
+        }
+      }
+      if(typeof recordEvent==='function')recordEvent('reply_stopped',{historyMessagesKept:assistantHistory.length});
+      assistantInput.focus({preventScroll:true});
+    }
+    assistantSend.addEventListener('click',event=>{
+      if(!assistantSend.classList.contains('is-stop'))return;
+      event.preventDefault();event.stopPropagation();stopAssistantReply();
+    });
+
     function cancelAssistantRequest(clearHistory) {
-      assistantEpoch++;assistantBusy=false;
+      assistantEpoch++;assistantBusy=false;if(assistantSend.classList.contains('is-stop'))setSendStopMode(false);
       if(clearHistory)assistantHistory=[];
       window.mihrabApi?.cancelNabra?.().catch(()=>{});
       assistantSend.disabled=!assistantInput.value.trim();
@@ -633,7 +668,7 @@
       if(userMessage){userMessage.dataset.historyIndex=String(assistantHistory.length);userMessage.dataset.historySession=String(currentSessionId);}
       const epoch=++assistantEpoch,draftBefore=codeInput.value,identity=context()?.identity;
       const log=assistant.querySelector('[role=log]');
-      assistantBusy=true;assistantSend.disabled=true;assistantNotice.hidden=true;delete assistantNotice.dataset.errorDetail;
+      assistantBusy=true;assistantSend.disabled=true;assistantNotice.hidden=true;delete assistantNotice.dataset.errorDetail;setSendStopMode(true);
       setAssistantGenerating(false);
       const pending=document.createElement('div');pending.className='recitation-assistant-response-preview';
       pending.innerHTML=assistantIcon()+'<small></small>';pending.querySelector('small').textContent=assistantText('generating');
@@ -724,7 +759,7 @@
         if(epoch!==assistantEpoch)return;
         appendAssistantError(String(error?.message||'').match(/(?:PROVIDER_[A-Z0-9_]+|API_KEY_REQUIRED|INVALID_[A-Z_]+|CONTEXT_TOO_LONG|TOOL_LIMIT|BUSY|MODEL_NOT_CONFIGURED|CANCELLED)/)?.[0]||'REQUEST_FAILED',requestText,userMessage);
       } finally {
-        if(epoch===assistantEpoch){assistantBusy=false;setAssistantGenerating(false);assistantSend.disabled=!assistantInput.value.trim();syncAssistant();}
+        if(epoch===assistantEpoch){assistantBusy=false;setAssistantGenerating(false);setSendStopMode(false);syncAssistant();}
       }
     }
     function applyAssistantStatus(status){
