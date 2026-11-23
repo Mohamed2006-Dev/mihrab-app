@@ -582,7 +582,19 @@
     if (!x.understood) return { schema: 'nabra-ir-1', intent: 'code_new', rules: [], missing: [x.reason === 'unit_number' ? 'unit_number' : x.reason === 'pause_length' ? 'pause_length' : 'count'] };
     return x.ir;
   }
-  const api = { respond, fromIR, toIR, extract, build, normalize, detectLanguage, finalize, say, version: 'nabra-intent-1', irSchema: 'nabra-ir-1' };
+  // Helpers for the encoder assembler: the encoder finds WHERE values are, these read WHAT they are.
+  function readNumber(text, isCount = false) {
+    const n = normalize(text);
+    if (isCount) { const c = parseCount(n) || parseCount(n + ' times'); if (c) return c.value; }
+    const d = n.match(/\d+(?:[.,]\d+)?/); if (d) return Number(d[0].replace(',', '.'));
+    if (new RegExp('^(?:' + LAST + ')$', 'iu').test(n.trim())) return -1;
+    for (const [value, words] of Object.entries(ORDINAL)) if (new RegExp(L + '(?:' + words + ')' + R, 'iu').test(n)) return Number(value);
+    for (const [value, words] of Object.entries(WORD_NUM)) if (new RegExp(L + '(?:' + words + ')' + R, 'iu').test(n)) return Number(value);
+    if (/مرتين|twice|deux fois|iki/.test(n)) return 2;
+    return null;
+  }
+  function resolveSurahName(text, scope) { return surahByName(normalize(text), scope, { afterKeyword: true }); }
+  const api = { respond, fromIR, toIR, extract, readNumber, resolveSurahName, unusedNumbers: (text, ir) => unusedNumbers(normalize(text), ir), build, normalize, detectLanguage, finalize, say, version: 'nabra-intent-1', irSchema: 'nabra-ir-1' };
   if (typeof module !== 'undefined') module.exports = api;
   if (typeof window !== 'undefined') window.MihrabNabraIntent = api;
 })();

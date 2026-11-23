@@ -605,7 +605,8 @@
         box.append(button);
       }
       if(typeof recordEvent==='function')recordEvent('deterministic_reply',{kind:reply.kind,engine:engine.version,language:reply.lang,code,ir:reply.ir||null,planArgs:reply.args||null,model:null});
-      assistantHistory.push({role:'user',content:requestText},{role:'assistant',content:JSON.stringify({action:code?'compile':reply.kind==='clarify'?'clarify':'reply',message,code:code||undefined,source:'deterministic_engine'})});
+      // Only the contract fields: template sentences in the history were imitated and repeated by the small local model.
+      assistantHistory.push({role:'user',content:requestText},{role:'assistant',content:JSON.stringify(code?{action:'compile',code}:reply.kind==='clarify'?{action:'clarify',question:message}:{action:'reply',message})});
     }
 
     // ---- Stop a reply in progress (the send button turns into a stop button while Nabra is preparing) ----
@@ -690,7 +691,9 @@
             assistantHistory.push({role:'assistant',content:raw.slice(0,16000)});
             const parts=answer&&typeof answer==='object'?[answer.message,answer.question].filter(t=>typeof t==='string'&&t.trim()):[];
             if(typeof answer?.code==='string')parts.push('```dsl\n'+answer.code+'\n```');
-            const message=parts.length?parts.join('\n\n'):raw;
+            // An unparseable reply is not shown as if it were an answer; the raw text stays in the 'original output' box.
+            const invalidReply={ar:'أعاد النموذج ردًا غير صالح، فلم يُعرض كإجابة. افتح «الناتج الأصلي دون تعديل» للتشخيص.',en:'The model returned an invalid reply, so it is not shown as an answer. Open “Original output” to inspect it.',fr:'Le modèle a renvoyé une réponse invalide ; elle n’est pas affichée comme réponse. Ouvrez « Sortie d’origine » pour l’examiner.',tr:'Model geçersiz bir yanıt döndürdü; yanıt olarak gösterilmedi. İncelemek için “Orijinal çıktı”yı açın.',ur:'ماڈل نے غلط جواب دیا، اس لیے اسے جواب کے طور پر نہیں دکھایا گیا۔ جانچ کے لیے «اصل آؤٹ پٹ» کھولیں۔',bn:'মডেল একটি অবৈধ উত্তর দিয়েছে, তাই উত্তর হিসেবে দেখানো হয়নি। দেখতে «মূল আউটপুট» খুলুন।',id:'Model mengembalikan jawaban tidak valid, jadi tidak ditampilkan sebagai jawaban. Buka “Keluaran asli” untuk memeriksanya.'};
+            const message=parts.length?parts.join('\n\n'):(invalidReply[(document.documentElement.lang||'ar').split('-')[0]]||invalidReply.en);
             if(!appendAssistantReply({message,rawResponse:raw,suggestions:answer?.suggestions,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds,reveal:true,
               applyCode:typeof answer?.code==='string'?answer.code:undefined,
               applyHandler:typeof answer?.code==='string'?()=>{codeInput.value=answer.code;codeInput.dispatchEvent(new Event('input',{bubbles:true}));return true;}:undefined}))throw Error('EMPTY_MODEL_RESPONSE');
@@ -1168,7 +1171,7 @@
       appendAssistantReply({message,reveal:true});
       if(ok)assistant.querySelector('[role=log]').lastElementChild?.querySelector('.recitation-assistant-reply-body')?.after(buildPrayerCard(data,lang));
       // Keep the exchange in the model history so later questions have context; no live counter is stored.
-      assistantHistory.push({role:'user',content:requestText},{role:'assistant',content:JSON.stringify({action:'reply',message,source:'host_prayer_engine',retrievedAt:new Date().toISOString()})});
+      assistantHistory.push({role:'user',content:requestText},{role:'assistant',content:JSON.stringify({action:'reply',message})});
     }
     async function attachPrayerCard(row){
       try{const data=await window.mihrabApi.getPrayerTimes();if(row?.isConnected&&Array.isArray(data?.prayers))row.querySelector('.recitation-assistant-reply-body')?.after(buildPrayerCard(data,row.dir==='ltr'&&(document.documentElement.lang||'ar')==='ar'?'en':(document.documentElement.lang||'ar')));}catch{}
