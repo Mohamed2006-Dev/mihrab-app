@@ -71,7 +71,15 @@
   };
   for (const k of Object.keys(WORDS)) WORDS[k] = lexNorm(WORDS[k]);
   for (const t of [WORD_NUM, ORDINAL]) for (const k of Object.keys(t)) t[k] = lexNorm(t[k]);
-  const has = (text, key) => new RegExp(L + '(?:[وفبل])?(?:' + WORDS[key] + ')' + R, 'iu').test(text);
+  const has = (text, key) => new RegExp(L + '(?:[وفبل]|[وفبل]?ال)?(?:' + WORDS[key] + ')' + R, 'iu').test(text);
+  // Every duration written in the request ("3 ثوان", "ثانيتين", "أربع ثواني", "2 seconds").
+  function durations(n) {
+    const unit = '(?:' + WORDS.seconds + '|' + WORDS.minutes + ')';
+    const words = Object.values(WORD_NUM).join('|');
+    const found = [...n.matchAll(new RegExp(L + '(?:[وفبل])?(\\d+(?:[.,]\\d+)?|' + words + ')\\s*' + unit + R, 'giu'))].map(m => m[1]);
+    for (const m of n.matchAll(/(?<![\p{L}])(?:[وفبل])?(ثانيتين|دقيقتين)(?![\p{L}])/gu)) found.push(m[1]);
+    return found;
+  }
 
   // ---------- small parsers ----------
   function parseCount(text) {
@@ -257,6 +265,10 @@
     }
     if (!ir.rules.length && speed === null) return { understood: false, reason: 'no_target', n };
     if (unusedNumbers(n, ir).length) return { understood: false, reason: 'unused_number', n };
+    // A pause/duration the user asked for must appear in the code; several different durations (per-iteration gaps)
+    // are not expressible in the language: ask instead of silently dropping the condition.
+    const ds = durations(n), pauses = ir.rules.filter(r => r.op !== 'repeat').length;
+    if (new Set(ds).size > 1 || ((ds.length || has(n, 'pause')) && !pauses)) return { understood: false, reason: 'unused_pause', n };
     return finish(ir);
   }
 
@@ -594,7 +606,7 @@
     return null;
   }
   function resolveSurahName(text, scope) { return surahByName(normalize(text), scope, { afterKeyword: true }); }
-  const api = { respond, fromIR, toIR, extract, readNumber, resolveSurahName, unusedNumbers: (text, ir) => unusedNumbers(normalize(text), ir), build, normalize, detectLanguage, finalize, say, version: 'nabra-intent-1', irSchema: 'nabra-ir-1' };
+  const api = { respond, fromIR, toIR, extract, readNumber, resolveSurahName, unusedNumbers: (text, ir) => unusedNumbers(normalize(text), ir), durations: text => durations(normalize(text)), build, normalize, detectLanguage, finalize, say, version: 'nabra-intent-1', irSchema: 'nabra-ir-1' };
   if (typeof module !== 'undefined') module.exports = api;
   if (typeof window !== 'undefined') window.MihrabNabraIntent = api;
 })();
