@@ -27,6 +27,26 @@ def load():
         quantization_config=BitsAndBytesConfig(load_in_4bit=True,bnb_4bit_quant_type='nf4',bnb_4bit_use_double_quant=True,bnb_4bit_compute_dtype=torch.float16))
     model=PeftModel.from_pretrained(base,CONFIG['adapter'],is_trainable=False,local_files_only=True)
     model.eval();model.config.use_cache=True
+from transformers import StoppingCriteria, StoppingCriteriaList
+class JsonObjectComplete(StoppingCriteria):
+    """True once the generated text contains one balanced top-level JSON object (strings and escapes respected)."""
+    def __init__(self, prompt_len):
+        self.prompt_len = prompt_len
+    def __call__(self, input_ids, scores, **kwargs):
+        text = tokenizer.decode(input_ids[0, self.prompt_len:], skip_special_tokens=True)
+        depth, in_str, esc, started = 0, False, False, False
+        for ch in text:
+            if in_str:
+                if esc: esc = False
+                elif ch == '\\': esc = True
+                elif ch == '"': in_str = False
+                continue
+            if ch == '"' and started: in_str = True
+            elif ch == '{': depth += 1; started = True
+            elif ch == '}' and started:
+                depth -= 1
+                if depth == 0: return torch.ones(input_ids.shape[0], dtype=torch.bool, device=input_ids.device)
+        return torch.zeros(input_ids.shape[0], dtype=torch.bool, device=input_ids.device)
 def respond(request):
     load()
     history=[dict(m) for m in request['messages']]
@@ -66,7 +86,10 @@ def respond(request):
     usage={'inputTokens':int(inputs.input_ids.shape[1]),'maxInputTokens':max_input_tokens,'historyMessagesReceived':received_messages,'historyMessagesUsed':len(history),'droppedMessages':received_messages-len(history),'projectionRowsPerUnit':projection_rows,'diagnosticMode':bool(request.get('diagnosticMode'))}
     inputs=inputs.to('cuda');started=time.monotonic()
     with torch.inference_mode():
-        ids=model.generate(**inputs,max_new_tokens=384,max_time=100,do_sample=False,use_cache=True,pad_token_id=tokenizer.pad_token_id)
+        # Stop as soon as one complete JSON object has been produced (the contract is ONE object): avoids the model
+        # repeating itself until the token limit, which caused garbled replies and ~40 s generations.
+        ids=model.generate(**inputs,max_new_tokens=384,max_time=100,do_sample=False,use_cache=True,pad_token_id=tokenizer.pad_token_id,
+            repetition_penalty=1.1,stopping_criteria=StoppingCriteriaList([JsonObjectComplete(inputs.input_ids.shape[1])]))
     raw=tokenizer.decode(ids[0,inputs.input_ids.shape[1]:],skip_special_tokens=True)
     usage['outputTokens']=int(ids.shape[1]-inputs.input_ids.shape[1])
     del inputs,ids
