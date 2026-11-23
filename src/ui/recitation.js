@@ -479,7 +479,7 @@
       const message = document.createElement('div');
       message.className = 'recitation-assistant-message recitation-assistant-message-user';
       message.dir = 'auto';
-      message.textContent = assistantInput.value.trim();
+      decorateUserMessage(message, requestText);
       const log = assistant.querySelector('[role=log]');
       assistant.querySelector('.recitation-assistant-empty').hidden = true;
       log.append(message);
@@ -489,7 +489,7 @@
       assistantSend.disabled = true;
       requestAnimationFrame(() => log.scrollTo({ top: log.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
       if(typeof window.mihrabApi?.chatWithNabra==='function') {
-        sendToNabra(requestText);
+        sendToNabra(requestText, message);
         return;
       }
       // Explicit animation preview while the real model is not connected.
@@ -527,9 +527,10 @@
         settings:{unitRepeat:form.elements.range?.valueAsNumber,ayahRepeat:form.elements.verse?.valueAsNumber,
           automatic:!!form.elements.smart?.checked,speed:find('[name="speed"]')?.valueAsNumber}});
     }
-    async function sendToNabra(requestText) {
+    async function sendToNabra(requestText, userMessage) {
       const currentSessionId=context()?.identity;
       if(assistantHistorySessionId!==currentSessionId){assistantHistory=[];assistantHistorySessionId=currentSessionId;}
+      if(userMessage){userMessage.dataset.historyIndex=String(assistantHistory.length);userMessage.dataset.historySession=String(currentSessionId);}
       const epoch=++assistantEpoch,draftBefore=codeInput.value,identity=context()?.identity;
       const log=assistant.querySelector('[role=log]');
       assistantBusy=true;assistantSend.disabled=true;assistantNotice.hidden=true;delete assistantNotice.dataset.errorDetail;
@@ -555,12 +556,9 @@
             const parts=answer&&typeof answer==='object'?[answer.message,answer.question].filter(t=>typeof t==='string'&&t.trim()):[];
             if(typeof answer?.code==='string')parts.push('```dsl\n'+answer.code+'\n```');
             const message=parts.length?parts.join('\n\n'):raw;
-            if(!appendAssistantReply({message,rawResponse:raw,suggestions:answer?.suggestions,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds,reveal:true}))throw Error('EMPTY_MODEL_RESPONSE');
-            if(typeof answer?.code==='string'){
-              const button=document.createElement('button');button.type='button';button.className='recitation-assistant-apply';button.textContent=assistantText('applyCode');
-              button.onclick=()=>{codeInput.value=answer.code;codeInput.dispatchEvent(new Event('input',{bubbles:true}));button.disabled=true;button.textContent=assistantText('applied');};
-              log.lastElementChild.append(button);
-            }
+            if(!appendAssistantReply({message,rawResponse:raw,suggestions:answer?.suggestions,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds,reveal:true,
+              applyCode:typeof answer?.code==='string'?answer.code:undefined,
+              applyHandler:typeof answer?.code==='string'?()=>{codeInput.value=answer.code;codeInput.dispatchEvent(new Event('input',{bubbles:true}));return true;}:undefined}))throw Error('EMPTY_MODEL_RESPONSE');
             return;
           }
           if(result?.formatError){
@@ -601,18 +599,17 @@
             }
             const explanation=typeof answer.message==='string'?answer.message:assistantText('codeDraft');
             const closingQuestion=typeof answer.question==='string'&&answer.question.trim()?'\n\n'+answer.question.trim():'';
-            appendAssistantReply({message:explanation+'\n\n```dsl\n'+answer.code+'\n```'+closingQuestion,suggestions:answer.suggestions,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds,reveal:true});
-            const row=log.lastElementChild,button=document.createElement('button');button.type='button';button.className='recitation-assistant-apply';button.textContent=assistantText('applyCode');
-            button.addEventListener('click',async()=>{
-              if(codeInput.value!==draftBefore||context()?.identity!==identity){assistantNotice.textContent=assistantText('draftChanged');assistantNotice.hidden=false;return;}
-              const checked=await assistantTools.invoke('validate_recitation_code',{code:answer.code});
-              if(!checked.ok||!checked.data?.valid){assistantNotice.textContent=assistantText('invalidCode');assistantNotice.hidden=false;return;}
-              codeInput.value=answer.code;codeInput.dispatchEvent(new Event('input',{bubbles:true}));
-              button.disabled=true;button.textContent=assistantText('applied');
-            });row.append(button);return;
+            appendAssistantReply({message:explanation+'\n\n```dsl\n'+answer.code+'\n```'+closingQuestion,suggestions:answer.suggestions,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds,reveal:true,
+              applyCode:answer.code,applyHandler:async()=>{
+                if(codeInput.value!==draftBefore||context()?.identity!==identity){assistantNotice.textContent=assistantText('draftChanged');assistantNotice.hidden=false;return false;}
+                const checked=await assistantTools.invoke('validate_recitation_code',{code:answer.code});
+                if(!checked.ok||!checked.data?.valid){assistantNotice.textContent=assistantText('invalidCode');assistantNotice.hidden=false;return false;}
+                codeInput.value=answer.code;codeInput.dispatchEvent(new Event('input',{bubbles:true}));return true;
+              }});
+            return;
           }
           const message=[answer.message,answer.question].filter(value=>typeof value==='string'&&value.trim()).join('\n\n');
-          if(!appendAssistantReply({message,suggestions:answer.suggestions}))throw Error('INVALID_RESPONSE');
+          if(!appendAssistantReply({message,suggestions:answer.suggestions,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds}))throw Error('INVALID_RESPONSE');
           return;
         }
         throw Error('TOOL_LIMIT');
@@ -635,11 +632,129 @@
     window.mihrabApi?.getNabraStatus?.().then(applyAssistantStatus).catch(()=>{});
 
     // Render model text as data: limited Markdown, never raw HTML or script actions.
+    const replyIcons={
+      copy:svg('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+      done:svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+      edit:svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'),
+      send:svg('<path d="m12 19 0-14m-6 6 6-6 6 6"/>'),
+      cancel:svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+      apply:svg('<path d="M8 8 4 12l4 4m8-8 4 4-4 4"/><path d="M12 5v9m-3-3 3 3 3-3" stroke-width="1.9"/>')
+    };
+    Object.assign(assistantLabels,{copyMessage:['نسخ الرسالة','Copy message'],copied:['نُسخ','Copied'],copyCode:['نسخ الكود','Copy code'],
+      editPrompt:['تعديل الطلب وإعادة إرساله','Edit and resend'],resendEdit:['إرسال الطلب المعدّل','Send edited request'],cancelEdit:['إلغاء التعديل','Cancel edit'],
+      openLink:['يفتح في المتصفح: {url}','Opens in browser: {url}']});
+    const strongRtl=/[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/gu,strongLetter=/\p{L}/gu;
+    // Direction of the language Nabra actually answered in (ignores code, links and markup).
+    function replyDirection(text){
+      const prose=String(text).replace(/```[\s\S]*?(```|$)/g,' ').replace(/`[^`\n]*`/g,' ').replace(/\]\([^)]*\)/g,']').replace(/https?:\/\/\S+/g,' ');
+      const rtl=(prose.match(strongRtl)||[]).length,letters=(prose.match(strongLetter)||[]).length;
+      if(!letters)return document.documentElement.dir==='ltr'?'ltr':'rtl';
+      return rtl>0&&rtl*2>=letters-rtl?'rtl':'ltr';
+    }
+    async function copyText(button,text){
+      let ok=false;
+      try{await navigator.clipboard.writeText(text);ok=true;}
+      catch{
+        const area=document.createElement('textarea');area.value=text;area.setAttribute('readonly','');area.style.cssText='position:fixed;opacity:0;inset-block-start:0';
+        document.body.append(area);area.select();try{ok=document.execCommand('copy');}catch{}area.remove();
+      }
+      if(!ok)return;
+      const label=button.getAttribute('aria-label');button.innerHTML=replyIcons.done;button.classList.add('is-done');button.title=assistantText('copied');
+      clearTimeout(button._copyTimer);button._copyTimer=setTimeout(()=>{button.innerHTML=replyIcons.copy;button.classList.remove('is-done');button.title=label;},1600);
+    }
+    function replyIconButton(className,icon,labelKey,onClick){
+      const button=document.createElement('button');button.type='button';button.className=className;button.innerHTML=icon;
+      const label=assistantText(labelKey);button.title=label;button.setAttribute('aria-label',label);
+      button.addEventListener('click',onClick);return button;
+    }
+    function safeLink(href,label){
+      let url;try{url=new URL(href);}catch{return null;}
+      if(url.protocol!=='https:'||url.username||url.password)return null;
+      const a=document.createElement('a');a.href=url.href;a.rel='noopener noreferrer';a.dir='auto';
+      a.title=assistantText('openLink').replace('{url}',url.href);
+      // Open in the system browser; never navigate the app window or spawn an in-app window.
+      a.addEventListener('click',event=>{event.preventDefault();if(typeof window.mihrabApi?.openExternalUrl==='function')window.mihrabApi.openExternalUrl(url.href);});
+      if(label instanceof Node)a.append(label);else a.textContent=label??url.href;
+      return a;
+    }
+    const inlinePattern=/(`+)([^`\n]+?)\1|\*\*(?=\S)(.+?)\*\*|__(?=\S)(.+?)__|~~(?=\S)(.+?)~~|\[([^\]\n]+)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)|<(https:\/\/[^>\s]+)>|(https?:\/\/[^\s<>()\]]*[^\s<>()\].,;:!?،؛'"»])|(?<![\p{L}\p{N}*])\*(?=\S)([^*\n]+?)\*(?![\p{L}\p{N}])|(?<![\p{L}\p{N}_])_(?=\S)([^_\n]+?)_(?![\p{L}\p{N}])/gu;
+    function renderInline(parent,text){
+      let end=0;
+      for(const match of text.matchAll(inlinePattern)) {
+        parent.append(document.createTextNode(text.slice(end,match.index)));end=match.index+match[0].length;
+        const [,ticks,code,bold1,bold2,strike,label,href,angle,bare,em1,em2]=match;
+        if(ticks){const node=document.createElement('code');node.dir='ltr';node.textContent=code;parent.append(node);continue;}
+        if(bold1||bold2){const node=document.createElement('strong');renderInline(node,bold1||bold2);parent.append(node);continue;}
+        if(strike){const node=document.createElement('s');renderInline(node,strike);parent.append(node);continue;}
+        if(em1||em2){const node=document.createElement('em');renderInline(node,em1||em2);parent.append(node);continue;}
+        if(label){const content=document.createDocumentFragment();renderInline(content,label);const link=safeLink(href,content);parent.append(link||document.createTextNode(match[0]));continue;}
+        const link=safeLink(angle||bare);parent.append(link||document.createTextNode(match[0]));
+      }
+      parent.append(document.createTextNode(text.slice(end)));
+    }
+    function applyButton(handler){
+      return replyIconButton('recitation-assistant-icon-button recitation-assistant-apply',replyIcons.apply,'applyCode',async event=>{
+        const target=event.currentTarget;if(target.disabled)return;
+        const applied=await handler();
+        if(applied){target.disabled=true;target.innerHTML=replyIcons.done;target.classList.add('is-done');target.title=assistantText('applied');target.setAttribute('aria-label',assistantText('applied'));}
+      });
+    }
+    function codeBlock(language){
+      const figure=document.createElement('figure');figure.className='recitation-assistant-code';figure.dir='ltr';
+      const bar=document.createElement('figcaption');const name=document.createElement('span');name.textContent=(language||'code').toUpperCase();
+      const actions=document.createElement('span');actions.className='recitation-assistant-code-actions';bar.append(name,actions);
+      const pre=document.createElement('pre');const code=document.createElement('code');pre.append(code);
+      actions.append(replyIconButton('recitation-assistant-icon-button',replyIcons.copy,'copyCode',event=>copyText(event.currentTarget,code.textContent.replace(/\n$/,''))));
+      figure.append(bar,pre);
+      return {figure,code,actions};
+    }
+    function renderMarkdown(body,markdown){
+      const lines=markdown.split(/\r?\n/);let fence=null,lists=[],paragraph=null,quote=null;const codeBlocks=[];
+      for(let i=0;i<lines.length;i++) {
+        const line=lines[i];
+        const fenceMatch=/^\s*(```+|~~~+)\s*([\w+-]*)\s*$/.exec(line);
+        if(fence){if(fenceMatch&&fenceMatch[1][0]===fence.marker[0]&&fenceMatch[1].length>=fence.marker.length)fence=null;else fence.code.append(document.createTextNode(line+'\n'));continue;}
+        if(fenceMatch){const block=codeBlock(fenceMatch[2]);fence={marker:fenceMatch[1],code:block.code};codeBlocks.push(block);body.append(block.figure);paragraph=null;quote=null;lists=[];continue;}
+        if(!line.trim()){paragraph=null;quote=null;lists=[];continue;}
+        if(/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)){body.append(document.createElement('hr'));paragraph=null;quote=null;lists=[];continue;}
+        const quoteMatch=/^\s{0,3}>\s?(.*)$/.exec(line);
+        if(quoteMatch){if(!quote){quote=document.createElement('blockquote');body.append(quote);}lists=[];const p=document.createElement('p');renderInline(p,quoteMatch[1]);quote.append(p);paragraph=null;continue;}
+        quote=null;
+        const heading=/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
+        if(heading){const node=document.createElement(heading[1].length<=2?'h4':heading[1].length===3?'h5':'h6');renderInline(node,heading[2]);body.append(node);paragraph=null;lists=[];continue;}
+        // Pipe tables: header row followed by a separator row.
+        if(/\|/.test(line)&&i+1<lines.length&&/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i+1])) {
+          const cells=row=>row.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>c.trim());
+          const wrap=document.createElement('div');wrap.className='recitation-assistant-table';const table=document.createElement('table');wrap.append(table);
+          const head=table.createTHead().insertRow();for(const c of cells(line)){const th=document.createElement('th');renderInline(th,c);head.append(th);}
+          const tbody=table.createTBody();i+=2;
+          for(;i<lines.length&&/\|/.test(lines[i])&&lines[i].trim();i++){const tr=tbody.insertRow();for(const c of cells(lines[i])){const td=tr.insertCell();renderInline(td,c);}}
+          i--;body.append(wrap);paragraph=null;lists=[];continue;
+        }
+        const item=/^(\s*)(?:([-*+])|(\d{1,9})[.)])\s+(.*)$/.exec(line);
+        if(item){
+          const depth=Math.min(3,Math.floor(item[1].replace(/\t/g,'    ').length/2)),ordered=!!item[3];
+          lists.length=Math.min(lists.length,depth+1);
+          let current=lists[depth];
+          if(!current||current.ordered!==ordered){
+            const list=document.createElement(ordered?'ol':'ul');if(ordered&&item[3]!=='1')list.start=Number(item[3]);
+            const parentItem=depth&&lists[depth-1]?lists[depth-1].list.lastElementChild:null;(parentItem||body).append(list);
+            lists.length=depth;current=lists[depth]={list,ordered};
+          }
+          const li=document.createElement('li');renderInline(li,item[4]);current.list.append(li);paragraph=null;continue;
+        }
+        if(lists.length&&/^\s{2,}\S/.test(line)){const last=lists[lists.length-1].list.lastElementChild;last.append(document.createElement('br'));renderInline(last,line.trim());continue;}
+        lists=[];
+        if(paragraph){paragraph.append(document.createElement('br'));renderInline(paragraph,line);continue;}
+        paragraph=document.createElement('p');renderInline(paragraph,line);(quote||body).append(paragraph);
+      }
+      return codeBlocks;
+    }
     function appendAssistantReply(payload) {
       if(!payload || typeof payload.message!=='string' || !payload.message.trim() || payload.message.length>40000)return false;
-      recordConversation('assistant',payload.message);
+      if(typeof recordConversation==='function')recordConversation('assistant',payload.message);
       const row=document.createElement('div');
-      row.className='recitation-assistant-message recitation-assistant-message-model';row.dir='auto';
+      row.className='recitation-assistant-message recitation-assistant-message-model';row.dir=replyDirection(payload.message);
       const heading=document.createElement('header');heading.className='recitation-assistant-reply-heading';
       const pendingIcon=assistant.querySelector('.recitation-assistant-response-preview > svg');
       if(pendingIcon){pendingIcon.classList.remove('is-generating');heading.append(pendingIcon);}else heading.innerHTML=assistantIcon();
@@ -651,37 +766,11 @@
         heading.append(duration);
       }
       const body=document.createElement('div');body.className='recitation-assistant-reply-body';row.append(body);
-
-      const inline=(parent,text)=>{
-        const pattern=/`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
-        let end=0;
-        for(const match of text.matchAll(pattern)) {
-          parent.append(document.createTextNode(text.slice(end,match.index)));
-          const node=document.createElement(match[1]?'code':match[2]?'strong':'a');
-          node.textContent=match[1]||match[2]||match[3];
-          if(match[4]) {
-            try { const url=new URL(match[4]);if(url.protocol!=='https:'||url.username||url.password)throw Error();node.href=url.href;node.target='_blank';node.rel='noopener noreferrer'; }
-            catch { parent.append(document.createTextNode(match[0]));end=match.index+match[0].length;continue; }
-          }
-          parent.append(node);end=match.index+match[0].length;
-        }
-        parent.append(document.createTextNode(text.slice(end)));
-      };
-      let fence=null,list=null;
-      for(const line of payload.message.split(/\r?\n/)) {
-        if(/^\s*```/.test(line)) {
-          if(fence)fence=null;
-          else {const pre=document.createElement('pre');fence=document.createElement('code');pre.dir='ltr';pre.append(fence);body.append(pre);}
-          list=null;continue;
-        }
-        if(fence){fence.append(document.createTextNode(line+'\n'));continue;}
-        if(!line.trim()){list=null;continue;}
-        const item=/^\s*(?:[-*]|\d+\.)\s+(.+)$/.exec(line);
-        if(item){if(!list){list=document.createElement('ul');body.append(list);}const li=document.createElement('li');inline(li,item[1]);list.append(li);continue;}
-        list=null;
-        const heading=/^#{1,3}\s+(.+)$/.exec(line);
-        const block=document.createElement(heading?'h4':'p');inline(block,heading?heading[1]:line);body.append(block);
-      }
+      const codeBlocks=renderMarkdown(body,payload.message);
+      // The editor-transfer action sits on the exact proposed code block when it is shown.
+      let applyPlaced=false;
+      if(typeof payload.applyHandler==='function')for(const block of codeBlocks)
+        if(!applyPlaced&&block.code.textContent.trim()===String(payload.applyCode??'').trim()){block.actions.append(applyButton(payload.applyHandler));block.figure.classList.add('has-apply');applyPlaced=true;}
       if(typeof payload.rawResponse==='string'){
         const details=document.createElement('details');details.className='recitation-assistant-raw';
         const summary=document.createElement('summary');summary.textContent=assistantText('rawOutput');
@@ -691,32 +780,107 @@
       const choices=document.createElement('div');choices.className='recitation-assistant-suggestions';
       for(const suggestion of suggestions) {
         if(typeof suggestion?.label!=='string'||!suggestion.label.trim()||suggestion.label.length>100||typeof suggestion.prompt!=='string'||!suggestion.prompt.trim()||suggestion.prompt.length>2000)continue;
-        const button=document.createElement('button');button.type='button';button.textContent=suggestion.label;
+        const button=document.createElement('button');button.type='button';button.textContent=suggestion.label;button.dir='auto';
         button.addEventListener('click',()=>{assistantInput.value=suggestion.prompt;assistantInput.dispatchEvent(new Event('input',{bubbles:true}));assistantInput.focus({preventScroll:true});});
         choices.append(button);
       }
       if(choices.childElementCount)row.append(choices);
+      const actions=document.createElement('div');actions.className='recitation-assistant-message-actions';
+      actions.append(replyIconButton('recitation-assistant-icon-button',replyIcons.copy,'copyMessage',event=>copyText(event.currentTarget,payload.message)));
+      if(typeof payload.applyHandler==='function'&&!applyPlaced)actions.append(applyButton(payload.applyHandler));
+      row.append(actions);
       setAssistantGenerating(false);
       assistant.querySelector('.recitation-assistant-empty').hidden=true;
       const log=assistant.querySelector('[role=log]');log.append(row);log.scrollTop=log.scrollHeight;
-      if(payload.reveal&&!matchMedia('(prefers-reduced-motion: reduce)').matches)revealAssistantReply(row,body,log);
+      const emblem=heading.querySelector('.mihrab-ai-emblem');
+      if(payload.reveal!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches)revealAssistantReply(row,body,log,emblem);
       return true;
     }
 
-    function revealAssistantReply(row,body,log){
+    // Writing phase only (after the existing preparation animation has ended): the finished reply is
+    // uncovered in irregular word packets, like a live stream, for local and external backends alike.
+    // The emblem's inner bars run fast while text flows, then ease down and stop. Content is never altered.
+    function settleEmblem(emblem){
+      if(!emblem)return;
+      emblem.classList.remove('is-streaming');
+      emblem.classList.add('is-settling');
+      setTimeout(()=>emblem.classList.remove('is-settling'),1200);
+    }
+    function revealAssistantReply(row,body,log,emblem){
       const walker=document.createTreeWalker(body,NodeFilter.SHOW_TEXT),nodes=[];let node;
-      const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
-      while((node=walker.nextNode())){const text=node.textContent;const chars=segmenter?[...segmenter.segment(text)].map(s=>s.segment):Array.from(text);nodes.push({node,chars});node.textContent='';}
-      const total=nodes.reduce((sum,n)=>sum+n.chars.length,0);if(!total)return;
-      row.classList.add('is-revealing');const began=performance.now(),duration=Math.min(900,Math.max(120,total/2));
+      while((node=walker.nextNode()))if(node.textContent)nodes.push(node);
+      const blocks=[...body.children];
+      const packets=[];let seed=row.textContent.length%97+11;
+      const random=()=>(seed=(seed*16807)%2147483647)/2147483647;
+      for(const text of nodes){
+        const block=blocks.find(b=>b.contains(text)),inCode=!!text.parentElement?.closest('pre');
+        const words=text.textContent.match(/\s*\S+\s*|\s+/gu)||[text.textContent];
+        for(let i=0;i<words.length;){const size=inCode?2+Math.floor(random()*5):1+Math.floor(random()*3);packets.push({text,block,value:words.slice(i,i+size).join('')});i+=size;}
+        text.textContent='';
+      }
+      if(!packets.length)return;
+      blocks.forEach(b=>b.classList.add('is-awaiting'));
+      row.classList.add('is-revealing');emblem?.classList.add('is-streaming');
+      // About 38 ms per packet on average, compressed so long replies stay under ~3.2 s.
+      const budget=Math.min(3200,Math.max(450,packets.length*38)),unit=budget/packets.length;
+      let index=0,clock=0;
+      const schedule=packets.map(()=>{clock+=unit*(.45+random()*1.1)+(random()<.06?unit*3:0);return clock;});
+      const began=performance.now();
       function frame(now){
         if(!row.isConnected)return;
-        let remaining=Math.min(total,Math.ceil(total*(now-began)/duration));
-        for(const part of nodes){const length=Math.max(0,Math.min(part.chars.length,remaining));part.node.textContent=part.chars.slice(0,length).join('');remaining-=part.chars.length;}
+        const elapsed=now-began;
+        while(index<packets.length&&schedule[index]<=elapsed){
+          const packet=packets[index++];for(let k=0;k<=blocks.indexOf(packet.block);k++)blocks[k].classList.remove('is-awaiting');
+          const span=document.createElement('span');span.className='nabra-packet';span.textContent=packet.value;
+          packet.text.parentNode?.insertBefore(span,packet.text);
+        }
         if(log.scrollHeight-log.scrollTop-log.clientHeight<160)log.scrollTop=log.scrollHeight;
-        if(now-began<duration)requestAnimationFrame(frame);else row.classList.remove('is-revealing');
+        if(index<packets.length){requestAnimationFrame(frame);return;}
+        // Restore plain text nodes so copy, selection and screen readers see normal content.
+        setTimeout(()=>{
+          if(!row.isConnected)return;
+          row.querySelectorAll('.nabra-packet').forEach(span=>span.replaceWith(span.textContent));
+          body.normalize();blocks.forEach(b=>b.classList.remove('is-awaiting'));row.classList.remove('is-revealing');settleEmblem(emblem);
+        },260);
       }
       requestAnimationFrame(frame);
+    }
+
+    // User prompt actions: copy, and edit-in-place that resends from that point.
+    function decorateUserMessage(message,text){
+      message.dataset.prompt=text;
+      const content=document.createElement('div');content.className='recitation-assistant-user-text';content.textContent=text;
+      const actions=document.createElement('div');actions.className='recitation-assistant-message-actions';
+      actions.append(replyIconButton('recitation-assistant-icon-button',replyIcons.copy,'copyMessage',event=>copyText(event.currentTarget,message.dataset.prompt)),
+        replyIconButton('recitation-assistant-icon-button',replyIcons.edit,'editPrompt',()=>startPromptEdit(message)));
+      message.replaceChildren(content,actions);
+    }
+    function startPromptEdit(message){
+      if(message.classList.contains('is-editing'))return;
+      message.classList.add('is-editing');
+      const area=document.createElement('textarea');area.dir='auto';area.maxLength=2000;area.value=message.dataset.prompt;area.rows=Math.min(8,area.value.split('\n').length+1);
+      area.setAttribute('aria-label',assistantText('editPrompt'));
+      const bar=document.createElement('div');bar.className='recitation-assistant-edit-actions';
+      const cancel=()=>{message.classList.remove('is-editing');decorateUserMessage(message,message.dataset.prompt);};
+      const submit=()=>{const text=area.value.trim();if(text)resendEditedPrompt(message,text);};
+      bar.append(replyIconButton('recitation-assistant-icon-button',replyIcons.cancel,'cancelEdit',cancel),replyIconButton('recitation-assistant-icon-button is-primary',replyIcons.send,'resendEdit',submit));
+      area.addEventListener('keydown',event=>{
+        if(event.key==='Escape'){event.preventDefault();cancel();}
+        else if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();submit();}
+      });
+      message.replaceChildren(area,bar);area.focus();area.setSelectionRange(area.value.length,area.value.length);
+    }
+    function resendEditedPrompt(message,text){
+      const original=message.dataset.prompt;
+      if(assistantBusy){cancelAssistantRequest(false);setAssistantGenerating(false);}
+      // Forget the edited turn and everything after it, for this Wird session only.
+      const index=Number(message.dataset.historyIndex);
+      if(message.dataset.historySession===String(assistantHistorySessionId)&&Number.isInteger(index))assistantHistory=assistantHistory.slice(0,Math.max(0,index));
+      if(typeof recordEvent==='function')recordEvent('prompt_edited',{original,edited:text,historyMessagesKept:assistantHistory.length});
+      let next=message;while(next){const following=next.nextElementSibling;next.remove();next=following;}
+      const draft=assistantInput.value;
+      assistantInput.value=text;assistant.querySelector('form').requestSubmit();
+      assistantInput.value=draft;assistantInput.dispatchEvent(new Event('input',{bubbles:true}));
     }
 
     const cloudButton = document.createElement('button');
