@@ -436,9 +436,9 @@
     });
     editor.addEventListener('close',stopSpeech);
     discoverSpeech();
-    function assistantText(key) {
+    function assistantText(key, params = {}) {
       const entry = assistantLabels[key];
-      return localized('recitation.assistant.' + key, entry[0], entry[1]);
+      return localized('recitation.assistant.' + key, entry[0], entry[1], params);
     }
     function syncAssistant() {
       assistant.dir = document.documentElement.dir || 'rtl';
@@ -765,8 +765,8 @@
       row.append(heading);
       if(Number.isFinite(payload.seconds)){
         const duration=document.createElement('small');const format=n=>new Intl.NumberFormat(document.documentElement.lang||'ar',{maximumFractionDigits:1}).format(n);
-        duration.textContent=assistantText('responseTime').replace('{seconds}',format(payload.seconds));
-        if(Number.isFinite(payload.generationSeconds))duration.title=assistantText('generationTime').replace('{seconds}',format(payload.generationSeconds));
+        duration.textContent=assistantText('responseTime',{seconds:format(payload.seconds)});
+        if(Number.isFinite(payload.generationSeconds))duration.title=assistantText('generationTime',{seconds:format(payload.generationSeconds)});
         heading.append(duration);
       }
       const body=document.createElement('div');body.className='recitation-assistant-reply-body';row.append(body);

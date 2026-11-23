@@ -782,3 +782,11 @@
 @media(prefers-reduced-motion:reduce) { .nabra-prayer-ring .value { transition:none; } }
 @keyframes nabraCardIn { from { opacity:0;transform:translateY(6px) scale(.985); } to { opacity:1;transform:none; } }
 @keyframes nabraDuePulse { 0%,100% { opacity:1; } 50% { opacity:.45; } }
+
+/* ---- Nabra chat typography: crisp system UI face for small chat text (theme reader/UI fonts stay elsewhere) ---- */
+#quran-reader-dialog .recitation-assistant :is(.recitation-assistant-messages,.recitation-assistant-compose textarea) {
+  font-family:'Segoe UI','Segoe UI Arabic',system-ui,-apple-system,'Noto Sans Arabic','Noto Sans',Tahoma,sans-serif;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-kerning:normal;
+}
+html[data-a11y-font='clear'] #quran-reader-dialog .recitation-assistant :is(.recitation-assistant-messages,.recitation-assistant-compose textarea) { font-family:var(--font-family-base); }
+#quran-reader-dialog .recitation-assistant-message-model .recitation-assistant-reply-body { color:#e6eef8; }
