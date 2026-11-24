@@ -358,7 +358,7 @@
     const newConversation = document.createElement('button');
     newConversation.type = 'button';
     newConversation.className = 'recitation-assistant-new';
-    newConversation.innerHTML = svg('<path d="M12 5H5v14h14v-7M14 3h7v7m0-7-11 11"/>');
+    newConversation.innerHTML = svg('<path d="M20 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.3A8 8 0 1 1 20 11.5z"/><path d="M12 8v7M8.5 11.5h7"/>');
     assistant.querySelector('header').append(newConversation);
     const assistantSettings=document.createElement('button');assistantSettings.type='button';assistantSettings.className='recitation-assistant-settings';
     assistantSettings.innerHTML=svg('<path d="m10 3-.6 2.5-2 .9-2.3-.8-2 3.5 1.8 1.7v2.4L3.1 15l2 3.5 2.3-.8 2 .9.6 2.4h4l.6-2.4 2-.9 2.3.8 2-3.5-1.8-1.8v-2.4l1.8-1.7-2-3.5-2.3.8-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/>');
@@ -396,6 +396,7 @@
       stopSpeech();
       assistant.querySelectorAll('.recitation-assistant-message').forEach(message => message.remove());
       assistant.querySelector('.recitation-assistant-empty').hidden = false;
+      startAssistantEntrance();
       assistantInput.value = '';
       assistantInput.dispatchEvent(new Event('input', { bubbles: true }));
       assistant.querySelector('[role=log]').scrollTop = 0;
@@ -976,7 +977,7 @@
       for(const suggestion of suggestions) {
         if(typeof suggestion?.label!=='string'||!suggestion.label.trim()||suggestion.label.length>100||typeof suggestion.prompt!=='string'||!suggestion.prompt.trim()||suggestion.prompt.length>2000)continue;
         const button=document.createElement('button');button.type='button';button.textContent=suggestion.label;button.dir='auto';
-        button.addEventListener('click',()=>{if(suggestion.quick&&quickIcons[suggestion.quick]&&!assistantBusy){pendingQuickAction=suggestion.quick;assistantInput.value=suggestion.prompt;assistant.querySelector('form').requestSubmit();return;}assistantInput.value=suggestion.prompt;assistantInput.dispatchEvent(new Event('input',{bubbles:true}));assistantInput.focus({preventScroll:true});});
+        button.addEventListener('click',()=>{if(suggestion.quick&&(quickIcons[suggestion.quick]||/^plan_code:\d+$/.test(suggestion.quick))&&!assistantBusy){pendingQuickAction=suggestion.quick;assistantInput.value=suggestion.prompt;assistant.querySelector('form').requestSubmit();return;}assistantInput.value=suggestion.prompt;assistantInput.dispatchEvent(new Event('input',{bubbles:true}));assistantInput.focus({preventScroll:true});});
         choices.append(button);
       }
       if(choices.childElementCount)row.append(choices);
@@ -1219,25 +1220,25 @@
     const quickText={
       ar:{another:'اقترح خطة أخرى',memorize:'اقترح خطة حفظ لوردي',review:'اقترح خطة مراجعة لوردي',prayer:'مواقيت الصلاة اليوم',capabilities:'ماذا يستطيع نبرة أن يفعل؟',
         variant:'اضغط مرة أخرى لخطة بتوزيع مختلف.',
-        capabilitiesReply:'أنا **نبرة**، مساعدك في الحفظ والمراجعة داخل محراب. أستطيع:\n\n- **كتابة أوامر التكرار** لوردك من وصفك: الآيات والصفحات والسور، كل آية على حدة أو كمقطع، الوقفات، السرعة، وبداية التلاوة ونهايتها. كل كود أقترحه يمر على المحلل قبل عرضه.\n- **اقتراح خطة حفظ أو مراجعة** لوردك الحالي، قابلة للتعديل قبل تطبيقها.\n- **عرض مواقيت الصلاة** والوقت المتبقي للصلاة القادمة.\n- **شرح قواعد لغة التكرار**: each وall وrelative وclip وuse global.\n- **الإجابة عن ميزات محراب** وسياسة الخصوصية.\n\nلا أطبّق أي شيء على المحرر دون ضغطك على زر التطبيق.'},
+        capabilitiesReply:'أنا **نبرة**، مساعدك في الحفظ والمراجعة داخل محراب. أستطيع:\n\n- **كتابة أوامر التكرار** لوردك من وصفك: الآيات والصفحات والسور، كل آية على حدة أو كمقطع، الوقفات، السرعة، وبداية التلاوة ونهايتها. كل كود أقترحه يمر على المحلل قبل عرضه.\n- **اقتراح خطة حفظ أو مراجعة** لوردك الحالي، قابلة للتعديل قبل تطبيقها.\n- **عرض مواقيت الصلاة** والوقت المتبقي للصلاة القادمة.\n- **شرح قواعد لغة التكرار**: each وall وrelative وclip وuse global.\n- **الإجابة عن ميزات محراب** وطريقة استخدامها.\n\nلا أطبّق أي شيء على المحرر دون ضغطك على زر التطبيق.'},
       en:{another:'Suggest another plan',memorize:'Suggest a memorization plan',review:'Suggest a review plan',prayer:'Today’s prayer times',capabilities:'What can Nabra do?',
         variant:'Tap again for a differently balanced plan.',
-        capabilitiesReply:'I am **Nabra**, your memorization and revision assistant in Mihrab. I can:\n\n- **Write repeat rules** for your Wird from a description: ayahs, pages and surahs, each ayah separately or as one passage, pauses, speed, and where playback starts and ends. Every code I propose passes the parser first.\n- **Suggest a memorization or review plan** for your current Wird, editable before you apply it.\n- **Show prayer times** and the time left to the next prayer.\n- **Explain the repeat language**: each, all, relative, clip and use global.\n- **Answer questions about Mihrab** features and privacy.\n\nNothing is applied to the editor until you press apply.'},
+        capabilitiesReply:'I am **Nabra**, your memorization and revision assistant in Mihrab. I can:\n\n- **Write repeat rules** for your Wird from a description: ayahs, pages and surahs, each ayah separately or as one passage, pauses, speed, and where playback starts and ends. Every code I propose passes the parser first.\n- **Suggest a memorization or review plan** for your current Wird, editable before you apply it.\n- **Show prayer times** and the time left to the next prayer.\n- **Explain the repeat language**: each, all, relative, clip and use global.\n- **Answer questions about Mihrab** features and how to use them.\n\nNothing is applied to the editor until you press apply.'},
       fr:{another:'Proposer un autre plan',memorize:'Proposer un plan de mémorisation',review:'Proposer un plan de révision',prayer:'Horaires de prière du jour',capabilities:'Que peut faire Nabra ?',
         variant:'Appuyez à nouveau pour un plan réparti autrement.',
-        capabilitiesReply:'Je suis **Nabra**, votre assistant de mémorisation et de révision dans Mihrab. Je peux :\n\n- **Écrire les règles de répétition** de votre wird à partir d’une description : versets, pages et sourates, chaque verset séparément ou en un seul passage, pauses, vitesse, début et fin de la lecture. Chaque code proposé passe d’abord par l’analyseur.\n- **Proposer un plan de mémorisation ou de révision** pour votre wird actuel, modifiable avant application.\n- **Afficher les horaires de prière** et le temps restant avant la prochaine.\n- **Expliquer le langage de répétition** : each, all, relative, clip et use global.\n- **Répondre sur les fonctions de Mihrab** et la confidentialité.\n\nRien n’est appliqué à l’éditeur sans votre confirmation.'},
+        capabilitiesReply:'Je suis **Nabra**, votre assistant de mémorisation et de révision dans Mihrab. Je peux :\n\n- **Écrire les règles de répétition** de votre wird à partir d’une description : versets, pages et sourates, chaque verset séparément ou en un seul passage, pauses, vitesse, début et fin de la lecture. Chaque code proposé passe d’abord par l’analyseur.\n- **Proposer un plan de mémorisation ou de révision** pour votre wird actuel, modifiable avant application.\n- **Afficher les horaires de prière** et le temps restant avant la prochaine.\n- **Expliquer le langage de répétition** : each, all, relative, clip et use global.\n- **Répondre sur les fonctions de Mihrab** et leur utilisation.\n\nRien n’est appliqué à l’éditeur sans votre confirmation.'},
       tr:{another:'Başka bir plan öner',memorize:'Ezber planı öner',review:'Tekrar planı öner',prayer:'Bugünün namaz vakitleri',capabilities:'Nabra neler yapabilir?',
         variant:'Farklı dağılımlı bir plan için tekrar dokunun.',
-        capabilitiesReply:'Ben **Nabra**, Mihrab’daki ezber ve tekrar asistanınım. Şunları yapabilirim:\n\n- Anlattığınıza göre virdiniz için **tekrar komutları yazmak**: ayetler, sayfalar ve sureler, her ayet ayrı ya da tek parça, duraklamalar, hız, okumanın başlangıcı ve sonu. Önerdiğim her kod önce ayrıştırıcıdan geçer.\n- Mevcut virdiniz için uygulamadan önce düzenlenebilir **ezber veya tekrar planı önermek**.\n- **Namaz vakitlerini** ve sonraki namaza kalan süreyi göstermek.\n- **Tekrar dilini açıklamak**: each, all, relative, clip ve use global.\n- Mihrab’ın **özellikleri ve gizlilik** hakkındaki soruları yanıtlamak.\n\nSiz uygula düğmesine basmadan düzenleyiciye hiçbir şey uygulanmaz.'},
+        capabilitiesReply:'Ben **Nabra**, Mihrab’daki ezber ve tekrar asistanınım. Şunları yapabilirim:\n\n- Anlattığınıza göre virdiniz için **tekrar komutları yazmak**: ayetler, sayfalar ve sureler, her ayet ayrı ya da tek parça, duraklamalar, hız, okumanın başlangıcı ve sonu. Önerdiğim her kod önce ayrıştırıcıdan geçer.\n- Mevcut virdiniz için uygulamadan önce düzenlenebilir **ezber veya tekrar planı önermek**.\n- **Namaz vakitlerini** ve sonraki namaza kalan süreyi göstermek.\n- **Tekrar dilini açıklamak**: each, all, relative, clip ve use global.\n- Mihrab’ın **özellikleri ve kullanımı** hakkındaki soruları yanıtlamak.\n\nSiz uygula düğmesine basmadan düzenleyiciye hiçbir şey uygulanmaz.'},
       ur:{another:'دوسرا منصوبہ تجویز کریں',memorize:'حفظ کا منصوبہ تجویز کریں',review:'دہرائی کا منصوبہ تجویز کریں',prayer:'آج کے نماز کے اوقات',capabilities:'نبرہ کیا کر سکتا ہے؟',
         variant:'مختلف ترتیب والے منصوبے کے لیے دوبارہ دبائیں۔',
-        capabilitiesReply:'میں **نبرہ** ہوں، محراب میں حفظ اور دہرائی کا آپ کا معاون۔ میں یہ کر سکتا ہوں:\n\n- آپ کی وضاحت سے ورد کے لیے **تکرار کے احکام لکھنا**: آیات، صفحات اور سورتیں، ہر آیت الگ یا ایک حصے کے طور پر، وقفے، رفتار، اور تلاوت کا آغاز و اختتام۔ ہر تجویز کردہ کوڈ پہلے تجزیہ کار سے گزرتا ہے۔\n- موجودہ ورد کے لیے قابلِ ترمیم **حفظ یا دہرائی کا منصوبہ** تجویز کرنا۔\n- **نماز کے اوقات** اور اگلی نماز تک باقی وقت دکھانا۔\n- **تکرار کی زبان سمجھانا**: each، all، relative، clip اور use global۔\n- محراب کی **خصوصیات اور رازداری** کے بارے میں جواب دینا۔\n\nآپ کے لاگو کرنے کا بٹن دبانے تک ایڈیٹر میں کچھ نہیں بدلتا۔'},
+        capabilitiesReply:'میں **نبرہ** ہوں، محراب میں حفظ اور دہرائی کا آپ کا معاون۔ میں یہ کر سکتا ہوں:\n\n- آپ کی وضاحت سے ورد کے لیے **تکرار کے احکام لکھنا**: آیات، صفحات اور سورتیں، ہر آیت الگ یا ایک حصے کے طور پر، وقفے، رفتار، اور تلاوت کا آغاز و اختتام۔ ہر تجویز کردہ کوڈ پہلے تجزیہ کار سے گزرتا ہے۔\n- موجودہ ورد کے لیے قابلِ ترمیم **حفظ یا دہرائی کا منصوبہ** تجویز کرنا۔\n- **نماز کے اوقات** اور اگلی نماز تک باقی وقت دکھانا۔\n- **تکرار کی زبان سمجھانا**: each، all، relative، clip اور use global۔\n- محراب کی **خصوصیات اور ان کے استعمال** کے بارے میں جواب دینا۔\n\nآپ کے لاگو کرنے کا بٹن دبانے تک ایڈیٹر میں کچھ نہیں بدلتا۔'},
       bn:{another:'আরেকটি পরিকল্পনা দাও',memorize:'মুখস্থের পরিকল্পনা দাও',review:'রিভিশনের পরিকল্পনা দাও',prayer:'আজকের নামাজের সময়',capabilities:'নাবরা কী করতে পারে?',
         variant:'ভিন্নভাবে সাজানো পরিকল্পনার জন্য আবার চাপুন।',
-        capabilitiesReply:'আমি **নাবরা**, মিহরাবে আপনার মুখস্থ ও রিভিশনের সহকারী। আমি পারি:\n\n- আপনার বর্ণনা থেকে উইরদের জন্য **পুনরাবৃত্তির নির্দেশ লিখতে**: আয়াত, পৃষ্ঠা ও সূরা, প্রতিটি আয়াত আলাদা বা একসাথে, বিরতি, গতি, এবং তিলাওয়াতের শুরু ও শেষ। প্রতিটি প্রস্তাবিত কোড আগে পার্সার দিয়ে যাচাই হয়।\n- বর্তমান উইরদের জন্য সম্পাদনাযোগ্য **মুখস্থ বা রিভিশনের পরিকল্পনা** প্রস্তাব করতে।\n- **নামাজের সময়** ও পরের নামাজ পর্যন্ত বাকি সময় দেখাতে।\n- **পুনরাবৃত্তির ভাষা ব্যাখ্যা করতে**: each, all, relative, clip ও use global।\n- মিহরাবের **বৈশিষ্ট্য ও গোপনীয়তা** নিয়ে উত্তর দিতে।\n\nআপনি প্রয়োগ বোতাম না চাপা পর্যন্ত এডিটরে কিছুই বদলায় না।'},
+        capabilitiesReply:'আমি **নাবরা**, মিহরাবে আপনার মুখস্থ ও রিভিশনের সহকারী। আমি পারি:\n\n- আপনার বর্ণনা থেকে উইরদের জন্য **পুনরাবৃত্তির নির্দেশ লিখতে**: আয়াত, পৃষ্ঠা ও সূরা, প্রতিটি আয়াত আলাদা বা একসাথে, বিরতি, গতি, এবং তিলাওয়াতের শুরু ও শেষ। প্রতিটি প্রস্তাবিত কোড আগে পার্সার দিয়ে যাচাই হয়।\n- বর্তমান উইরদের জন্য সম্পাদনাযোগ্য **মুখস্থ বা রিভিশনের পরিকল্পনা** প্রস্তাব করতে।\n- **নামাজের সময়** ও পরের নামাজ পর্যন্ত বাকি সময় দেখাতে।\n- **পুনরাবৃত্তির ভাষা ব্যাখ্যা করতে**: each, all, relative, clip ও use global।\n- মিহরাবের **বৈশিষ্ট্য ও ব্যবহার** নিয়ে উত্তর দিতে।\n\nআপনি প্রয়োগ বোতাম না চাপা পর্যন্ত এডিটরে কিছুই বদলায় না।'},
       id:{another:'Sarankan rencana lain',memorize:'Sarankan rencana hafalan',review:'Sarankan rencana murojaah',prayer:'Jadwal salat hari ini',capabilities:'Apa yang bisa dilakukan Nabra?',
         variant:'Ketuk lagi untuk rencana dengan susunan berbeda.',
-        capabilitiesReply:'Saya **Nabra**, asisten hafalan dan murojaah di Mihrab. Saya bisa:\n\n- **Menulis perintah pengulangan** untuk wirid Anda dari deskripsi: ayat, halaman dan surah, tiap ayat terpisah atau satu bagian, jeda, kecepatan, serta awal dan akhir bacaan. Setiap kode yang saya usulkan diperiksa parser terlebih dahulu.\n- **Menyarankan rencana hafalan atau murojaah** untuk wirid saat ini, bisa diubah sebelum diterapkan.\n- **Menampilkan jadwal salat** dan sisa waktu menuju salat berikutnya.\n- **Menjelaskan bahasa pengulangan**: each, all, relative, clip dan use global.\n- **Menjawab pertanyaan tentang fitur Mihrab** dan privasi.\n\nTidak ada yang diterapkan ke editor sebelum Anda menekan tombol terapkan.'}
+        capabilitiesReply:'Saya **Nabra**, asisten hafalan dan murojaah di Mihrab. Saya bisa:\n\n- **Menulis perintah pengulangan** untuk wirid Anda dari deskripsi: ayat, halaman dan surah, tiap ayat terpisah atau satu bagian, jeda, kecepatan, serta awal dan akhir bacaan. Setiap kode yang saya usulkan diperiksa parser terlebih dahulu.\n- **Menyarankan rencana hafalan atau murojaah** untuk wirid saat ini, bisa diubah sebelum diterapkan.\n- **Menampilkan jadwal salat** dan sisa waktu menuju salat berikutnya.\n- **Menjelaskan bahasa pengulangan**: each, all, relative, clip dan use global.\n- **Menjawab pertanyaan tentang fitur Mihrab** dan cara menggunakannya.\n\nTidak ada yang diterapkan ke editor sebelum Anda menekan tombol terapkan.'}
     };
     const quickLang=()=>{const l=(document.documentElement.lang||'ar').split('-')[0];return quickText[l]?l:'en';};
     const quickIcons={
@@ -1273,9 +1274,72 @@
       const byPage=Math.random()<.4;
       return {mode,intensity,automatic:false,ayahRepeats:pickOne([1,1,2,2,3]),...(byPage?{pageRepeats:pickOne([2,3])}:{}),pauseReplySeconds:pickOne([0,1]),pauseBetweenSeconds:pickOne([0,0,1]),speed:pickOne([1,1.1,1.15,1.25])};
     }
+    // Plan wording (7 languages), built from the settings the plan tool actually used: nothing is promised that the code does not do.
+    const planWords={
+      ar:{memorization:'خطة حفظ',review:'خطة مراجعة',light:'خفيفة',balanced:'متوازنة',focused:'مكثفة',intro:'أقترح {kind} {intensity} لوردك الحالي:',
+        times:n=>n===1?'مرة واحدة':n===2?'مرتين':n+' مرات',secs:n=>n===1?'ثانية واحدة':n===2?'ثانيتين':n<=10?n+' ثوانٍ':n+' ثانية',
+        auto:'تتكرر كل آية تلقائيًا بحسب طولها، حتى {times} للآية الطويلة.',each:'تتكرر كل آية {times} قبل الانتقال إلى التي تليها.',once:'تُقرأ كل آية مرة واحدة.',
+        page:'تُعاد كل صفحة كاملة {times}.',reply:'وقفة {secs} بين تكرارات الآية نفسها.',between:'وقفة {secs} عند الانتقال إلى الآية التالية.',
+        speed:'سرعة التلاوة {x}',slow:'أبطأ قليلًا لتثبيت الحفظ',fast:'أسرع قليلًا للمراجعة',normal:'السرعة العادية',
+        ask:'هل أكتب كود هذه الخطة؟ ويمكنك طلب خطة أخرى.',write:'اكتب كود الخطة'},
+      en:{memorization:'memorization plan',review:'review plan',light:'light',balanced:'balanced',focused:'focused',intro:'I suggest a {intensity} {kind} for your current Wird:',
+        times:n=>n===1?'once':n===2?'twice':n+' times',secs:n=>n===1?'1 second':n+' seconds',
+        auto:'Each ayah repeats automatically by its length, up to {times} for long ayahs.',each:'Each ayah repeats {times} before moving to the next.',once:'Each ayah is read once.',
+        page:'Each full page is played {times}.',reply:'A {secs} pause between repetitions of the same ayah.',between:'A {secs} pause before moving to the next ayah.',
+        speed:'Speed {x}',slow:'a little slower to settle memorization',fast:'a little faster for review',normal:'normal speed',
+        ask:'Shall I write the code for this plan? You can also ask for another plan.',write:'Write the plan’s code'},
+      fr:{memorization:'plan de mémorisation',review:'plan de révision',light:'léger',balanced:'équilibré',focused:'intensif',intro:'Je propose un {kind} {intensity} pour votre wird actuel :',
+        times:n=>n===1?'une fois':n+' fois',secs:n=>n===1?'1 seconde':n+' secondes',
+        auto:'Chaque verset se répète automatiquement selon sa longueur, jusqu’à {times} pour les longs versets.',each:'Chaque verset est répété {times} avant de passer au suivant.',once:'Chaque verset est lu une fois.',
+        page:'Chaque page entière est lue {times}.',reply:'Une pause de {secs} entre les répétitions d’un même verset.',between:'Une pause de {secs} avant de passer au verset suivant.',
+        speed:'Vitesse {x}',slow:'un peu plus lente pour bien mémoriser',fast:'un peu plus rapide pour réviser',normal:'vitesse normale',
+        ask:'Dois-je écrire le code de ce plan ? Vous pouvez aussi demander un autre plan.',write:'Écrire le code du plan'},
+      tr:{memorization:'ezber planı',review:'tekrar planı',light:'hafif',balanced:'dengeli',focused:'yoğun',intro:'Mevcut virdiniz için {intensity} bir {kind} öneriyorum:',
+        times:n=>n+' kez',secs:n=>n+' saniye',
+        auto:'Her ayet uzunluğuna göre otomatik tekrarlanır, uzun ayetlerde en fazla {times}.',each:'Her ayet bir sonrakine geçmeden önce {times} tekrarlanır.',once:'Her ayet bir kez okunur.',
+        page:'Her sayfanın tamamı {times} okunur.',reply:'Aynı ayetin tekrarları arasında {secs} duraklama.',between:'Sonraki ayete geçmeden önce {secs} duraklama.',
+        speed:'Hız {x}',slow:'ezberi oturtmak için biraz daha yavaş',fast:'tekrar için biraz daha hızlı',normal:'normal hız',
+        ask:'Bu planın kodunu yazayım mı? Başka bir plan da isteyebilirsiniz.',write:'Planın kodunu yaz'},
+      ur:{memorization:'حفظ کا منصوبہ',review:'دہرائی کا منصوبہ',light:'ہلکا',balanced:'متوازن',focused:'گہرا',intro:'آپ کے موجودہ ورد کے لیے {intensity} {kind} تجویز ہے:',
+        times:n=>n===1?'ایک بار':n+' بار',secs:n=>n+' سیکنڈ',
+        auto:'ہر آیت اپنی لمبائی کے مطابق خودکار دہرائی جائے گی، لمبی آیت کے لیے {times} تک۔',each:'ہر آیت اگلی پر جانے سے پہلے {times} دہرائی جائے گی۔',once:'ہر آیت ایک بار پڑھی جائے گی۔',
+        page:'ہر پورا صفحہ {times} پڑھا جائے گا۔',reply:'ایک ہی آیت کی تکرار کے درمیان {secs} کا وقفہ۔',between:'اگلی آیت پر جانے سے پہلے {secs} کا وقفہ۔',
+        speed:'رفتار {x}',slow:'حفظ پختہ کرنے کے لیے قدرے آہستہ',fast:'دہرائی کے لیے قدرے تیز',normal:'عام رفتار',
+        ask:'کیا میں اس منصوبے کا کوڈ لکھ دوں؟ آپ دوسرا منصوبہ بھی مانگ سکتے ہیں۔',write:'منصوبے کا کوڈ لکھیں'},
+      bn:{memorization:'মুখস্থের পরিকল্পনা',review:'রিভিশনের পরিকল্পনা',light:'হালকা',balanced:'ভারসাম্যপূর্ণ',focused:'নিবিড়',intro:'আপনার বর্তমান উইরদের জন্য একটি {intensity} {kind} প্রস্তাব করছি:',
+        times:n=>n+' বার',secs:n=>n+' সেকেন্ড',
+        auto:'প্রতিটি আয়াত তার দৈর্ঘ্য অনুযায়ী স্বয়ংক্রিয়ভাবে পুনরাবৃত্তি হবে, দীর্ঘ আয়াতে সর্বোচ্চ {times}।',each:'পরের আয়াতে যাওয়ার আগে প্রতিটি আয়াত {times} পুনরাবৃত্তি হবে।',once:'প্রতিটি আয়াত একবার পড়া হবে।',
+        page:'প্রতিটি পূর্ণ পৃষ্ঠা {times} পড়া হবে।',reply:'একই আয়াতের পুনরাবৃত্তির মাঝে {secs} বিরতি।',between:'পরের আয়াতে যাওয়ার আগে {secs} বিরতি।',
+        speed:'গতি {x}',slow:'মুখস্থ পাকা করতে একটু ধীর',fast:'রিভিশনের জন্য একটু দ্রুত',normal:'স্বাভাবিক গতি',
+        ask:'এই পরিকল্পনার কোড লিখে দেব? চাইলে অন্য পরিকল্পনাও চাইতে পারেন।',write:'পরিকল্পনার কোড লেখো'},
+      id:{memorization:'rencana hafalan',review:'rencana murojaah',light:'ringan',balanced:'seimbang',focused:'intensif',intro:'Saya sarankan {kind} yang {intensity} untuk wirid Anda saat ini:',
+        times:n=>n+' kali',secs:n=>n+' detik',
+        auto:'Setiap ayat diulang otomatis sesuai panjangnya, hingga {times} untuk ayat panjang.',each:'Setiap ayat diulang {times} sebelum lanjut ke ayat berikutnya.',once:'Setiap ayat dibaca sekali.',
+        page:'Setiap halaman penuh diputar {times}.',reply:'Jeda {secs} di antara pengulangan ayat yang sama.',between:'Jeda {secs} sebelum pindah ke ayat berikutnya.',
+        speed:'Kecepatan {x}',slow:'sedikit lebih lambat untuk memantapkan hafalan',fast:'sedikit lebih cepat untuk murojaah',normal:'kecepatan normal',
+        ask:'Haruskah saya menulis kode rencana ini? Anda juga bisa meminta rencana lain.',write:'Tulis kode rencana'}
+    };
+    function describePlan(s,lang){
+      const w=planWords[lang]||planWords.en,fill=(t,v)=>t.replace(/\{(\w+)\}/g,(_,k)=>v[k]??'');
+      const lines=[];
+      if(s.ayahRepeats<=1)lines.push(w.once);else lines.push(fill(s.automatic?w.auto:w.each,{times:w.times(s.ayahRepeats)}));
+      if(s.pageRepeats>1)lines.push(fill(w.page,{times:w.times(s.pageRepeats)}));
+      if(s.ayahRepeats>1&&s.pauseReplySeconds)lines.push(fill(w.reply,{secs:w.secs(s.pauseReplySeconds)}));
+      if(s.pauseBetweenSeconds)lines.push(fill(w.between,{secs:w.secs(s.pauseBetweenSeconds)}));
+      lines.push(fill(w.speed,{x:s.speed})+' ('+(s.speed<1?w.slow:s.speed>1?w.fast:w.normal)+').');
+      return fill(w.intro,{kind:w[s.mode],intensity:w[s.intensity]})+'\n\n'+lines.map(l=>'- '+l).join('\n')+'\n\n'+w.ask;
+    }
+    const proposedPlans=new Map();let proposedPlanId=0;
+    async function proposeVariedPlan(mode){
+      const varied=variedPlanArgs(mode),failed=r=>!r?.ok||r.data?.validation?.valid===false;
+      let out=await assistantTools.invoke('propose_recitation_plan',varied);
+      if(failed(out)&&varied.pageRepeats){const {pageRepeats,...rest}=varied;out=await assistantTools.invoke('propose_recitation_plan',rest);}
+      if(failed(out))out=await assistantTools.invoke('propose_recitation_plan',{mode,intensity:'balanced'});
+      return failed(out)?null:out.data;
+    }
     async function handleQuickAction(action,requestText,userMessage){
       const lang=quickLang();
-      if(typeof recordEvent==='function')recordEvent('quick_action',{action,language:lang,model:null});
+      if(typeof recordEvent==='function')recordEvent('quick_action',{action:action.split(':')[0],language:lang,model:null});
       if(action==='prayer'){answerPrayerTimes(requestText,lang);return;}
       if(action==='capabilities'){
         const message=quickText[lang].capabilitiesReply;
@@ -1285,10 +1349,24 @@
       }
       const engine=window.MihrabNabraIntent,scope=assistantScope?.();
       if(!engine||!assistantTools||!scope?.available){routeAssistantRequest(requestText,userMessage);return;}
-      const mode=action==='memorize'?'memorization':'review';
       nabraPending=null;
-      await renderDeterministic({kind:'plan',lang,args:{mode,intensity:'balanced'},varied:variedPlanArgs(mode),header:engine.say(lang,'plan')+'\n\n'+quickText[lang].variant,pending:null,
-        suggestions:[{label:quickText[lang].another,prompt:quickText[lang][action],quick:action}]},requestText,userMessage);
+      // Step 2: the user confirmed -> the same settings become code (deterministic, parser-checked), with apply.
+      if(action.startsWith('plan_code:')){
+        const plan=proposedPlans.get(action.slice(10));
+        if(!plan||plan.scopeId!==scope.id){routeAssistantRequest(requestText,userMessage);return;}
+        await renderDeterministic({kind:'plan',lang,args:plan.settings,header:engine.say(lang,'plan'),pending:null,
+          suggestions:[{label:quickText[lang].another,prompt:quickText[lang][plan.action],quick:plan.action}]},requestText,userMessage);
+        return;
+      }
+      // Step 1: explain the plan in words and wait; no code yet.
+      const mode=action==='memorize'?'memorization':'review',data=await proposeVariedPlan(mode);
+      if(!data){appendAssistantError('plan_unavailable',requestText,userMessage);return;}
+      const {mode:m,intensity,ayahRepeats,pageRepeats,automatic,pauseReplySeconds,pauseBetweenSeconds,speed}=data.settings;
+      const id=String(++proposedPlanId),settings={mode:m,intensity,ayahRepeats,pageRepeats,automatic,pauseReplySeconds,pauseBetweenSeconds,speed};
+      proposedPlans.set(id,{settings,action,scopeId:scope.id});
+      const message=describePlan(settings,lang),w=planWords[lang]||planWords.en;
+      appendAssistantReply({message,reveal:true,suggestions:[{label:w.write,prompt:w.write,quick:'plan_code:'+id},{label:quickText[lang].another,prompt:quickText[lang][action],quick:action}]});
+      assistantHistory.push({role:'user',content:requestText},{role:'assistant',content:JSON.stringify({action:'reply',message})});
     }
     async function answerPrayerTimes(requestText,lang){
       if(typeof recordEvent==='function')recordEvent('deterministic_reply',{kind:'prayer_times',language:lang,model:null});
