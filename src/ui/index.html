@@ -8,7 +8,9 @@
     <link href="./styles/fonts.css" rel="stylesheet" />
     <link href="./styles/structural.css" rel="stylesheet" />
     <link href="./style.css" rel="stylesheet" />
-  <link rel="stylesheet" href="./release101.css"><link rel="stylesheet" href="./quran-reader.css"><link rel="stylesheet" href="./settings-refresh.css"></head>
+  <link rel="stylesheet" href="./release101.css"><link rel="stylesheet" href="./quran-reader.css"><link href="./language-picker.css" rel="stylesheet"><link rel="stylesheet" href="./desktop-settings-window.css">
+<link rel="stylesheet" href="./recitation.css"><link rel="stylesheet" href="./settings-refresh.css">
+</head>
   <body data-navigation="dock"><div id="app-boot" role="status" aria-live="polite"><div class="boot-brand"><img class="boot-logo" src="./assets/app-icon.png" alt="" width="106" height="106"><p class="boot-name"><!--i18n:ui.f54552d733efa914-->محراب</p><p class="boot-status" id="boot-status"><!--i18n:ui.f83b3d2aeacd64b4-->جارٍ تهيئة التطبيق…</p><button id="boot-retry" class="boot-retry" type="button" hidden><!--i18n:action.retry-->إعادة المحاولة</button></div><div class="boot-progress" role="progressbar" aria-label="جارٍ تحميل التطبيق"></div></div><script src="./boot.js"></script>
     <div class="app-shell" data-navigation="dock">
       <!-- Sidebar. -->
@@ -21,26 +23,7 @@
       >
         <div>
           <div class="brand-header">
-            <div class="brand-logo"
-              ><svg
-                aria-hidden="true"
-                class="mosque-logo"
-                viewbox="0 0 64 64"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path d="M8 30h48v28H8z" fill="#d8bc7b"></path>
-                <path
-                  d="M18 31c0-11 9-12 14-20 5 8 14 9 14 20"
-                  fill="#4fa88f"
-                  stroke="#215b53"
-                  stroke-width="2"
-                ></path>
-                <path d="M28 58V43a4 4 0 0 1 8 0v15" fill="#184b43"></path>
-                <path d="M6 20h8v38H6zm44 0h8v38h-8" fill="#e9d6a4"></path>
-                <path d="m5 20 5-10 5 10m34 0 5-10 5 10" fill="#408b7d"></path>
-                <path d="M32 6v6M2 59h60" stroke="#c4a156" stroke-width="3"></path>
-                <path d="M34 2a4 4 0 1 0 4 5 4 4 0 0 1-4-5" fill="#d6b45e"></path></svg
-            ></div>
+            <div class="brand-logo"><img class="brand-mark" src="./assets/sidebar-brand.png" width="38" height="38" alt=""></div>
             <div class="brand-copy"
               ><div class="brand-title"><!--i18n:ui.b0dbc039c4c2aa46-->مِحْراب</div
               ><div class="brand-subtitle"><!--i18n:ui.db2e0c99a0c3cb82-->مواقيت الصلاة والأوراد </div></div
@@ -975,8 +958,11 @@
                 aria-controls="data-settings-section-panel-shortcuts" aria-selected="false"
                 role="tab" tabindex="-1" type="button"><!--i18n:ui.8297de40f4382803-->الاختصارات</button></div
           ><div aria-labelledby="data-settings-section-language" class="settings-section-panel" id="data-settings-section-panel-language" role="tabpanel"><article class="card-panel"><div class="form-group">
-      <label class="form-label" for="mihrab-interface-language"><!--i18n:settings.appLanguage-->لغة الواجهة</label>
-      <select class="select-field" id="mihrab-interface-language">
+      <label class="form-label" id="mihrab-language-label" for="mihrab-language-trigger"><!--i18n:settings.appLanguage-->لغة الواجهة</label>
+      <button type="button" class="language-trigger" id="mihrab-language-trigger" aria-haspopup="dialog" aria-controls="mihrab-language-dialog" aria-labelledby="mihrab-language-label mihrab-language-selection">
+        <span class="language-selection" id="mihrab-language-selection"></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <select hidden data-native-select id="mihrab-interface-language">
         <option value="ar" lang="ar" dir="auto" data-no-ui-translation>العربية</option>
         <option value="en" lang="en" dir="auto" data-no-ui-translation>English</option>
         <option value="id" lang="id" dir="auto" data-no-ui-translation>Bahasa Indonesia</option>
@@ -2005,7 +1991,7 @@
                   ><button aria-label="تكبير الواجهة" data-a11y-step="zoom:10" type="button"
                     >+</button
                   ></div
-                ><small><!--i18n:ui.b8b8550640863601-->80%–150% · الاختصارات Ctrl + وCtrl − وCtrl 0</small
+                ><small><!--i18n:ui.b8b8550640863601-->70%–120% · الاختصارات Ctrl + وCtrl − وCtrl 0</small
                 ><label for="settings-a11y-reading"><!--i18n:settings.readingTextSize-->حجم نصوص القراءة</label
                 ><input
                   data-a11y-key="readingSize"
@@ -2743,7 +2729,7 @@
     <script src="./lesson-feed.js"></script>
     <script src="./prayer-display.js"></script
     ><script src="./channel-marquee.js"></script
-    ><script src="./settings-ui.js"></script
+    ><script src="./desktop-settings-window.js"></script><script src="./settings-ui.js"></script
     ><script src="./accessibility.js"></script
     ><script src="./performance.js"></script
     ><script src="./paged-lesson-feed.js"></script
@@ -2909,7 +2895,7 @@
           ><button aria-label="تصغير الواجهة" data-a11y-step="zoom:-10" type="button">−</button
           ><output data-a11y-output="zoom">100%</output
           ><button aria-label="تكبير الواجهة" data-a11y-step="zoom:10" type="button">+</button></div
-        ><small><!--i18n:ui.b8b8550640863601-->80%–150% · الاختصارات Ctrl + وCtrl − وCtrl 0</small
+        ><small><!--i18n:ui.b8b8550640863601-->70%–120% · الاختصارات Ctrl + وCtrl − وCtrl 0</small
         ><label for="floating-a11y-reading"><!--i18n:settings.readingTextSize-->حجم نصوص القراءة</label
         ><input
           data-a11y-key="readingSize"
@@ -2971,6 +2957,16 @@
         ><!--i18n:ui.74e32d2700bc1f46-->عن التطبيق</span
       ></button
     >
+    <button type="button" id="btn-floating-language" class="floating-control language-shortcut" aria-haspopup="dialog" aria-controls="mihrab-language-dialog" aria-labelledby="mihrab-language-tooltip">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+      <span class="control-tooltip" id="mihrab-language-tooltip" role="tooltip"><!--i18n:settings.appLanguage-->لغة الواجهة</span>
+    </button>
+    <dialog id="mihrab-language-dialog" class="language-dialog" aria-labelledby="mihrab-language-title">
+      <div class="language-pane">
+        <header><h2 id="mihrab-language-title"><!--i18n:settings.language-->اللغة</h2><button class="language-dialog-close" type="button" aria-label="إغلاق">×</button></header>
+        <div class="language-choices"></div>
+      </div>
+    </dialog>
     <dialog
       aria-labelledby="project-info-title"
       class="location-confirm-dialog project-info-dialog"
@@ -3283,16 +3279,6 @@
   <p id="custom-reminder-delete-status" role="status"></p>
   <form method="dialog"><button type="button" id="custom-reminder-confirm-delete" class="btn btn-danger"><!--i18n:action.delete-->حذف</button> <button class="btn btn-secondary"><!--i18n:action.cancel-->إلغاء</button></form>
 </dialog>
-<dialog id="adhkar-reset-dialog" class="location-confirm-dialog release-dialog" aria-labelledby="adhkar-reset-title" aria-describedby="adhkar-reset-message">
-  <form method="dialog">
-    <h3 id="adhkar-reset-title"></h3>
-    <p id="adhkar-reset-message"></p>
-    <div class="adhkar-reset-dialog-actions">
-      <button type="submit" value="cancel" class="btn btn-secondary" autofocus><!--i18n:action.cancel-->إلغاء</button>
-      <button type="submit" value="reset" class="btn btn-primary"><!--i18n:ui.d24236487d4b2c75-->تأكيد إعادة الضبط</button>
-    </div>
-  </form>
-</dialog>
 <dialog id="adhkar-source-dialog" class="location-confirm-dialog release-dialog" aria-labelledby="adhkar-source-title">
   <header><h3 id="adhkar-source-title"><!--i18n:adhkar.source-->مصدر الذكر</h3><form method="dialog"><button class="btn btn-secondary"><!--i18n:action.close-->إغلاق</button></form></header>
   <p id="adhkar-source-text"></p>
@@ -3307,19 +3293,21 @@
       <h2 id="quran-reader-title"><!--i18n:reader.title-->مصحف الورد</h2>
       <p id="quran-reader-range"></p>
     </div>
-    <button type="button" class="quran-reader-button" id="quran-reader-exit" autofocus><!--i18n:action.exit-->خروج</button>
   </header>
   <div class="quran-reader-scroll" id="quran-reader-scroll">
     <div class="quran-reader-tools">
-      <label for="quran-reader-surah"><!--i18n:reader.surah-->السورة
-        <select id="quran-reader-surah"></select>
-      </label>
+      <button id="quran-reader-exit" type="button" class="reader-compact-control" autofocus><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v16h5m2-8h9m-4-4 4 4-4 4"/></svg><span class="sr-only"><!--i18n:action.exit-->خروج</span></button>
+      <select id="quran-reader-surah" data-native-select hidden></select>
+      <button id="quran-reader-surah-picker" type="button" class="reader-compact-control" aria-haspopup="dialog">
+        <span id="quran-reader-current-surah"><!--i18n:reader.surah-->السورة</span><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
       <div class="quran-reader-tools-actions"><button type="button" id="quran-reader-view-mode" class="quran-reader-button quran-reader-view-mode" disabled aria-pressed="false">
   <svg class="reader-icon-pages" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v15"/></svg>
   <svg class="reader-icon-vertical" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4h16M7 8h10M4 13h16M7 17h10M4 21h16"/></svg>
 </button>
+      <button id="quran-reader-theme-toggle" type="button" class="reader-compact-control" aria-pressed="false"><svg class="reader-theme-moon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14.5A9 9 0 0 1 9.5 3 9 9 0 1 0 21 14.5Z"/></svg><svg class="reader-theme-sun" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><span class="sr-only"><!--i18n:reader.quickTheme-->تبديل القراءة الليلية والنهارية</span></button>
       <details id="quran-reader-settings">
-        <summary><!--i18n:reader.settings-->إعدادات المصحف</summary>
+        <summary><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4m8 2v4m-6 2v4"/></svg><span class="sr-only"><!--i18n:reader.settings-->إعدادات المصحف</span></summary>
         <div class="quran-reader-settings-fields">
           <label for="quran-reader-theme"><!--i18n:settings.appearance-->المظهر
             <select id="quran-reader-theme">
@@ -3327,6 +3315,10 @@
               <option value="night">قراءة ليلية</option>
               <option value="app">قالب التطبيق</option>
             </select>
+          </label>
+          <label class="quran-reader-toggle" for="quran-reader-page-frame">
+            <!--i18n:reader.pageFrame-->إطار المصحف
+            <input id="quran-reader-page-frame" type="checkbox" role="switch" checked>
           </label>
           <label for="quran-reader-riwaya"><!--i18n:ui.ef7074954241859a-->رواية القراءة
             <select id="quran-reader-riwaya">
@@ -3336,12 +3328,14 @@
           </label>
           <label class="quran-reader-toggle" for="quran-reader-tajweed"><!--i18n:ui.54ce5a6f0cee219b-->
             تلوين أحكام التجويد
+            <small class="quran-reader-hafs-badge" id="quran-reader-tajweed-note"><!--i18n:reader.translationHafsOnly-->حفص فقط</small>
             <input id="quran-reader-tajweed" type="checkbox" role="switch" aria-describedby="quran-reader-tajweed-note">
           </label>
-          <p id="quran-reader-tajweed-note"></p>
+
   <label class="quran-reader-toggle" for="quran-reader-translation-enabled">
     <!--i18n:reader.translationEnabled-->عرض ترجمة الآيات
-    <input type="checkbox" role="switch" id="quran-reader-translation-enabled" disabled>
+    <small class="quran-reader-hafs-badge" id="quran-reader-translation-note"><!--i18n:reader.translationHafsOnly-->حفص فقط</small>
+    <input type="checkbox" role="switch" id="quran-reader-translation-enabled" aria-describedby="quran-reader-translation-note" disabled>
   </label>
   <label for="quran-reader-translation-language"><!--i18n:reader.translationLanguage-->لغة ترجمة الآيات
     <select id="quran-reader-translation-language" disabled>
@@ -3353,33 +3347,50 @@
 <option value="tr" lang="tr" dir="auto" data-no-ui-translation>Türkçe</option>
 </select>
   </label>
-  <p id="quran-reader-translation-note" hidden><!--i18n:reader.translationHafsOnly-->ترجمة الآيات متاحة مع رواية حفص.</p>
-          <p class="quran-reader-keyboard"><!--i18n:ui.f24cb3c105f67c7a-->← التالية · → السابقة · S الإعدادات · T التجويد · Esc إغلاق</p>
+          <button type="button" class="quran-reader-button quran-reader-complete" id="quran-reader-complete" disabled><svg aria-hidden="true" class="ui-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-9"/></svg><span></span></button>
         </div>
       </details>
       </div>
     </div>
     <p id="quran-reader-status" role="status"></p>
-    <div class="quran-reader-viewport"><div class="quran-reader-book" id="quran-reader-book"></div></div>
+    <div class="quran-reader-stage"><div class="quran-reader-viewport"><div class="quran-reader-book" id="quran-reader-book" tabindex="-1"></div></div></div>
   </div>
   <aside id="quran-reader-translation-card" hidden></aside>
-  <button type="button" class="quran-reader-button" id="quran-reader-annotation" hidden><!--i18n:ui.e5571c743cacadca-->حفظ الموضع</button>
+  <button type="button" class="quran-reader-button" id="quran-reader-annotation" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h12l3 3v15H4V3Z"/><path d="M8 3v6h8V3M8 21v-8h8v8"/></svg><span class="sr-only"><!--i18n:ui.e5571c743cacadca-->حفظ الموضع</span></button>
+  <label class="quran-reader-zoom" for="quran-reader-vertical-size">
+    <span><!--i18n:reader.verticalTextSize-->حجم الخط</span>
+    <input id="quran-reader-vertical-size" type="range" min="90" max="125" step="5" value="100">
+  </label>
   <footer class="quran-reader-footer">
+    <ul class="quran-reader-shortcuts" aria-label="اختصارات لوحة المفاتيح"><li class="quran-shortcut-page"><kbd data-reader-next-key></kbd><span><!--i18n:action.next-->التالي</span></li><li class="quran-shortcut-page"><kbd data-reader-prev-key></kbd><span><!--i18n:action.previous-->السابق</span></li><li class=""><kbd>S</kbd><span><!--i18n:reader.settings-->إعدادات المصحف</span></li><li class=""><kbd>T</kbd><span><!--i18n:ui.54ce5a6f0cee219b-->تلوين أحكام التجويد</span></li><li class=""><kbd>V</kbd><span><!--i18n:reader.switchView-->تبديل العرض</span></li><li class="quran-shortcut-page"><kbd>F</kbd><span><!--i18n:reader.pageFrame-->إطار المصحف</span></li><li><kbd>M</kbd><span><!--i18n:reader.focusMargins-->إخفاء القوائم الجانبية</span></li><li><kbd>G</kbd><span><!--i18n:reader.focusFull-->ملء النافذة</span></li><li class="quran-shortcut-editor"><kbd>E</kbd><span><!--i18n:reader.editorOpen-->فتح المحرر</span></li><li><kbd>Esc</kbd><span><!--i18n:action.close-->إغلاق</span></li></ul>
     <div id="quran-reader-legend" aria-label="دليل ألوان التجويد" hidden>
       <div id="quran-reader-legend-rules"></div>
     </div>
     <p id="quran-reader-bookmark" role="status"></p>
     <nav aria-label="صفحات الورد">
       <button type="button" class="quran-reader-button" id="quran-reader-previous"><!--i18n:action.previous-->السابق</button>
-      <span id="quran-reader-page-number" tabindex="-1"></span>
+      <span id="quran-reader-page-number" class="sr-only" tabindex="-1"></span>
+      <button id="quran-reader-find-verse" type="button" class="reader-compact-control" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 15l5 5M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z"/></svg><span class="sr-only"><!--i18n:reader.findVerse-->البحث عن آية</span></button>
+      <button id="quran-reader-quick-save" type="button" class="reader-compact-control" ><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4Z"/></svg><span class="sr-only"><!--i18n:reader.goToSavedBookmark-->الانتقال إلى العلامة المحفوظة</span></button>
+      <button id="quran-reader-audio-toggle" type="button" class="reader-compact-control" aria-expanded="false" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 12 7-12 7Z"/></svg><span class="sr-only"><!--i18n:reader.audioControls-->مشغّل التلاوة</span></button>
       <button type="button" class="quran-reader-button" id="quran-reader-next"><!--i18n:action.next-->التالي</button>
-      <button type="button" class="quran-reader-button quran-reader-complete" id="quran-reader-complete" disabled><svg aria-hidden="true" class="ui-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-9"/></svg><span></span></button>
     </nav>
   </footer>
 </dialog>
+<dialog id="quran-reader-index-sheet" dir="rtl" aria-labelledby="quran-reader-index-title">
+  <header>
+    <h3 id="quran-reader-index-title"></h3>
+    <form method="dialog">
+      <button type="submit" class="reader-compact-control"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg><span class="sr-only"><!--i18n:action.close-->إغلاق</span></button>
+    </form>
+  </header>
+  <label class="sr-only" for="quran-reader-index-query"><!--i18n:action.search-->بحث</label>
+  <input id="quran-reader-index-query" type="search" autocomplete="off" enterkeyhint="search">
+  <div id="quran-reader-index-results"></div>
+</dialog>
 <dialog class="quran-reader-confirm" id="quran-reader-exit-confirmation" dir="rtl" aria-labelledby="quran-reader-confirm-title">
   <h3 id="quran-reader-confirm-title"><!--i18n:reader.resumePrompt-->حفظ موضع المتابعة؟</h3>
-  <p><!--i18n:ui.1f06199123ae180a-->يمكنك حفظ الآية التي حددتها والمتابعة منها لاحقاً، أو الخروج دون تعديل الموضع المحفوظ.</p>
+  <p><!--i18n:reader.exitWithoutNewBookmark-->لم تحفظ نقطة خلال جلسة القراءة الحالية. هل تريد الخروج دون حفظ؟</p>
   <p id="quran-reader-exit-error" role="status"></p>
   <div>
     <button type="button" class="quran-reader-button" id="quran-reader-stay" autofocus><!--i18n:reader.continueReading-->متابعة القراءة</button>
@@ -3388,7 +3399,7 @@
   </div>
 </dialog>
 <script src="./quran-reader-model.js"></script>
-<script src="./quran-reader.js"></script>
+<script src="./recitation-catalog.js"></script><script src="./nabra-context.js"></script><script src="./assistant-tools.js"></script><script src="./assistant-provider-settings.js"></script><script src="./recitation.js"></script><script src="./quran-reader.js"></script>
 </body
   >
 </html>

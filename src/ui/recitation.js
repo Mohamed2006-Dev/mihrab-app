@@ -2841,10 +2841,14 @@
     explanation.className = 'recitation-explanation';
     explanation.hidden = true;
     editor.querySelector('footer').before(explanation);
-    const examples = ['repeat each all ayah = 2', 'repeat relative ayah 1 = 2', 'repeat page 1 = 2', 'repeat surah 1 = 3', 'repeat surah 1 in page 5 clip = 2',
-      'pause reply all ayah = 2s', 'pause between all ayah = 1s', 'set speed = 1.2',
+    const examples = ['repeat each all ayah = 2', 'repeat all ayah = 3', 'repeat ayah 1..3 = 2', 'repeat each ayah 1..5 = 3', 'repeat relative ayah 1 = 2',
+      'repeat page 1 = 2', 'repeat page 1..2 {', 'repeat each ayah 1..3 {', 'repeat surah 1 = 3', 'repeat surah 1 {', 'repeat surah 1 in page 5 clip = 2',
+      'pause reply all ayah = 2s', 'pause between all ayah = 1s', 'pause between each all ayah = 1s', 'set speed = 1.2',
       'set ayah 1 speed = 1.1', 'set surah 1 speed = 1.2', 'automatic repeat ayah',
+      'bounds surah 1 -> surah 1', 'bounds surah 1 ayah 1 -> surah 1 ayah 10', 'bounds page 1 -> page 2',
       'start surah 1', 'end surah 1', 'use global;'];
+    // A line's shape without its numbers: an example whose shape is already written is not offered again.
+    const shape = line => line.replace(/\/\/.*$/, '').trim().toLowerCase().replace(/\s*;$/, '').replace(/\d+(?:\.\d+)?/g, '#').replace(/\s*=.*$/, '');
     function completion() {
       const cursor = codeInput.selectionStart;
       if (cursor !== codeInput.selectionEnd || (codeInput.value[cursor] && codeInput.value[cursor] !== '\n')) return '';
@@ -2852,15 +2856,14 @@
       const prefix = before.at(-1).trimStart().toLowerCase();
       if (!prefix || prefix.startsWith('//')) return '';
       const row = before.length - 1;
-      const otherLines = codeInput.value.split('\n').filter((_, index) => index !== row)
-        .map(line => line.replace(/\/\/.*$/, '').trim().toLowerCase().replace(/\s*;$/, ''));
+      const otherLines = new Set(codeInput.value.split('\n').filter((_, index) => index !== row).map(shape));
       const example = examples.find(example => example.startsWith(prefix) && example !== prefix &&
-        !otherLines.includes(example.replace(/;$/, '')));
+        !otherLines.has(shape(example)));
       if (example) return example.slice(prefix.length);
-      if (examples.includes(prefix.trim()) || !/^(repeat|pause|set|start|end)\s/.test(prefix)) return '';
+      if (examples.includes(prefix.trim()) || !/^(repeat|pause|set|start|end|bounds)\s/.test(prefix)) return '';
       const word = /[a-z]+$/.exec(prefix)?.[0];
       const tokens = /\bin\s+[a-z]*$/.test(prefix) ? ['juz', 'hizb', 'rub', 'page', 'surah', 'wird'] :
-        /^(start|end)\s+[a-z]*$/.test(prefix) ? ['surah', 'page', 'rub', 'hizb', 'juz'] :
+        /^(start|end|bounds)\s+[a-z]*$|->\s*[a-z]*$/.test(prefix) ? ['surah', 'page', 'rub', 'hizb', 'juz'] :
         ['speed', 'ayah', 'reply', 'between', 'relative', 'all', 'in', 'clip', 'times', 'surah', 'page', 'rub', 'hizb', 'juz'];
       const match = word && tokens.find(token => token.startsWith(word) && token !== word);
       return match ? match.slice(word.length) + ' ' : '';
@@ -2868,6 +2871,8 @@
     function showCompletion() {
       suggestion.remove();
       const suffix = document.activeElement === codeInput ? completion() : '';
+      completeButton.hidden = !suffix;
+      completeButton.textContent = suffix ? '⇥ ' + suffix.trim() : '';
       if (!suffix) return;
       const row = codeInput.value.slice(0, codeInput.selectionStart).split('\n').length - 1;
       suggestion.textContent = suffix;
@@ -2881,10 +2886,72 @@
       codeInput.focus();
       return true;
     }
-    codeInput.addEventListener('keydown', event => {
-      if (event.key === 'Tab' && !event.shiftKey && acceptCompletion()) event.preventDefault();
+    // A tappable completion chip: phones have no Tab key.
+    const completeButton = document.createElement('button');
+    completeButton.type = 'button'; completeButton.className = 'recitation-complete'; completeButton.dir = 'ltr'; completeButton.hidden = true;
+    completeButton.addEventListener('pointerdown', event => { event.preventDefault(); acceptCompletion(); showCompletion(); });
+    codeInput.after(completeButton);
+    const indentUnit = '  ';
+    function edit(text, start, end, caret) {
+      codeInput.setRangeText(text, start, end, 'end');
+      if (caret !== undefined) codeInput.selectionStart = codeInput.selectionEnd = caret;
+      codeInput.dispatchEvent(new Event('input'));
+      showCompletion();
+    }
+    // Typing helpers through beforeinput, so phone keyboards (no reliable keydown keys) get them too.
+    codeInput.addEventListener('beforeinput', event => {
+      const { selectionStart: start, selectionEnd: end, value } = codeInput;
+      const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+      const indent = /^[ \t]*/.exec(value.slice(lineStart, start))[0];
+      if (event.inputType === 'insertText' && event.data === '{') {
+        event.preventDefault();
+        edit('{' + value.slice(start, end) + '}', start, end, start + 1 + (end - start));
+      } else if (event.inputType === 'insertText' && event.data === '}' && start === end && value[start] === '}') {
+        event.preventDefault();
+        codeInput.selectionStart = codeInput.selectionEnd = start + 1;
+      } else if (event.inputType === 'insertLineBreak' || (event.inputType === 'insertText' && event.data === '\n')) {
+        event.preventDefault();
+        if (/\{\s*$/.test(value.slice(lineStart, start)) && /^\s*\}/.test(value.slice(end, value.indexOf('\n', end) < 0 ? value.length : value.indexOf('\n', end)))) {
+          const inner = '\n' + indent + indentUnit;
+          edit(inner + '\n' + indent, start, end, start + inner.length);
+        } else {
+          const deeper = /\{\s*$/.test(value.slice(lineStart, start)) ? indentUnit : '';
+          edit('\n' + indent + deeper, start, end);
+        }
+      } else if (event.inputType === 'deleteContentBackward' && start === end && value[start - 1] === '{' && value[start] === '}') {
+        event.preventDefault();
+        edit('', start - 1, start + 1);
+      }
     });
-    for (const event of ['click', 'keyup', 'select', 'focus', 'blur']) codeInput.addEventListener(event, showCompletion);
+    codeInput.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        // Desktop browsers fire beforeinput too; keydown only covers engines that do not.
+        if (!('onbeforeinput' in codeInput)) return;
+      }
+      if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) return;
+      if (!event.shiftKey && acceptCompletion()) { event.preventDefault(); return; }
+      event.preventDefault();
+      const { selectionStart: start, selectionEnd: end, value } = codeInput;
+      const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+      if (event.shiftKey) {
+        const lineEnd = value.indexOf('\n', end) < 0 ? value.length : value.indexOf('\n', end);
+        const block = value.slice(lineStart, lineEnd).split('\n');
+        const removed = block.map(line => /^ {1,2}|^\t/.exec(line)?.[0].length || 0);
+        if (!removed.some(Boolean)) return;
+        codeInput.setRangeText(block.map((line, i) => line.slice(removed[i])).join('\n'), lineStart, lineEnd, 'preserve');
+        codeInput.selectionStart = Math.max(lineStart, start - removed[0]);
+        codeInput.selectionEnd = Math.max(codeInput.selectionStart, end - removed.reduce((a, b) => a + b, 0));
+        codeInput.dispatchEvent(new Event('input'));
+      } else if (start !== end && value.slice(start, end).includes('\n')) {
+        const lineEnd = value.indexOf('\n', end - 1) < 0 ? value.length : value.indexOf('\n', end - 1);
+        const block = value.slice(lineStart, lineEnd).split('\n');
+        codeInput.setRangeText(block.map(line => indentUnit + line).join('\n'), lineStart, lineEnd, 'preserve');
+        codeInput.selectionStart = start + indentUnit.length;
+        codeInput.selectionEnd = end + indentUnit.length * block.length;
+        codeInput.dispatchEvent(new Event('input'));
+      } else edit(indentUnit, start, end);
+    });
+    for (const event of ['click', 'keyup', 'select', 'focus', 'blur', 'input']) codeInput.addEventListener(event, showCompletion);
     function explain(state, parsed, source = codeInput.value.split(/\r?\n/), host = explanation) {
       const text = (key, ar, en, values = {}) => {
         const id = 'reader.recitationExplain.' + key;
@@ -3079,6 +3146,7 @@
       repeatIcon,
       svg('<path d="M12 4v16M6 20h12M5 8h14M5 8l-2.5 6a2.5 2.5 0 0 0 5 0zm14 0-2.5 6a2.5 2.5 0 0 0 5 0z"/>'),
       svg('<path d="M4 4h16v16H4zM8 9h8m-8 5h5"/>'),
+      svg('<path d="M8 4C5 4 6 10 3 12c3 2 2 8 5 8m8-16c3 0 2 6 5 8-3 2-2 8-5 8"/>'),
     ];
     const guideCopy={"scopeTitle": ["المجال والترقيم", "Bounds and numbering"], "scopeIntro": ["تُفحص حدود الورد ثم start/end ثم الحاوية in. الاحتواء الكامل إلزامي ما لم تطلب clip صراحةً. لا يوسّع أي أمر حدود الورد.", "Validate Wird bounds, then start/end, then the in container. Require full containment unless clip is explicit. No command expands the Wird."], "bounds": ["حدود الاستماع", "Listening bounds"], "boundsHelp": ["start/end قبل بقية الأوامر. يمكن تأهيل السورة برقم آية. غياب أحدهما يبقي حد الورد المقابل.", "Place start/end before other commands. A surah boundary may specify an ayah. An omitted boundary keeps the corresponding Wird bound."], "numbers": ["نسبي أم مطلق؟", "Relative or absolute?"], "numbersHelp": ["بدون use global; أرقام الوحدات نسبية للورد. معها أرقام المصحف. داخل in يبقى الهدف مرقمًا محليًا داخل الحاوية. رقم ayah العادي رقم الآية في سورتها؛ relative يحوله إلى موضع داخل المرجع، ولا يعاد ترقيمه بعد clip.", "Unit numbers are Wird-relative unless use global; is first. Inside in, target indexes stay local to the container. Ordinary ayah numbers are actual surah verse numbers; relative means ordinal position in the reference and does not renumber after clip."], "unitsTitle": ["الوحدات والأولوية والقص", "Units, priority and clipping"], "unitsIntro": ["السورة والصفحة والربع والحزب والجزء وحدات قابلة للتكرار. الأضيق بعدد الآيات يتقدم؛ لا توجد رتبة ثابتة لاسم الوحدة.", "Surah, page, rub, hizb and juz are repeatable units. Smaller ayah spans win; unit names do not determine rank."], "units": ["تكرار السور والوحدات", "Repeat surahs and units"], "unitsHelp": ["مجال السور يكرر كل سورة على حدة. قاعدة الوحدة الأضيق تستبدل الأوسع في منطقة التداخل دون ضرب أعداد الوحدات. قد تنقسم الوحدة الأوسع إلى مقاطع متتابعة.", "A surah range repeats each surah separately. Narrower unit rules replace broader rules in their intersection without multiplying unit counts. A broader unit may split into contiguous segments."], "clip": ["قص صريح فقط", "Explicit clipping only"], "clipHelp": ["مع in فقط، أضف clip بعد الحاوية وقبل speed الاختيارية. يُرفض التقاطع الجزئي بدونه. clip يتوافق مع each وrelative ولا يتوافق مع all. لا يغيّر القص هل التكرار للمقطع أو لكل آية. المقاطع المقتصة تتقدم على العادية، والأقصر بعد القص يتقدم؛ التطابق يتبع آخر سطر والتقاطع المتساوي دون احتواء تعارض.", "After an explicit in container, add clip before optional speed. Partial overlap is rejected without it. Clip works with each and relative, never all, and preserves block/per-ayah intent. Clipped blocks outrank ordinary blocks; smaller effective clips win. Identical targets use the last rule; equal-priority partial crossings are conflicts."], "eachTitle": ["المقطع وeach وall", "Blocks, each and all"], "eachIntro": ["مجال الآيات دون each مقطع متتابع. each يطبق التأثير على كل آية منفردة. الآية المفردة المخصصة أقوى من قاعدة each العامة بغض النظر عن ترتيب السطور.", "An ayah range without each is a contiguous block. Each applies the effect to individual ayahs. A direct single-ayah rule overrides an each range in either line order."], "block": ["إعادة المقطع", "Replay the block"], "blockHelp": ["تُقرأ الآيات 3 إلى 10 بالتسلسل، ثم يُعاد المقطع.", "Read ayahs 3 through 10 in order, then replay the block."], "each": ["كل آية على حدة", "Each ayah individually"], "eachHelp": ["تُكرر كل آية في المجال مرتين، باستثناء الآية 7 أربع مرات.", "Repeat each ayah in the range twice, except ayah 7 four times."], "all": ["كل التطابقات", "All matches"], "allHelp": ["بلا all يؤخذ أول تطابق. مع all تؤخذ جميع المجموعات المطابقة، أو المجال كله دون أرقام. repeat all ayah يعيد المجال كمقطع؛ repeat each all ayah يكرر آياته منفردة. all لا يجتمع مع relative أو clip.", "Without all use the first match. All selects every matching run, or the entire scope without numbers. repeat all ayah replays the scope as a block; repeat each all ayah repeats its ayahs individually. All cannot combine with relative or clip."], "relative": ["المواضع النسبية", "Ordinal ayah positions"], "relativeHelp": ["relative مستقل عن each. يعد من بداية المرجع المحدد، لا من بداية التقاطع بعد القص. use global; لا يغيّر معنى relative ayah.", "Relative is independent of each. Count from the declared reference, not from the post-clip intersection. use global; does not change relative ayah positions."], "pauseTitle": ["الفواصل والسرعة", "Pauses and speed"], "pauseIntro": ["reply بين إعادات الهدف نفسه؛ between عند الانتقال إلى هدف آخر. each يحدد الآيات المنفردة، وغيابه عن مجال الآيات يحدد المقطع. pause each القديمة مرفوضة.", "Reply pauses between replays of the same target; between pauses on transitions to another target. Each selects individual ayahs; an ayah range without it selects a block. The old pause each alias is rejected."], "reply": ["فاصل الإعادة", "Replay gap"], "replyHelp": ["انتظار ثانيتين بين إعادات كل آية. لا يضيف pause تكرارات، ولا توجد وقفة إعادة بعد آخر تكرار. للمقطع احذف each من repeat وpause reply.", "Wait two seconds between replays of each ayah. Pause creates no repeats and adds no replay gap after the final replay. For a block omit each from repeat and pause reply."], "between": ["فاصل الانتقال", "Transition gap"], "betweenHelp": ["مع each وقفة بين الآيات المتتابعة. دونها لا توجد وقفات داخل المقطع، بل عند مغادرته لهدف تالٍ. لا توجد وقفة انتقال إن لم يوجد هدف تالٍ.", "With each, pause between successive ayahs. Without it, do not pause inside a block: pause when leaving it for a next target. No next target means no transition pause."], "speed": ["السرعة", "Speed"], "speedHelp": ["السرعة من 0.75 إلى 1.5؛ القاعدة الأخص تتقدم على العامة.", "Speed ranges from 0.75 to 1.5; more specific rules override general ones."], "autoTitle": ["التكرار الآلي المستقل", "Independent automatic repeats"], "autoIntro": ["يعمل بين start/end ويأخذ السقف من قاعدة التكرار الفائزة عند كل آية. يحسب طول الآية بالنسبة لأطول آية في مجال السقف الفائز، ثم يقرب العدد للأعلى داخل السقف.", "Within start/end, take each ayah cap from its winning repeat rule. Compare its length with the longest ayah sharing that winning cap, round up, and never exceed the cap."], "auto": ["سقوف مختلفة", "Different caps"], "autoHelp": ["في الوضع الآلي الأعداد سقوف لكل آية، وليست دورات إضافية للمقطع. السقف 1 يمنع الزيادة ولا يُستبدل بسقف أعم. بلا سقف أكبر من 1 تمر الآية مرة واحدة.", "In automatic mode counts are per-ayah caps, not extra block cycles. A winning cap of one prevents increases and cannot fall back to a broader cap. Without a cap greater than one, play once."], "fixed": ["استثناء each الثابت", "Fixed each exception"], "fixedHelp": ["داخل مجال each تُعطل الآلية وتبقى الأعداد ثابتة. قاعدة آية مفردة أقوى من each تظل ثابتة داخل هذا الاستثناء. خارج each تبقى الآلية نشطة بحسب السقوف والأولويات.", "Disable adaptation inside each scopes and keep their fixed counts. A stronger single-ayah override remains fixed there. Outside each, automatic mode follows winning caps and priorities."]};
     // Guide v2 (7 languages): written around how the parser decides; keys are new so stale locale text never overrides them.
@@ -3415,15 +3483,29 @@
       codeMirror.scrollTop = codeInput.scrollTop;
       codeMirror.scrollLeft = codeInput.scrollLeft;
     });
-    find('[data-terminal]').addEventListener('click', () => {
+    function openEditor(focusCode = true) {
       for (const detail of panels) detail.open = false;
       codeInput.value = ruleText;
       checkEditor();
       setEditorPage('code');
       editor.showModal();
       startAssistantEntrance();
-      codeInput.focus();
+      if (focusCode) codeInput.focus();
+      else { editor.tabIndex = -1; editor.focus(); }
+    }
+    find('[data-terminal]').addEventListener('click', () => openEditor());
+    // Keyboard toggle (desktop E): opens without focusing the code, so the same key closes it again.
+    root.addEventListener('recitation-toggle-editor', () => {
+      if (editor.open) editor.close();
+      else if (!root.hidden && root.offsetParent !== null) openEditor(false);
     });
+    editor.addEventListener('keydown', event => {
+      if (event.code !== 'KeyE' || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+          event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      event.preventDefault(); event.stopPropagation(); editor.close();
+    });
+    editor.addEventListener('close', () => document.dispatchEvent(new Event('recitation-editor-state')));
+    editor.addEventListener('focusin', () => document.dispatchEvent(new Event('recitation-editor-state')), { once: false });
     editor.querySelector('[data-close-editor]').addEventListener('click', () => editor.close());
     editor.querySelector('[data-apply]').addEventListener('click', () => {
       if (checkEditor().size) return;

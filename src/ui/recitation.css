@@ -1077,3 +1077,19 @@ html[data-a11y-font='clear'] .recitation-picker-text strong[dir=ltr] { font-fami
   .recitation-help[data-view=topic] nav > .recitation-guide-topic { flex: 0 0 auto; min-block-size: 0; display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .7rem; border-radius: 999px; white-space: nowrap; scroll-snap-align: start; font-size: .9em; }
   .recitation-help[data-view=topic] nav > .recitation-guide-topic svg { inline-size: 1em; block-size: 1em; margin: 0; }
 }
+
+/* Editor gutter: line numbers drawn on the mirrored rows; the textarea keeps the same inset. */
+.recitation-code :is(textarea,pre) { padding-left: 3.2rem; }
+.recitation-code pre { counter-reset: code-line; }
+.recitation-code pre > span { position: relative; counter-increment: code-line; }
+.recitation-code pre > span::before {
+  content: counter(code-line); position: absolute; left: -2.9rem; width: 2.2rem; text-align: right;
+  color: #6f7d92; opacity: .8; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.recitation-code .recitation-complete {
+  position: absolute; right: .5rem; bottom: .5rem; z-index: 3; max-inline-size: calc(100% - 4.5rem);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: .78rem/1.2 Consolas, monospace;
+  padding: .35rem .6rem; border-radius: .5rem; border: 1px solid var(--reader-line, #3a4658);
+  background: var(--reader-paper, #1c2633); color: #a9b6c8; cursor: pointer;
+}
+.recitation-code .recitation-complete[hidden] { display: none; }
