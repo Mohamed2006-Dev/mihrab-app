@@ -565,7 +565,7 @@
     }
     const check = await ctx.validate(built.code);
     // The parser refuses ambiguous ayah numbers (same number in several surahs of the scope): ask, never guess.
-    if (!check.valid && /\[Ambiguity Error\]/.test(check.diagnostic || '')) return { kind: 'clarify', lang, message: say(lang, 'whichSurah', { ayah: (/Ayah (\S+)/.exec(check.diagnostic) || [])[1] || '' }), pending: null };
+    if (!check.valid && /\[Ambiguity Error\b/.test(check.diagnostic || '')) return { kind: 'clarify', lang, message: say(lang, 'whichSurah', { ayah: (/Ayah (\S+)/.exec(check.diagnostic) || [])[1] || '' }), pending: null };
     if (!check.valid) return { kind: 'invalid', lang, code: built.code, message: say(lang, 'invalid', { diagnostic: check.diagnostic || '' }), pending: null, ir };
     const lines = [say(lang, 'code')];
     for (const note of built.notes) {
