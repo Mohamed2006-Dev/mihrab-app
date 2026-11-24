@@ -595,6 +595,17 @@
       const result=await assistantTools.invoke('validate_recitation_code',{code});
       return result.ok&&result.data?.valid?{valid:true}:{valid:false,diagnostic:result.data?.diagnostic||result.error?.message||''};
     };
+    // ---- v5 encoder: languages it answers today, and the explanation shown before a code is applied ----
+    const NABRA_ENCODER_LANGS=['ar','en','fr','id'];
+    const encoderIntroText={ar:'فهمت طلبك هكذا، راجعه قبل التطبيق:',en:'Here is how I understood your request; check it before applying:',fr:'Voici comment j’ai compris votre demande ; vérifiez avant d’appliquer :',
+      tr:'İsteğinizi böyle anladım; uygulamadan önce kontrol edin:',ur:'میں نے آپ کی درخواست یوں سمجھی ہے؛ لاگو کرنے سے پہلے دیکھ لیں:',bn:'আপনার অনুরোধ আমি এভাবে বুঝেছি; প্রয়োগের আগে দেখে নিন:',id:'Beginilah saya memahami permintaan Anda; periksa sebelum menerapkan:'};
+    const encoderIntro=lang=>encoderIntroText[lang]||encoderIntroText.en;
+    function describeEncoderCode(code){
+      return code.split('\n').filter(line=>line.trim()).map(line=>{
+        const groups=guideGroups(guideTokens(line)).filter(g=>!['m_repeat','m_pauseLine','m_set'].includes(g.kind));
+        return '- '+groups.map(g=>guideText(g.kind).replace(/\{(\w+)\}/g,(_,name)=>g.vars[name]??'')).join(' ');
+      }).join('\n');
+    }
     async function answerDeterministic(requestText,userMessage){
       const engine=window.MihrabNabraIntent;if(!engine||!assistantTools)return false;
       const scope=assistantScope();if(!scope?.available)return false;
@@ -606,14 +617,17 @@
       if(nabraEncoder&&!hadPending){
         // Decision rule: rules and encoder agree -> rules; rules could not read it and the encoder is confident -> encoder;
         // they disagree -> ask. The encoder never bypasses build() or the real parser check.
+        // v5 encoder (clauses): ar/en/fr/id only, and only when the rules did not already produce code.
         try{
-          const coder=window.MihrabNabraEncoder,analysis=await nabraEncoder.analyse(requestText);
-          const encoderIR=coder.assemble(analysis,requestText,scope,engine);
-          const decision=coder.decide({rulesIR:engine.toIR(requestText,scope),encoderIR,analysis});
-          const lang=engine.detectLanguage(requestText,uiLanguage),ask={kind:'clarify',lang,message:engine.say(lang,'notUnderstood'),pending:null};
-          if(decision.use==='clarify')reply=ask;
-          else if(decision.use==='encoder')reply=engine.unusedNumbers(requestText,encoderIR).length?ask:await engine.fromIR(encoderIR,{scope,validate:engineValidate},lang);
-          else if(decision.use==='route'&&!reply&&decision.route==='unsupported_request')reply=ask;
+          const coder=window.MihrabNabraEncoder,lang=engine.detectLanguage(requestText,uiLanguage);
+          if(reply?.kind!=='code'&&NABRA_ENCODER_LANGS.includes(lang)&&typeof coder?.codeFromClauses==='function'){
+            const analysis=await nabraEncoder.analyse(requestText);
+            if(analysis.intent==='code_new'&&analysis.clauses?.length){
+              const out=await coder.codeFromClauses(analysis,requestText,scope,engine,engineValidate);
+              if(out.code)reply={kind:'code',lang,code:out.code,message:encoderIntro(lang)+'\n\n'+describeEncoderCode(out.code),pending:null,suggestions:[],source:'encoder-v5'};
+              if(typeof recordEvent==='function')recordEvent('encoder_v5',{language:lang,code:Boolean(out.code),reason:out.reason||null});
+            }
+          }
         }catch(error){console.warn('Nabra encoder skipped.',error);}
       }
       if(!reply)return false;

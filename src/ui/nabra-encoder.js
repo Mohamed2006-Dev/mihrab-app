@@ -126,8 +126,30 @@
         if (ROLE_TYPES.has(s.type)) { s.role = labels.roles[r]; s.roleConfidence = rp[r]; } else { s.role = null; s.roleConfidence = null; }
         delete s.tokens; delete s.p;
       }
+      // v5 heads (when the model has them): clause BIO per token + clause attributes averaged over the clause.
+      let clauses = [];
+      if (out.clause_logits && labels.clause_bio) {
+        const cl = rows(out.clause_logits, labels.clause_bio.length); let cur = null;
+        for (let i = 0; i < n; i++) {
+          if (enc.seq[i] !== 1) { cur = null; continue; }
+          const [a, b] = enc.offsets[i]; if (a === b) continue;
+          const k = argmax(cl[i]), tag = labels.clause_bio[k], type = tag.slice(2), p = softmax(cl[i])[k];
+          if (tag.startsWith('B-') || (tag.startsWith('I-') && (!cur || cur.type !== type))) { cur = { type, start: a, end: b, tokens: [i], p: [p] }; clauses.push(cur); }
+          else if (tag.startsWith('I-') && cur) { cur.end = Math.max(cur.end, b); cur.tokens.push(i); cur.p.push(p); }
+          else cur = null;
+        }
+        for (let i = clauses.length - 1; i > 0; i--) { const x = clauses[i - 1], y = clauses[i]; if (x.type === y.type && y.start <= x.end) { x.end = Math.max(x.end, y.end); x.tokens.push(...y.tokens); x.p.push(...y.p); clauses.splice(i, 1); } }
+        const width = labels.attr_names.reduce((acc, k) => acc + labels.attrs[k].length, 0), at = rows(out.attr_token_logits, width);
+        for (const c of clauses) {
+          c.text = text.slice(c.start, c.end); c.confidence = Math.min(...c.p); c.attrs = {}; c.attrConfidence = 1;
+          labels.attr_names.forEach((key, j) => { const o = labels.attr_offsets[j], values = labels.attrs[key];
+            const mean = values.map((_, v) => c.tokens.reduce((acc, i) => acc + at[i][o + v], 0) / c.tokens.length); const p = softmax(mean), best = argmax(p);
+            c.attrs[key] = values[best]; c.attrConfidence = Math.min(c.attrConfidence, p[best]); });
+          delete c.tokens; delete c.p;
+        }
+      }
       const ii = argmax(intentP), ri = argmax(refP);
-      return { intent: labels.intents[ii], intentConfidence: intentP[ii], ref: labels.refs[ri], refConfidence: refP[ri], spans, ms };
+      return { intent: labels.intents[ii], intentConfidence: intentP[ii], ref: labels.refs[ri], refConfidence: refP[ri], spans, clauses, ms };
     }
     return { analyse, tokenizer };
   }
@@ -214,7 +236,117 @@
     return { use: 'rules', reason: 'default' };
   }
 
-  const api = { createTokenizer, createEncoder, assemble, decide, critical, version: 'nabra-encoder-1' };
+  // ---------- v5 clause assembler: clauses + attributes + values -> DSL (evaluated in nabra-eval/runtime/eval_v3.cjs) ----------
+  // Every value must read as a value; every number written in a clause must be used by it; a "range" clause needs two
+  // numbers. Context the user does not repeat (exceptions / pauses without their own target) may inherit the base repeat:
+  // the caller builds both readings and lets the parser decide (one valid -> it; both valid and different -> ask).
+  const V5_VALUE = new Set(['NUM', 'NUM_WORD', 'ORDINAL', 'COUNT', 'SURAH_NAME', 'SPEED_VALUE', 'DURATION', 'LAST']);
+  const V5_MINUTES = /(?:min|minute|minutes|دقيق|دقائق|دقايق|dakika|منٹ|মিনিট|menit)/i;
+  function v5ReadValue(s, scope, global, engine) {
+    if (s.type === 'SURAH_NAME') { const abs = engine.resolveSurahName(s.text, scope); if (!abs) return null; if (global) return abs; const row = scope.tables.surah.find(r => r[1] === abs); return row ? row[0] : null; }
+    if (s.type === 'SPEED_VALUE') { const v = parseFloat(engine.normalize(s.text).replace(',', '.').replace(/[^\d.]/g, '')); return Number.isFinite(v) ? v : null; }
+    if (s.type === 'DURATION') {
+      const t = engine.normalize(s.text);
+      if (/نصف|half|demi|yarım|yarim|آدھ|আধা|setengah/.test(t)) return { value: 30, unit: 's' };
+      const v = engine.readNumber(s.text, false) ?? (/(?:^|\s)(?:ال)?(?:ثانيتين)/.test(t) ? 2 : /(?:^|\s)(?:ال)?ثانيه/.test(t) ? 1 : null)
+        ?? (/(?:^|\s)دقيقتين/.test(t) ? 2 : null) ?? (/(?:^|\s)(?:a minute|one minute|دقيقه)/.test(t) ? 1 : null);
+      return Number.isFinite(v) ? { value: v, unit: V5_MINUTES.test(t) ? 'min' : 's' } : null;
+    }
+    const v = engine.readNumber(s.text, s.type === 'COUNT');
+    return Number.isFinite(v) ? v : null;
+  }
+  function assembleClauses(a, text, scope, engine, opts = { inherit: true }) {
+    const missing = [], lines = [], head = [], clauses = (a.clauses || []).map(c => ({ ...c }));
+    if (!clauses.length) return { code: '', missing: ['clauses'] };
+    const global = clauses.some(c => c.type === 'NUMBERING_GLOBAL');
+    // clauses without values cannot be checked by numbers: accept them only when the model is confident
+    for (const c of clauses) if ((c.type === 'AUTOMATIC' || c.type === 'NUMBERING_GLOBAL') && Math.min(c.confidence ?? 1, c.attrConfidence ?? 1) < 0.9) missing.push('uncertain_' + c.type.toLowerCase());
+    if (global) head.push('use global;');
+    if (clauses.some(c => c.type === 'AUTOMATIC')) head.push('automatic repeat ayah');
+    const inside = c => a.spans.filter(s => s.start >= c.start && s.end <= c.end);
+    const dash = s => /^\s*([0-9٠-٩০-৯]+)\s*(?:[-–]|\.\.)\s*([0-9٠-٩০-৯]+)\s*$/.exec(s.text);
+    const vals = (c, role) => {
+      const out = [];
+      for (const s of inside(c).filter(s => V5_VALUE.has(s.type))) {
+        const d = dash(s);
+        if (d && s.type === 'NUM') { if (role === s.role || (s.role.endsWith('_from') && role === s.role.replace('_from', '_to'))) out.push(engine.readNumber(role.endsWith('_to') ? d[2] : d[1])); continue; }
+        if (s.role !== role) continue;
+        // a duration is often tagged on the number only ("5" of "5 دقايق"): read the unit word that follows it
+        const span = s.type === 'DURATION' ? { ...s, text: text.slice(s.start, Math.min(text.length, s.end + 14)).split(/[،,;؛.]/)[0] } : s;
+        const v = v5ReadValue(span, scope, global, engine); if (v !== null && v !== undefined) out.push(v);
+      }
+      return out;
+    };
+    const target = (c, nums) => {
+      const t = c.attrs; if (!t || t.unit === 'none') return null;
+      const from = nums?.from ?? vals(c, 'target_from')[0], to = nums?.to ?? vals(c, 'target_to')[0];
+      if (from === null || to === null) missing.push('number');
+      if (t.range === 'yes' && t.all !== 'yes' && (to === undefined || to === null || to === from)) missing.push('range');
+      if (t.range === 'no' && to !== undefined && to !== null && to !== from) missing.push('range');
+      if (t.all === 'yes' && from !== undefined && from !== null) missing.push('all_with_number');
+      // a page/surah/rub... with no number and no explicit 'all' would silently mean every one of them: ask
+      if (t.unit !== 'ayah' && t.all !== 'yes' && (from === undefined || from === null)) missing.push('unit_number');
+      let s = (t.each === 'yes' ? 'each ' : '') + (t.all === 'yes' ? 'all ' : t.relative === 'yes' ? 'relative ' : '') + t.unit;
+      if (from !== undefined && from !== null && (t.all !== 'yes' || t.unit === 'ayah')) s += ' ' + from + (to !== undefined && to !== null && to !== from ? '..' + to : '');
+      const cc = c.inherit || c, tc = c.inherit ? c.inherit.attrs.container : t.container;
+      if (tc !== 'none') {
+        if (tc === 'wird') s += ' in wird';
+        else { const cf = vals(cc, 'container_from')[0], ct = vals(cc, 'container_to')[0]; if (cf === undefined || cf === null) missing.push('container'); s += ' in ' + tc + ' ' + cf + (ct !== undefined && ct !== null && ct !== cf ? '..' + ct : ''); }
+      }
+      if (t.clip === 'yes') s += ' clip';
+      return s;
+    };
+    const digits = t => [...t.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 0x6F0).replace(/[০-৯]/g, d => d.charCodeAt(0) - 0x9E6).matchAll(/\d+(?:[.,]\d+)?/g)].map(m => Number(m[0].replace(',', '.')));
+    const usedAll = c => ['target_from', 'target_to', 'container_from', 'container_to', 'count', 'speed', 'bounds_from', 'bounds_to', 'bounds_from_surah', 'bounds_to_surah'].flatMap(r => vals(c, r)).concat(vals(c, 'pause_seconds').map(d => d.value));
+    const base = clauses.find(c => (c.type === 'REPEAT' || c.type === 'REPEAT_EACH') && c.attrs.unit !== 'none');
+    for (const c of clauses) {
+      if (!['AUTOMATIC', 'NUMBERING_GLOBAL'].includes(c.type) && !inside(c).some(s => V5_VALUE.has(s.type)) && !digits(c.text).length) continue;
+      if (opts.inherit && base && c !== base) {
+        const ownTarget = vals(c, 'target_from').length > 0, ownContainer = c.attrs.container !== 'none';
+        if ((c.type === 'PAUSE_REPLY' || c.type === 'PAUSE_BETWEEN') && !ownTarget && !ownContainer) c.useBase = true;
+        if (c.type === 'REPEAT_OVERRIDE' && !ownContainer && base.attrs.container !== 'none') c.inherit = base;
+      }
+      { const used = new Set(usedAll(c).map(Number)); if (digits(c.text).some(n => !used.has(n))) missing.push('unused_number'); }
+      if (c.type === 'SPEED') { const x = vals(c, 'speed')[0]; if (x == null) missing.push('speed'); else head.push('set speed = ' + x); continue; }
+      if (c.type === 'BOUNDS') {
+        for (const side of ['from', 'to']) {
+          const v = vals(c, 'bounds_' + side)[0], s = vals(c, 'bounds_' + side + '_surah')[0] ?? vals(c, 'bounds_' + (side === 'to' ? 'from' : 'to') + '_surah')[0];
+          if (v === undefined) continue;
+          if (s !== undefined && s !== null) head.push((side === 'from' ? 'start' : 'end') + ' surah ' + s + ' ayah ' + v);
+          else { const unit = inside(c).filter(x => /^UNIT_/.test(x.type)).sort((x, y) => Math.abs(x.start - c.start) - Math.abs(y.start - c.start))[0]; if (!unit) missing.push('bounds_unit'); else head.push((side === 'from' ? 'start' : 'end') + ' ' + unit.type.slice(5).toLowerCase() + ' ' + v); }
+        }
+        continue;
+      }
+      if (/^REPEAT/.test(c.type)) {
+        const count = vals(c, 'count').at(-1);
+        if (count === undefined || count === null) { missing.push('count'); continue; }
+        const speed = vals(c, 'speed')[0], inlineSpeed = speed != null ? ' speed ' + speed : '';
+        if (c.type === 'REPEAT_OVERRIDE' && vals(c, 'target_from').length > 1) { for (const f of vals(c, 'target_from')) lines.push('repeat ' + target(c, { from: f }) + inlineSpeed + ' = ' + count); continue; }
+        const t = target(c); if (!t) { missing.push('target'); continue; }
+        lines.push('repeat ' + t + inlineSpeed + ' = ' + count); continue;
+      }
+      if (c.type === 'PAUSE_REPLY' || c.type === 'PAUSE_BETWEEN') {
+        const d = vals(c, 'pause_seconds')[0]; if (!d) { missing.push('pause'); continue; }
+        const t = (c.useBase ? target(base) : target(c)) || 'each all ayah';
+        lines.push('pause ' + (c.type === 'PAUSE_REPLY' ? 'reply' : 'between') + ' ' + t + ' = ' + d.value + d.unit); continue;
+      }
+      if (c.type === 'SPEED_SCOPED') { const x = vals(c, 'speed')[0], t = target(c); if (x == null || !t) missing.push('speed'); else lines.push('set ' + t + ' speed = ' + x); }
+    }
+    const order = l => /^use global/.test(l) ? 0 : /^(start|end)/.test(l) ? 1 : 2;
+    return { code: [...head].sort((x, y) => order(x) - order(y)).concat(lines).join('\n'), missing: [...new Set(missing)] };
+  }
+  // Both readings, parser decides: one valid -> it; both valid and different -> ask (null + reason).
+  async function codeFromClauses(a, text, scope, engine, validate) {
+    const plain = assembleClauses(a, text, scope, engine, { inherit: false }), inh = assembleClauses(a, text, scope, engine, { inherit: true });
+    const ok = async x => !x.missing.length && !!x.code.trim() && (await validate(x.code)).valid;
+    const [okP, okI] = [await ok(plain), await ok(inh)];
+    if (okP && okI) return plain.code === inh.code ? { code: plain.code } : { code: null, reason: 'context_ambiguous' };
+    if (okP) return { code: plain.code };
+    if (okI) return { code: inh.code };
+    return { code: null, reason: (inh.missing[0] || plain.missing[0] || 'parser') };
+  }
+
+  const api = { createTokenizer, createEncoder, assemble, decide, critical, assembleClauses, codeFromClauses, version: 'nabra-encoder-5' };
   if (typeof module !== 'undefined') module.exports = api;
   if (typeof window !== 'undefined') window.MihrabNabraEncoder = api;
 })();
