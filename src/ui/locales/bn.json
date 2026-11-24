@@ -1849,7 +1849,7 @@
   "reader.pageFrameHide": "মুসহাফ ফ্রেম লুকান",
   "reader.pageFrameShow": "মুসহাফ ফ্রেম দেখান",
   "reader.tajweedOn": "তাজবীদ রং",
-  "reader.tajweedOff": "তাজবীদ রং বন্ধ",
+  "reader.tajweedOff": "তাজবীদ রং লুকান",
   "reader.settingsClose": "সেটিংস বন্ধ",
   "reader.editorOpen": "এডিটর খুলুন",
   "reader.editorClose": "এডিটর বন্ধ"

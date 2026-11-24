@@ -1870,12 +1870,12 @@
     label('G', focus === 'full' ? t('reader.focusFullExit', 'تصغير النافذة') : t('reader.focusFull', 'ملء النافذة'));
     label('M', focus === 'margins' ? t('reader.focusMarginsExit', 'إظهار القوائم الجانبية') : t('reader.focusMargins', 'إخفاء القوائم الجانبية'));
     label('F', $('page-frame').checked ? t('reader.pageFrameHide', 'إخفاء إطار المصحف') : t('reader.pageFrameShow', 'إظهار إطار المصحف'));
-    label('T', $('tajweed').checked ? t('reader.tajweedOff', 'إيقاف تلوين التجويد') : t('reader.tajweedOn', 'تلوين أحكام التجويد'));
+    label('T', $('tajweed').checked ? t('reader.tajweedOff', 'إخفاء تلوين التجويد') : t('reader.tajweedOn', 'تلوين أحكام التجويد'));
     label('S', $('settings').open ? t('reader.settingsClose', 'إغلاق الإعدادات') : t('reader.settings', 'إعدادات المصحف'));
     const editorOpen = Boolean(reader.querySelector('.recitation-editor[open]'));
     label('E', editorOpen ? t('reader.editorClose', 'إغلاق المحرر') : t('reader.editorOpen', 'فتح المحرر'));
     const editorKey = reader.querySelector('.quran-shortcut-editor');
-    if (editorKey) editorKey.hidden = !reader.querySelector('.recitation-pilot [data-terminal]') || reader.querySelector('.recitation-pilot')?.hidden;
+    if (editorKey) editorKey.hidden = !reader.querySelector('.recitation-pilot [data-terminal]');
   }
   for (const id of ['page-frame', 'tajweed']) $(id).addEventListener('change', () => queueMicrotask(syncShortcutLabels));
   $('settings').addEventListener('toggle', syncShortcutLabels);

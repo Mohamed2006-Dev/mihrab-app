@@ -2841,6 +2841,30 @@
     explanation.className = 'recitation-explanation';
     explanation.hidden = true;
     editor.querySelector('footer').before(explanation);
+    // Drag handle under the code field: only the field's height changes, the explanation takes what is left.
+    const resizer = document.createElement('div');
+    resizer.className = 'recitation-resize'; resizer.setAttribute('role', 'separator'); resizer.setAttribute('aria-orientation', 'horizontal');
+    editor.querySelector('.recitation-code').after(resizer);
+    const setCodeHeight = height => {
+      if (!height) { delete editor.dataset.codeSized; editor.style.removeProperty('--code-height'); return; }
+      editor.dataset.codeSized = ''; editor.style.setProperty('--code-height', Math.round(height) + 'px');
+    };
+    try { setCodeHeight(Number(localStorage.getItem('mihrab.recitation.codeHeight')) || 0); } catch {}
+    resizer.addEventListener('pointerdown', event => {
+      event.preventDefault();
+      const code = editor.querySelector('.recitation-code'), top = code.getBoundingClientRect().top;
+      const max = editor.getBoundingClientRect().bottom - top - 140;
+      resizer.setPointerCapture(event.pointerId);
+      const move = e => setCodeHeight(Math.max(90, Math.min(max, e.clientY - top)));
+      const up = () => {
+        resizer.removeEventListener('pointermove', move);
+        try { localStorage.setItem('mihrab.recitation.codeHeight', parseFloat(editor.style.getPropertyValue('--code-height')) || ''); } catch {}
+      };
+      resizer.addEventListener('pointermove', move);
+      resizer.addEventListener('pointerup', up, { once: true });
+      resizer.addEventListener('pointercancel', up, { once: true });
+    });
+    resizer.addEventListener('dblclick', () => { setCodeHeight(0); try { localStorage.removeItem('mihrab.recitation.codeHeight'); } catch {} });
     const examples = ['repeat each all ayah = 2', 'repeat all ayah = 3', 'repeat ayah 1..3 = 2', 'repeat each ayah 1..5 = 3', 'repeat relative ayah 1 = 2',
       'repeat page 1 = 2', 'repeat page 1..2 {', 'repeat each ayah 1..3 {', 'repeat surah 1 = 3', 'repeat surah 1 {', 'repeat surah 1 in page 5 clip = 2',
       'pause reply all ayah = 2s', 'pause between all ayah = 1s', 'pause between each all ayah = 1s', 'set speed = 1.2',
@@ -3488,6 +3512,8 @@
       codeInput.value = ruleText;
       checkEditor();
       setEditorPage('code');
+      // The pilot (bounds controller) may be hidden: keep only its dialogs renderable so the editor still opens.
+      root.classList.toggle('editor-only', root.hidden || root.offsetParent === null);
       editor.showModal();
       startAssistantEntrance();
       if (focusCode) codeInput.focus();
@@ -3497,14 +3523,14 @@
     // Keyboard toggle (desktop E): opens without focusing the code, so the same key closes it again.
     root.addEventListener('recitation-toggle-editor', () => {
       if (editor.open) editor.close();
-      else if (!root.hidden && root.offsetParent !== null) openEditor(false);
+      else openEditor(false);
     });
     editor.addEventListener('keydown', event => {
       if (event.code !== 'KeyE' || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
           event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
       event.preventDefault(); event.stopPropagation(); editor.close();
     });
-    editor.addEventListener('close', () => document.dispatchEvent(new Event('recitation-editor-state')));
+    editor.addEventListener('close', () => { root.classList.remove('editor-only'); document.dispatchEvent(new Event('recitation-editor-state')); });
     editor.addEventListener('focusin', () => document.dispatchEvent(new Event('recitation-editor-state')), { once: false });
     editor.querySelector('[data-close-editor]').addEventListener('click', () => editor.close());
     editor.querySelector('[data-apply]').addEventListener('click', () => {

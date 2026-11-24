@@ -1093,3 +1093,17 @@ html[data-a11y-font='clear'] .recitation-picker-text strong[dir=ltr] { font-fami
   background: var(--reader-paper, #1c2633); color: #a9b6c8; cursor: pointer;
 }
 .recitation-code .recitation-complete[hidden] { display: none; }
+
+/* Resizable code field */
+.recitation-resize { flex: none; block-size: .7rem; margin-block: .1rem; cursor: row-resize; touch-action: none; display: grid; place-items: center; }
+.recitation-resize::before { content: ''; inline-size: 3rem; block-size: .25rem; border-radius: 1rem; background: #4a5b72; }
+.recitation-resize:hover::before { background: #7f93ad; }
+#quran-reader-dialog .recitation-editor[data-page="assistant"] > .recitation-resize { display: none; }
+#quran-reader-dialog .recitation-editor[data-code-sized][data-page="code"] > .recitation-code { flex: 0 0 var(--code-height); }
+#quran-reader-dialog .recitation-editor[data-code-sized][data-page="code"] > .recitation-explanation { flex: 1 1 0; max-block-size: none; min-block-size: 4rem; }
+#quran-reader-dialog .recitation-editor[data-code-sized][data-page="code"] > .recitation-explanation ol { max-block-size: none; }
+/* Editor opened while the pilot is hidden: render only its dialogs (top layer), nothing else. */
+#quran-reader-dialog .recitation-pilot.editor-only { display: block !important; position: fixed; inline-size: 0; block-size: 0; overflow: visible; padding: 0; border: 0; }
+#quran-reader-dialog .recitation-pilot.editor-only > :not(dialog) { display: none !important; }
+#quran-reader-dialog[data-reader-focus] .quran-reader-tools:has(> .recitation-pilot.editor-only) { display: block !important; position: fixed; inline-size: 0; block-size: 0; min-block-size: 0; overflow: visible; padding: 0; border: 0; }
+#quran-reader-dialog[data-reader-focus] .quran-reader-tools:has(> .recitation-pilot.editor-only) > :not(.recitation-pilot) { display: none !important; }

@@ -1849,7 +1849,7 @@
   "reader.pageFrameHide": "Hide Mushaf frame",
   "reader.pageFrameShow": "Show Mushaf frame",
   "reader.tajweedOn": "Tajweed colors",
-  "reader.tajweedOff": "Turn off tajweed colors",
+  "reader.tajweedOff": "Hide tajweed colors",
   "reader.settingsClose": "Close settings",
   "reader.editorOpen": "Open editor",
   "reader.editorClose": "Close editor"

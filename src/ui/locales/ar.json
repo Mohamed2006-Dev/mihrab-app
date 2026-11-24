@@ -1849,7 +1849,7 @@
   "reader.pageFrameHide": "إخفاء إطار المصحف",
   "reader.pageFrameShow": "إظهار إطار المصحف",
   "reader.tajweedOn": "تلوين أحكام التجويد",
-  "reader.tajweedOff": "إيقاف تلوين التجويد",
+  "reader.tajweedOff": "إخفاء تلوين التجويد",
   "reader.settingsClose": "إغلاق الإعدادات",
   "reader.editorOpen": "فتح المحرر",
   "reader.editorClose": "إغلاق المحرر"

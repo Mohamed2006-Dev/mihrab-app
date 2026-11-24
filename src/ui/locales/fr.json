@@ -1849,7 +1849,7 @@
   "reader.pageFrameHide": "Masquer le cadre",
   "reader.pageFrameShow": "Afficher le cadre",
   "reader.tajweedOn": "Couleurs du tajwid",
-  "reader.tajweedOff": "Désactiver le tajwid",
+  "reader.tajweedOff": "Masquer les couleurs du tajwid",
   "reader.settingsClose": "Fermer les réglages",
   "reader.editorOpen": "Ouvrir l’éditeur",
   "reader.editorClose": "Fermer l’éditeur"
