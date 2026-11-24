@@ -1549,7 +1549,7 @@
           if (result) fullStatus.textContent = result;
         }
       };
-      const rows = entries.map(({ item, key, stored }) => {
+      const rows = entries.filter(({ item }) => !item.bundled).map(({ item, key, stored }) => {
         const row = document.createElement('article');
         row.dataset.state = item.bundled ? 'bundled' : stored ? 'stored' : 'missing';
         const number = document.createElement('bdi');
@@ -1596,6 +1596,30 @@
         row.append(number, title, button);
         return row;
       });
+      const bundled = entries.filter(({ item }) => item.bundled);
+      if (bundled.length) {
+        // Built-in surahs (Juz Amma) are summarized as one fixed row at the end of the list.
+        const row = document.createElement('article');
+        row.dataset.state = 'bundled';
+        const number = document.createElement('bdi');
+        number.className = 'recitation-downloads-number';
+        number.textContent = digits(30);
+        const title = document.createElement('span');
+        const heading = document.createElement('strong');
+        heading.textContent = labeled('amma', 'جزء عمّ', 'Juz ʿAmma');
+        const meta = document.createElement('small');
+        const sizeText = document.createElement('bdi');
+        sizeText.textContent = (bundled.reduce((sum, { item }) => sum + item.bytes, 0) / 1024 ** 2).toFixed(2) + ' MiB';
+        meta.append(labeled('ammaCount', '{count} سورة', '{count} surahs', { count: digits(bundled.length) }), ' · ', sizeText, ' · ', tr('مدمجة في التطبيق', 'Bundled with the app'));
+        title.append(heading, meta);
+        const mark = document.createElement('button');
+        mark.type = 'button';
+        mark.disabled = true;
+        setDownloadButton(mark, 'bundled', tr('مدمجة', 'Bundled'));
+        mark.setAttribute('aria-label', mark.textContent + ' · ' + heading.textContent);
+        row.append(number, title, mark);
+        rows.push(row);
+      }
       delete list.dataset.loading;
       list.replaceChildren(...rows);
     }
