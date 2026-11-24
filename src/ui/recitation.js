@@ -1222,8 +1222,8 @@
     find('.recitation-extras').prepend(cloudButton);
     const downloads = document.createElement('dialog');
     downloads.className = 'recitation-downloads';
-    downloads.innerHTML = '<header><h2></h2><button type="button">×</button></header><select></select>' +
-      '<section class="recitation-full-download"><button type="button"></button><small role="status"></small></section><div aria-live="polite"></div>';
+    downloads.innerHTML = '<header><span class="recitation-downloads-mark">' + svg('<path d="M7 17H6a4 4 0 0 1-1-8 7 7 0 0 1 13-1 4.5 4.5 0 0 1 0 9h-1m-5-5v9m-3-3 3 3 3-3"/>') + '</span><div><h2></h2><p class="recitation-downloads-summary"></p></div><button type="button">×</button></header><select></select>' +
+      '<section class="recitation-full-download"><button type="button"></button><progress hidden></progress><small role="status"></small></section><div class="recitation-downloads-list" aria-live="polite"></div>';
     root.append(downloads);
     downloads.querySelector('header button').onclick = () => downloads.close();
     const scriptControls = document.createElement('div');
@@ -1422,6 +1422,22 @@
     const downloadEdition = downloads.querySelector('select');
     const fullDownload = downloads.querySelector('.recitation-full-download button');
     const fullStatus = downloads.querySelector('.recitation-full-download small');
+    const fullProgress = downloads.querySelector('.recitation-full-download progress');
+    const downloadSummary = downloads.querySelector('.recitation-downloads-summary');
+    const downloadIcons = {
+      download: svg('<path d="M12 4v11m-4-4 4 4 4-4M5 20h14"/>'),
+      delete: svg('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7"/>'),
+      bundled: svg('<path d="m5 12 4 4 10-10"/>'),
+      busy: svg('<path d="M12 3a9 9 0 1 0 9 9"/>'),
+      retry: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>'),
+    };
+    const setDownloadButton = (button, state, text) => {
+      button.dataset.state = state;
+      button.innerHTML = downloadIcons[state];
+      const label = document.createElement('span');
+      label.textContent = text;
+      button.append(label);
+    };
     const activeDownloads = new Set();
     const exactSize = bytes => new Intl.NumberFormat(document.documentElement.lang).format(bytes) + ' ' + tr('بايت', 'bytes');
     const labeled = (key, ar, en, values = {}) => {
@@ -1463,8 +1479,9 @@
     downloadEdition.innerHTML = '<option value="hafs">حفص · Hafs</option><option value="warsh">ورش · Warsh</option>';
     async function renderDownloads() {
       const riwaya = downloadEdition.value;
-      const list = downloads.querySelector('div');
+      const list = downloads.querySelector('.recitation-downloads-list');
       list.textContent = tr('جارٍ فحص التخزين…', 'Checking storage…');
+      list.dataset.loading = '';
       const cache = await openWirdCache();
       const storedKeys = await cache?.keys() ?? [];
       const available = new Map();
@@ -1484,7 +1501,11 @@
         return { item, key, stored, rank: stored ? 0 : item.bundled ? 1 : 2 };
       }).sort((a, b) => a.rank - b.rank || a.item.chapter - b.item.chapter);
       const total = entries.reduce((sum, { item }) => sum + item.bytes, 0);
-      fullDownload.textContent = labeled('complete', 'تحميل المصحف كاملًا', 'Download the complete Mushaf');
+      setDownloadButton(fullDownload, activeDownloads.has(riwaya) ? 'busy' : 'download', labeled('complete', 'تحميل المصحف كاملًا', 'Download the complete Mushaf'));
+      const readyCount = entries.filter(({ item, stored }) => stored || item.bundled).length;
+      downloadSummary.textContent = labeled('summary', '{ready} من {count} سورة متاحة دون اتصال', '{ready} of {count} surahs available offline',
+        { ready: digits(readyCount), count: digits(entries.length) });
+      downloads.style.setProperty('--recitation-ready', entries.length ? readyCount / entries.length : 0);
       fullDownload.disabled = !cache || !entries.length || activeDownloads.has(riwaya);
       if (!activeDownloads.size) fullStatus.textContent = labeled('total', 'حجم المصحف كاملًا {size}', 'Complete Mushaf size {size}', { size: exactSize(total) });
       fullDownload.onclick = async () => {
@@ -1512,6 +1533,9 @@
           for (const [index, { item, key }] of missing.entries()) {
             fullStatus.textContent = labeled('progress', 'التنزيل {done} من {count}', 'Downloading {done} of {count}',
               { done: index + 1, count: missing.length });
+            fullProgress.hidden = false;
+            fullProgress.max = missing.length;
+            fullProgress.value = index;
             await cache.put(key, storedAudio(await fetchAudio(item), item, 0, true));
           }
           result = labeled('ready', 'المصحف كاملًا متاح دون اتصال.', 'The complete Mushaf is available offline.');
@@ -1519,6 +1543,7 @@
           result = labeled('failed', 'توقّف التنزيل. أعد المحاولة لتنزيل الملفات الناقصة.', 'Download interrupted. Retry to fetch remaining files.');
         } finally {
           activeDownloads.delete(riwaya);
+          fullProgress.hidden = true;
           downloadEdition.disabled = false;
           if (downloads.open) await renderDownloads().catch(() => {});
           if (result) fullStatus.textContent = result;
@@ -1526,14 +1551,26 @@
       };
       const rows = entries.map(({ item, key, stored }) => {
         const row = document.createElement('article');
+        row.dataset.state = item.bundled ? 'bundled' : stored ? 'stored' : 'missing';
+        const number = document.createElement('bdi');
+        number.className = 'recitation-downloads-number';
+        number.textContent = digits(item.chapter);
         const title = document.createElement('span');
         const name = context()?.surahName?.(item.chapter) ?? tr('السورة ', 'Surah ') + item.chapter;
         const size = (item.bytes / 1024 ** 2).toFixed(2) + ' MiB';
-        title.textContent = name + ' · ' + size;
+        const heading = document.createElement('strong');
+        heading.textContent = name;
+        const meta = document.createElement('small');
+        const sizeText = document.createElement('bdi');
+        sizeText.textContent = size;
+        meta.append(sizeText, ' · ', item.bundled ? tr('مدمجة في التطبيق', 'Bundled with the app') :
+          stored ? tr('محفوظة على الجهاز', 'Saved on this device') : tr('غير محمّلة', 'Not downloaded'));
+        title.append(heading, meta);
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = item.bundled ? tr('مدمجة', 'Bundled') :
-          stored ? tr('حذف', 'Delete') : tr('تحميل', 'Download');
+        setDownloadButton(button, item.bundled ? 'bundled' : stored ? 'delete' : 'download',
+          item.bundled ? tr('مدمجة', 'Bundled') : stored ? tr('حذف', 'Delete') : tr('تحميل', 'Download'));
+        button.setAttribute('aria-label', button.textContent + ' · ' + name);
         button.disabled = item.bundled || !cache || activeDownloads.has(riwaya);
         button.onclick = async () => {
           if (activeDownloads.has(riwaya)) return;
@@ -1544,21 +1581,22 @@
           } else {
             if (!window.confirm(tr('تحميل التسجيل؟ ', 'Download recording? ') + size)) return;
             button.disabled = true;
-            button.textContent = tr('جارٍ التحميل…', 'Downloading…');
+            setDownloadButton(button, 'busy', tr('جارٍ التحميل…', 'Downloading…'));
             try {
               await cache.put(key, storedAudio(await fetchAudio(item), item));
               await trimCache(cache, riwaya);
             } catch {
-              button.textContent = tr('تعذّر التحميل · أعد المحاولة', 'Download failed · Retry');
+              setDownloadButton(button, 'retry', tr('تعذّر التحميل · أعد المحاولة', 'Download failed · Retry'));
               button.disabled = false;
               return;
             }
           }
           if (downloads.open) await renderDownloads();
         };
-        row.append(title, button);
+        row.append(number, title, button);
         return row;
       });
+      delete list.dataset.loading;
       list.replaceChildren(...rows);
     }
     downloadEdition.onchange = renderDownloads;
@@ -1568,7 +1606,7 @@
       downloads.querySelector('h2').textContent = cloudButton.title;
       downloads.querySelector('header button').setAttribute('aria-label', tr('إغلاق', 'Close'));
       downloads.showModal();
-      renderDownloads().catch(() => { downloads.querySelector('div').textContent = tr('تعذّر قراءة التخزين', 'Storage unavailable'); });
+      renderDownloads().catch(() => { downloads.querySelector('.recitation-downloads-list').textContent = tr('تعذّر قراءة التخزين', 'Storage unavailable'); });
     };
 
     function playbackRules(state) {
