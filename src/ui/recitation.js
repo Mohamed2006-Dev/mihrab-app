@@ -1223,7 +1223,7 @@
     const downloads = document.createElement('dialog');
     downloads.className = 'recitation-downloads';
     downloads.innerHTML = '<header><span class="recitation-downloads-mark">' + svg('<path d="M7 17H6a4 4 0 0 1-1-8 7 7 0 0 1 13-1 4.5 4.5 0 0 1 0 9h-1m-5-5v9m-3-3 3 3 3-3"/>') + '</span><div><h2></h2><p class="recitation-downloads-summary"></p></div><button type="button">×</button></header><select></select>' +
-      '<section class="recitation-full-download"><button type="button"></button><progress hidden></progress><small role="status"></small></section><div class="recitation-downloads-list" aria-live="polite"></div>';
+      '<section class="recitation-full-download"><button type="button"></button><progress hidden></progress><small role="status"></small></section><div class="recitation-downloads-filter" role="tablist"></div><div class="recitation-downloads-list" aria-live="polite" data-filter="all"></div>';
     root.append(downloads);
     downloads.querySelector('header button').onclick = () => downloads.close();
     const scriptControls = document.createElement('div');
@@ -1425,6 +1425,32 @@
     const fullStatus = downloads.querySelector('.recitation-full-download small');
     const fullProgress = downloads.querySelector('.recitation-full-download progress');
     const downloadSummary = downloads.querySelector('.recitation-downloads-summary');
+    const downloadFilter = downloads.querySelector('.recitation-downloads-filter');
+    // Filters only change visibility; rows keep their state in data-state (stored, bundled, missing).
+    function renderDownloadFilter(counts) {
+      const list = downloads.querySelector('.recitation-downloads-list');
+      const current = list.dataset.filter || 'all';
+      downloadFilter.setAttribute('aria-label', labeled('filter', 'عرض السور', 'Show surahs'));
+      downloadFilter.replaceChildren(...[
+        ['all', labeled('filterAll', 'الكل', 'All')],
+        ['saved', labeled('filterSaved', 'على الجهاز', 'On this device')],
+        ['missing', labeled('filterMissing', 'للتحميل', 'To download')],
+      ].map(([value, text]) => {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-selected', String(value === current));
+        tab.append(text);
+        const count = document.createElement('bdi');
+        count.textContent = digits(counts[value]);
+        tab.append(count);
+        tab.onclick = () => {
+          list.dataset.filter = value;
+          for (const other of downloadFilter.children) other.setAttribute('aria-selected', String(other === tab));
+        };
+        return tab;
+      }));
+    }
     const downloadIcons = {
       download: svg('<path d="M12 4v11m-4-4 4 4 4-4M5 20h14"/>'),
       delete: svg('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7"/>'),
@@ -1622,7 +1648,15 @@
         rows.push(row);
       }
       delete list.dataset.loading;
-      list.replaceChildren(...rows);
+      const empty = document.createElement('p');
+      empty.className = 'recitation-downloads-empty';
+      empty.textContent = labeled('emptySaved', 'لا توجد سور على الجهاز بعد.', 'No surahs on this device yet.');
+      const done = document.createElement('p');
+      done.className = 'recitation-downloads-done';
+      done.textContent = labeled('emptyMissing', 'كل السور متاحة دون اتصال.', 'Every surah is available offline.');
+      const missingCount = entries.filter(({ item, stored }) => !item.bundled && !stored).length;
+      renderDownloadFilter({ all: entries.length, saved: entries.length - missingCount, missing: missingCount });
+      list.replaceChildren(...rows, ...(entries.length === missingCount ? [empty] : []), ...(missingCount ? [] : [done]));
     }
     downloadEdition.onchange = renderDownloads;
     cloudButton.onclick = () => {

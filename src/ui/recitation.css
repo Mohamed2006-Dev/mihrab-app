@@ -928,3 +928,15 @@ html[data-a11y-font='clear'] #quran-reader-dialog .recitation-assistant :is(.rec
 .recitation-pilot .recitation-name menu [type=submit]:not(:disabled):hover { background: color-mix(in srgb, var(--reader-accent) 85%, #fff); }
 .recitation-name menu [type=submit]:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 420px) { .recitation-name menu button { flex: 1; } }
+/* Download manager filter: All / On this device / To download. */
+.recitation-downloads[open] { grid-template-rows: auto auto auto auto minmax(0,1fr); }
+.recitation-downloads-filter { display: flex; gap: .25rem; margin: 0 1rem .6rem; padding: .25rem; border: 1px solid var(--reader-line); border-radius: .75rem; background: color-mix(in srgb, var(--reader-ink) 5%, var(--reader-paper)); }
+.recitation-downloads-filter button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-block-size: 2.3rem; padding: .3rem .5rem; border: 0; border-radius: .55rem; background: transparent; color: var(--reader-muted); font: inherit; font-size: .9em; font-weight: 600; white-space: nowrap; }
+.recitation-downloads-filter button bdi { min-inline-size: 1.4rem; padding: 0 .35rem; border-radius: 1rem; font-size: .8em; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--reader-ink) 10%, transparent); }
+.recitation-downloads-filter button[aria-selected=true] { background: var(--reader-accent); color: var(--reader-paper); }
+.recitation-downloads-filter button[aria-selected=true] bdi { background: color-mix(in srgb, var(--reader-paper) 25%, transparent); }
+.recitation-downloads-list[data-filter=saved] article[data-state=missing],
+.recitation-downloads-list[data-filter=missing] article:not([data-state=missing]) { display: none; }
+.recitation-downloads-list :is(.recitation-downloads-empty, .recitation-downloads-done) { display: none; margin: 0; padding: 1.5rem 1rem; text-align: center; color: var(--reader-muted); }
+.recitation-downloads-list[data-filter=saved] .recitation-downloads-empty, .recitation-downloads-list[data-filter=missing] .recitation-downloads-done { display: block; }
+@media (max-width: 380px) { .recitation-downloads-filter button { font-size: .82em; gap: .25rem; } }
