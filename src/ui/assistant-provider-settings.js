@@ -32,6 +32,11 @@
   const hintFor=id=>{const h=providerHints[id];return h?(window.mihrabLocale?.has('recitation.provider.hint.'+id)?window.mihrabLocale.t('recitation.provider.hint.'+id):h[document.documentElement.lang==='ar'?0:1]):'';};
   const chevron='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   const checkMark='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
+  // Provider marks: brand-coloured tiles (monogram or simple generic icon), drawn here so nothing is downloaded.
+  const logoIcon={server:'<path d="M5 5h14v5H5zM5 14h14v5H5z"/><path d="M8 7.5h.01M8 16.5h.01"/>',chip:'<path d="M7 7h10v10H7z"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',file:'<path d="M14 3H7v18h10V6z"/><path d="M14 3v3h3"/>',plug:'<path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/>',spark:'<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'};
+  const providerLogos={openai:['#10a37f','AI'],openrouter:['#6467f2','OR'],gemini:['#4285f4',null,'spark'],groq:['#f55036','G'],deepseek:['#4d6bfe','DS'],custom:['#5b7088',null,'plug'],nabra:['#2f8f74','ن'],ollama:['#e6e6e6','O','',' #111'],lmstudio:['#7c5cff','LM'],gguf:['#b7791f',null,'file'],'local-custom':['#5b7088',null,'server']};
+  const logoFor=id=>{const l=providerLogos[id];if(!l)return null;const tile=document.createElement('span');tile.className='recitation-picker-logo';tile.setAttribute('aria-hidden','true');tile.style.setProperty('--logo',l[0]);if(l[3])tile.style.color=l[3].trim();
+   if(l[1]){tile.textContent=l[1];tile.dataset.len=String(l[1].length);}else tile.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+logoIcon[l[2]]+'</svg>';return tile;};
   function enhance(select,kindName){
    select.classList.add('recitation-picker-native');select.tabIndex=-1;select.setAttribute('aria-hidden','true');
    const button=document.createElement('button');button.type='button';button.className='recitation-picker';button.dataset.kind=kindName;button.setAttribute('aria-haspopup','listbox');button.setAttribute('aria-expanded','false');
@@ -42,7 +47,7 @@
     if(option.value==='__custom__'){main.textContent=text('custom');sub.textContent=text('customShort');box.dataset.custom='';}
     else if(kindName==='model'){main.textContent=option.value;main.dir='ltr';}else{main.textContent=option.textContent;sub.textContent=hintFor(option.value);}
     box.append(main);if(sub.textContent)box.append(sub);
-    const tier=option.dataset.tier;const parts=[box];if(tier){const badge=document.createElement('em');badge.className='recitation-picker-badge';badge.dataset.tier=tier;badge.textContent=text(tier);parts.push(badge);}return parts;};
+    const tier=option.dataset.tier;const parts=[box];if(kindName==='provider'){const logo=logoFor(option.value);if(logo)parts.unshift(logo);}if(tier){const badge=document.createElement('em');badge.className='recitation-picker-badge';badge.dataset.tier=tier;badge.textContent=text(tier);parts.push(badge);}return parts;};
    const update=()=>{const option=select.selectedOptions[0];button.replaceChildren(...(option?describe(option):[]));button.insertAdjacentHTML('beforeend',chevron);button.disabled=select.disabled;};
    const place=()=>{const r=button.getBoundingClientRect(),room=innerHeight-r.bottom-12,above=r.top-12,up=room<220&&above>room;
     Object.assign(panel.style,{left:r.left+'px',width:r.width+'px',top:up?'auto':(r.bottom+6)+'px',bottom:up?(innerHeight-r.top+6)+'px':'auto',maxHeight:Math.max(160,(up?above:room))+'px'});};
