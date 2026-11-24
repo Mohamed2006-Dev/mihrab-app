@@ -980,3 +980,13 @@ html[data-a11y-font='clear'] .recitation-preset-open code { font-family: var(--f
 /* Repeat button is disabled while a script controls repeats. */
 #quran-reader-dialog .recitation-extras [data-reconfigure]:disabled { opacity: .35; cursor: not-allowed; }
 #quran-reader-dialog .recitation-pilot > .recitation-repeat-dialog { color: var(--reader-ink); background: var(--reader-paper); }
+
+/* Speed gauge: needle follows the effective rate; the value sits above the icon; locked while a script runs. */
+#quran-reader-dialog .recitation-speed > summary { position: relative; display: inline-grid; place-items: center; padding-block-start: .55rem; }
+.recitation-speed-needle { transform-box: view-box; transform-origin: 12px 17px; transform: rotate(var(--speed-angle, 0deg)); }
+@media (prefers-reduced-motion: no-preference) { .recitation-speed-needle { transition: transform .25s ease; } }
+.recitation-speed-value { position: absolute; inset-block-start: 0; inset-inline: 0; text-align: center; font-size: .62rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--reader-muted); pointer-events: none; }
+.recitation-speed[data-custom] .recitation-speed-value, .recitation-speed[data-custom] .recitation-speed-needle { color: var(--reader-accent); }
+#quran-reader-dialog .recitation-speed[data-locked] > summary { cursor: not-allowed; }
+#quran-reader-dialog .recitation-speed[data-locked] > summary svg { opacity: .45; }
+#quran-reader-dialog .recitation-pilot :is(button,summary):active:is([aria-disabled=true]) { transform: none; }

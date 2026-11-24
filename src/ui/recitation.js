@@ -48,7 +48,8 @@
       '"/><text x="12" y="19" text-anchor="middle" font-family="sans-serif" font-size="8" stroke="none" fill="currentColor">5</text>');
     const replay = skipIcon('M4 10a8 8 0 0 1 15 1M4 5v5h5');
     const forward = skipIcon('M20 10a8 8 0 0 0-15 1m15-6v5h-5');
-    const speedIcon = svg('<path d="M4 17a8 8 0 1 1 16 0H4Zm8-2 4-5"/>');
+    const speedIcon = '<bdi class="recitation-speed-value">1×</bdi>' + svg('<path d="M3.5 17a8.5 8.5 0 0 1 17 0"/><path d="M12 8.5v1.3M5.99 10.99l.92.92M18.01 10.99l-.92.92" stroke-width="1.3"/>' +
+      '<g class="recitation-speed-needle"><path d="M12 17V10.5" stroke-width="2"/></g><circle cx="12" cy="17" r="1.6" fill="currentColor" stroke="none"/>');
     const terminalIcon = svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/>');
     const repeatIcon = svg('<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/>');
     const volumeIcon = svg('<path d="M4 9v6h4l5 4V5L8 9H4zm12 0a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/>');
@@ -64,7 +65,7 @@
       '<button type="button" data-dismiss>' + svg('<path d="m6 6 12 12M18 6 6 18"/>') + '</button>' +
       '<button type="button" data-return-transport hidden>' + playIcon + '</button>' +
       '<button type="button" data-terminal aria-haspopup="dialog">' + terminalIcon + '</button>' +
-      '<details class="recitation-pop"><summary>' + speedIcon + '</summary><label class="recitation-float" popover="manual"><input name="speed" type="range" min=".75" max="1.5" step=".05" value="1"><bdi>1×</bdi></label></details>' +
+      '<details class="recitation-pop recitation-speed"><summary>' + speedIcon + '</summary><label class="recitation-float" popover="manual"><input name="speed" type="range" min=".75" max="1.5" step=".05" value="1"><bdi>1×</bdi></label></details>' +
       '<details class="recitation-pop"><summary>' + volumeIcon + '</summary><label class="recitation-float" popover="manual"><input name="volume" type="range" min="0" max="1" step=".01" value="1"><bdi>100%</bdi></label></details></div>' +
       '<div class="recitation-timeline" dir="ltr"><time>0:00</time><input type="range" name="position" min="0" max="0" step=".05" value="0" disabled><time>0:00</time></div>' +
       '<output aria-live="polite"></output><dialog class="recitation-confirm"><form method="dialog"><div class="recitation-download-mark">' + svg('<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>') + '</div><header><strong></strong><small></small></header><label><span></span><input type="checkbox" name="cleanup"></label><menu><button value="cancel"></button><button value="download" autofocus></button></menu></form></dialog>' +
@@ -1903,6 +1904,15 @@
       if (root.parentElement !== dock) dock.append(root);
 
       root.toggleAttribute('data-script-active', useCommandRange);
+      {
+        const box = speed.closest('details');
+        box.toggleAttribute('data-locked', useCommandRange);
+        box.querySelector('summary').setAttribute('aria-disabled', String(useCommandRange));
+        box.querySelector('summary').tabIndex = useCommandRange ? -1 : 0;
+        box.querySelector('summary').title = useCommandRange
+          ? localized('recitation.speedScript', 'السرعة يحددها السكريبت أثناء تشغيله', 'Speed is set by the running script') : '';
+        if (useCommandRange && box.open) box.open = false;
+      }
       startButton.disabled = listen.disabled || useCommandRange;
       startButton.setAttribute('aria-label', text[13]);
       find('[data-return-transport]').hidden = !configuring || !sequence.length;
@@ -2412,8 +2422,19 @@
     function applyRate() {
       audio.playbackRate = sequence[cursor]?.playbackRate ?? Number(speed.value);
       speed.nextElementSibling.textContent = audio.playbackRate.toFixed(2) + '×';
+      showSpeed(audio.playbackRate);
+    }
+    // The speed button always shows the effective rate, including per-ayah script rates.
+    function showSpeed(rate) {
+      const box = speed.closest('details');
+      const angle = rate < 1 ? Math.max(-90, (rate - 1) / .25 * 90) : Math.min(90, (rate - 1) / .5 * 90);
+      box.style.setProperty('--speed-angle', angle.toFixed(1) + 'deg');
+      box.querySelector('.recitation-speed-value').textContent = digits(Number(rate.toFixed(2))) + '×';
+      box.toggleAttribute('data-custom', Math.abs(rate - 1) > .001);
     }
     speed.addEventListener('input', applyRate);
+    speed.closest('details').querySelector('summary').addEventListener('click', event => { if (useCommandRange) event.preventDefault(); });
+    showSpeed(Number(speed.value));
     volume.addEventListener('input', () => {
       audio.volume = Number(volume.value);
       volume.nextElementSibling.textContent = Math.round(audio.volume * 100) + '%';
