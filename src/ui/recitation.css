@@ -1042,3 +1042,5 @@ html[data-a11y-font='clear'] .recitation-picker-text strong[dir=ltr] { font-fami
 .recitation-picker-logo[data-len='2'] { font-size: .74rem; }
 .recitation-picker-panel .recitation-picker-option { display: flex; flex-direction: row; justify-content: flex-start; min-block-size: 0; border: 0; box-shadow: none; text-align: start; }
 .recitation-picker-panel .recitation-picker-option .recitation-picker-text { text-align: start; }
+.recitation-picker-logo[data-real] { background: #f4f7fb; }
+.recitation-picker-logo[data-real] img { inline-size: 1.35rem; block-size: 1.35rem; }
