@@ -320,7 +320,7 @@
         '<g class="wave-rise-wrap">' + [7,11.9,16.8,21.7,26.6].map((x,i) => '<rect class="w-bar w-bar-' + (i+1) + '" x="' + x + '" y="10.5" width="2.4" height="18" rx="1.2" fill="url(#' + id + '-wave)"/>').join('') + '</g></svg>';
     };
     assistant.innerHTML = '<header><div class="recitation-assistant-heading">' + assistantIcon() + '<div class="recitation-assistant-identity"><h3></h3><span class="recitation-assistant-subtitle"></span></div></div><span class="recitation-assistant-state"><i aria-hidden="true"></i><span></span></span></header>' +
-      '<div class="recitation-assistant-messages" role="log" aria-live="polite" aria-relevant="additions text"><div class="recitation-assistant-empty">' + assistantIcon() + '<strong></strong><p></p></div></div>' +
+      '<div class="recitation-assistant-messages" role="log" aria-live="polite" aria-relevant="additions text"><div class="recitation-assistant-empty">' + assistantIcon() + '<strong></strong><p></p><div class="nabra-quick-actions"></div></div></div>' +
       '<form class="recitation-assistant-compose"><div class="recitation-assistant-input"><textarea rows="2" maxlength="2000" dir="auto"></textarea><button type="submit" disabled>' + svg('<path d="m12 19 0-14m-6 6 6-6 6 6"/>') + '</button></div><small></small><p class="recitation-assistant-notice" role="status" hidden></p></form>';
     editor.append(assistant);
     let emblemDelay, emblemFinish, previewFinish;
@@ -483,6 +483,7 @@
       assistant.querySelector('.recitation-assistant-state span').textContent = assistantText(assistantBusy?'generating':assistantAvailable?(assistantDiagnosticMode?'diagnostic':'ready'):'pending');
       assistant.querySelector('.recitation-assistant-empty strong').textContent = assistantText('welcome');
       assistant.querySelector('.recitation-assistant-empty p').textContent = assistantText('intro');
+      renderQuickActions();
       syncSpeechButton();
       assistantInput.placeholder = assistantText('placeholder');
       assistantInput.setAttribute('aria-label', assistantText('input'));
@@ -522,6 +523,8 @@
       assistantSend.disabled = true;
       requestAnimationFrame(() => log.scrollTo({ top: log.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
       const prayerLanguage=typeof window.mihrabApi?.getPrayerTimes==='function'?prayerQuestionLanguage(requestText):null;
+      const quick=pendingQuickAction;pendingQuickAction=null;
+      if(quick){handleQuickAction(quick,requestText,message);return;}
       if(prayerLanguage){answerPrayerTimes(requestText,prayerLanguage);return;}
       routeAssistantRequest(requestText, message);
     });
@@ -623,7 +626,10 @@
       if(userMessage){userMessage.dataset.historyIndex=String(assistantHistory.length);userMessage.dataset.historySession=String(currentSessionId);}
       let message=reply.message,code=reply.code||null;
       if(reply.kind==='plan'){
-        const out=await assistantTools.invoke('propose_recitation_plan',reply.args);
+        let out=reply.varied?await assistantTools.invoke('propose_recitation_plan',reply.varied):null;
+        const failed=r=>!r?.ok||r.data?.validation?.valid===false;
+        if(failed(out)&&reply.varied?.pageRepeats){const {pageRepeats,...rest}=reply.varied;out=await assistantTools.invoke('propose_recitation_plan',rest);}
+        if(failed(out))out=await assistantTools.invoke('propose_recitation_plan',reply.args);
         if(!out.ok){message=engine.say(reply.lang,'invalid',{diagnostic:out.error?.message||''});code=null;}
         else{code=out.data.code;message=reply.header;}
       }
@@ -970,7 +976,7 @@
       for(const suggestion of suggestions) {
         if(typeof suggestion?.label!=='string'||!suggestion.label.trim()||suggestion.label.length>100||typeof suggestion.prompt!=='string'||!suggestion.prompt.trim()||suggestion.prompt.length>2000)continue;
         const button=document.createElement('button');button.type='button';button.textContent=suggestion.label;button.dir='auto';
-        button.addEventListener('click',()=>{assistantInput.value=suggestion.prompt;assistantInput.dispatchEvent(new Event('input',{bubbles:true}));assistantInput.focus({preventScroll:true});});
+        button.addEventListener('click',()=>{if(suggestion.quick&&quickIcons[suggestion.quick]&&!assistantBusy){pendingQuickAction=suggestion.quick;assistantInput.value=suggestion.prompt;assistant.querySelector('form').requestSubmit();return;}assistantInput.value=suggestion.prompt;assistantInput.dispatchEvent(new Event('input',{bubbles:true}));assistantInput.focus({preventScroll:true});});
         choices.append(button);
       }
       if(choices.childElementCount)row.append(choices);
@@ -1208,6 +1214,81 @@
       if(!next||!(next.getTime()>now))return prayerPhrase(lang,'title');
       const zone=data.location?.effectiveTimeZone||data.location?.timeZone||undefined;
       return '**'+prayerPhrase(lang,'inDuration',{prayer:prayerName(data.nextPrayer.id,data.isFriday,lang),duration:formatDuration(next-now,lang)})+'** ('+formatClock(next,lang,zone)+')';
+    }
+    // ---- Quick actions (welcome screen). Fixed replies and the plan engine; none of them calls the language model. ----
+    const quickText={
+      ar:{another:'اقترح خطة أخرى',memorize:'اقترح خطة حفظ لوردي',review:'اقترح خطة مراجعة لوردي',prayer:'مواقيت الصلاة اليوم',capabilities:'ماذا يستطيع نبرة أن يفعل؟',
+        variant:'اضغط مرة أخرى لخطة بتوزيع مختلف.',
+        capabilitiesReply:'أنا **نبرة**، مساعدك في الحفظ والمراجعة داخل محراب. أستطيع:\n\n- **كتابة أوامر التكرار** لوردك من وصفك: الآيات والصفحات والسور، كل آية على حدة أو كمقطع، الوقفات، السرعة، وبداية التلاوة ونهايتها. كل كود أقترحه يمر على المحلل قبل عرضه.\n- **اقتراح خطة حفظ أو مراجعة** لوردك الحالي، قابلة للتعديل قبل تطبيقها.\n- **عرض مواقيت الصلاة** والوقت المتبقي للصلاة القادمة.\n- **شرح قواعد لغة التكرار**: each وall وrelative وclip وuse global.\n- **الإجابة عن ميزات محراب** وسياسة الخصوصية.\n\nلا أطبّق أي شيء على المحرر دون ضغطك على زر التطبيق.'},
+      en:{another:'Suggest another plan',memorize:'Suggest a memorization plan',review:'Suggest a review plan',prayer:'Today’s prayer times',capabilities:'What can Nabra do?',
+        variant:'Tap again for a differently balanced plan.',
+        capabilitiesReply:'I am **Nabra**, your memorization and revision assistant in Mihrab. I can:\n\n- **Write repeat rules** for your Wird from a description: ayahs, pages and surahs, each ayah separately or as one passage, pauses, speed, and where playback starts and ends. Every code I propose passes the parser first.\n- **Suggest a memorization or review plan** for your current Wird, editable before you apply it.\n- **Show prayer times** and the time left to the next prayer.\n- **Explain the repeat language**: each, all, relative, clip and use global.\n- **Answer questions about Mihrab** features and privacy.\n\nNothing is applied to the editor until you press apply.'},
+      fr:{another:'Proposer un autre plan',memorize:'Proposer un plan de mémorisation',review:'Proposer un plan de révision',prayer:'Horaires de prière du jour',capabilities:'Que peut faire Nabra ?',
+        variant:'Appuyez à nouveau pour un plan réparti autrement.',
+        capabilitiesReply:'Je suis **Nabra**, votre assistant de mémorisation et de révision dans Mihrab. Je peux :\n\n- **Écrire les règles de répétition** de votre wird à partir d’une description : versets, pages et sourates, chaque verset séparément ou en un seul passage, pauses, vitesse, début et fin de la lecture. Chaque code proposé passe d’abord par l’analyseur.\n- **Proposer un plan de mémorisation ou de révision** pour votre wird actuel, modifiable avant application.\n- **Afficher les horaires de prière** et le temps restant avant la prochaine.\n- **Expliquer le langage de répétition** : each, all, relative, clip et use global.\n- **Répondre sur les fonctions de Mihrab** et la confidentialité.\n\nRien n’est appliqué à l’éditeur sans votre confirmation.'},
+      tr:{another:'Başka bir plan öner',memorize:'Ezber planı öner',review:'Tekrar planı öner',prayer:'Bugünün namaz vakitleri',capabilities:'Nabra neler yapabilir?',
+        variant:'Farklı dağılımlı bir plan için tekrar dokunun.',
+        capabilitiesReply:'Ben **Nabra**, Mihrab’daki ezber ve tekrar asistanınım. Şunları yapabilirim:\n\n- Anlattığınıza göre virdiniz için **tekrar komutları yazmak**: ayetler, sayfalar ve sureler, her ayet ayrı ya da tek parça, duraklamalar, hız, okumanın başlangıcı ve sonu. Önerdiğim her kod önce ayrıştırıcıdan geçer.\n- Mevcut virdiniz için uygulamadan önce düzenlenebilir **ezber veya tekrar planı önermek**.\n- **Namaz vakitlerini** ve sonraki namaza kalan süreyi göstermek.\n- **Tekrar dilini açıklamak**: each, all, relative, clip ve use global.\n- Mihrab’ın **özellikleri ve gizlilik** hakkındaki soruları yanıtlamak.\n\nSiz uygula düğmesine basmadan düzenleyiciye hiçbir şey uygulanmaz.'},
+      ur:{another:'دوسرا منصوبہ تجویز کریں',memorize:'حفظ کا منصوبہ تجویز کریں',review:'دہرائی کا منصوبہ تجویز کریں',prayer:'آج کے نماز کے اوقات',capabilities:'نبرہ کیا کر سکتا ہے؟',
+        variant:'مختلف ترتیب والے منصوبے کے لیے دوبارہ دبائیں۔',
+        capabilitiesReply:'میں **نبرہ** ہوں، محراب میں حفظ اور دہرائی کا آپ کا معاون۔ میں یہ کر سکتا ہوں:\n\n- آپ کی وضاحت سے ورد کے لیے **تکرار کے احکام لکھنا**: آیات، صفحات اور سورتیں، ہر آیت الگ یا ایک حصے کے طور پر، وقفے، رفتار، اور تلاوت کا آغاز و اختتام۔ ہر تجویز کردہ کوڈ پہلے تجزیہ کار سے گزرتا ہے۔\n- موجودہ ورد کے لیے قابلِ ترمیم **حفظ یا دہرائی کا منصوبہ** تجویز کرنا۔\n- **نماز کے اوقات** اور اگلی نماز تک باقی وقت دکھانا۔\n- **تکرار کی زبان سمجھانا**: each، all، relative، clip اور use global۔\n- محراب کی **خصوصیات اور رازداری** کے بارے میں جواب دینا۔\n\nآپ کے لاگو کرنے کا بٹن دبانے تک ایڈیٹر میں کچھ نہیں بدلتا۔'},
+      bn:{another:'আরেকটি পরিকল্পনা দাও',memorize:'মুখস্থের পরিকল্পনা দাও',review:'রিভিশনের পরিকল্পনা দাও',prayer:'আজকের নামাজের সময়',capabilities:'নাবরা কী করতে পারে?',
+        variant:'ভিন্নভাবে সাজানো পরিকল্পনার জন্য আবার চাপুন।',
+        capabilitiesReply:'আমি **নাবরা**, মিহরাবে আপনার মুখস্থ ও রিভিশনের সহকারী। আমি পারি:\n\n- আপনার বর্ণনা থেকে উইরদের জন্য **পুনরাবৃত্তির নির্দেশ লিখতে**: আয়াত, পৃষ্ঠা ও সূরা, প্রতিটি আয়াত আলাদা বা একসাথে, বিরতি, গতি, এবং তিলাওয়াতের শুরু ও শেষ। প্রতিটি প্রস্তাবিত কোড আগে পার্সার দিয়ে যাচাই হয়।\n- বর্তমান উইরদের জন্য সম্পাদনাযোগ্য **মুখস্থ বা রিভিশনের পরিকল্পনা** প্রস্তাব করতে।\n- **নামাজের সময়** ও পরের নামাজ পর্যন্ত বাকি সময় দেখাতে।\n- **পুনরাবৃত্তির ভাষা ব্যাখ্যা করতে**: each, all, relative, clip ও use global।\n- মিহরাবের **বৈশিষ্ট্য ও গোপনীয়তা** নিয়ে উত্তর দিতে।\n\nআপনি প্রয়োগ বোতাম না চাপা পর্যন্ত এডিটরে কিছুই বদলায় না।'},
+      id:{another:'Sarankan rencana lain',memorize:'Sarankan rencana hafalan',review:'Sarankan rencana murojaah',prayer:'Jadwal salat hari ini',capabilities:'Apa yang bisa dilakukan Nabra?',
+        variant:'Ketuk lagi untuk rencana dengan susunan berbeda.',
+        capabilitiesReply:'Saya **Nabra**, asisten hafalan dan murojaah di Mihrab. Saya bisa:\n\n- **Menulis perintah pengulangan** untuk wirid Anda dari deskripsi: ayat, halaman dan surah, tiap ayat terpisah atau satu bagian, jeda, kecepatan, serta awal dan akhir bacaan. Setiap kode yang saya usulkan diperiksa parser terlebih dahulu.\n- **Menyarankan rencana hafalan atau murojaah** untuk wirid saat ini, bisa diubah sebelum diterapkan.\n- **Menampilkan jadwal salat** dan sisa waktu menuju salat berikutnya.\n- **Menjelaskan bahasa pengulangan**: each, all, relative, clip dan use global.\n- **Menjawab pertanyaan tentang fitur Mihrab** dan privasi.\n\nTidak ada yang diterapkan ke editor sebelum Anda menekan tombol terapkan.'}
+    };
+    const quickLang=()=>{const l=(document.documentElement.lang||'ar').split('-')[0];return quickText[l]?l:'en';};
+    const quickIcons={
+      memorize:'<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H18v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H18v-3"/><path d="M9 7.5h5M9 11h3"/>',
+      review:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/><path d="M12 8v4l2.5 1.5"/>',
+      prayer:'<path d="M12 3v2M5.6 5.6 7 7M3 12h2M19 12h2M17 7l1.4-1.4"/><path d="M7 16a5 5 0 0 1 10 0"/><path d="M3 20h18"/>',
+      capabilities:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4"/><path d="M12 17h.01"/>'
+    };
+    let pendingQuickAction=null;
+    function renderQuickActions(){
+      const box=assistant.querySelector('.nabra-quick-actions');if(!box)return;
+      const t=quickText[quickLang()],prayerAvailable=typeof window.mihrabApi?.getPrayerTimes==='function';
+      box.replaceChildren(...['memorize','review','prayer','capabilities'].filter(k=>k!=='prayer'||prayerAvailable).map(action=>{
+        const button=document.createElement('button');button.type='button';button.className='nabra-quick-action';button.dataset.action=action;button.dir='auto';
+        button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+quickIcons[action]+'</svg><span></span>';
+        button.querySelector('span').textContent=t[action];
+        button.addEventListener('click',()=>{
+          if(assistantBusy)return;
+          pendingQuickAction=action;assistantInput.value=t[action];
+          assistant.querySelector('form').requestSubmit();
+        });
+        return button;
+      }));
+    }
+    // A different valid plan on every request: same mode, varied intensity, repeats, automatic, pauses and speed.
+    const pickOne=list=>list[Math.floor(Math.random()*list.length)];
+    function variedPlanArgs(mode){
+      const intensity=pickOne(['light','balanced','focused']);
+      if(mode==='memorization'){
+        const automatic=Math.random()<.5;
+        return {mode,intensity,automatic,ayahRepeats:pickOne(automatic?[4,5,6,7]:[3,4,5,6]),pauseReplySeconds:pickOne([0,1,2,3]),pauseBetweenSeconds:pickOne([0,0,1,2]),speed:pickOne([.8,.85,.9,1])};
+      }
+      const byPage=Math.random()<.4;
+      return {mode,intensity,automatic:false,ayahRepeats:pickOne([1,1,2,2,3]),...(byPage?{pageRepeats:pickOne([2,3])}:{}),pauseReplySeconds:pickOne([0,1]),pauseBetweenSeconds:pickOne([0,0,1]),speed:pickOne([1,1.1,1.15,1.25])};
+    }
+    async function handleQuickAction(action,requestText,userMessage){
+      const lang=quickLang();
+      if(typeof recordEvent==='function')recordEvent('quick_action',{action,language:lang,model:null});
+      if(action==='prayer'){answerPrayerTimes(requestText,lang);return;}
+      if(action==='capabilities'){
+        const message=quickText[lang].capabilitiesReply;
+        appendAssistantReply({message,reveal:true});
+        assistantHistory.push({role:'user',content:requestText},{role:'assistant',content:JSON.stringify({action:'reply',message})});
+        return;
+      }
+      const engine=window.MihrabNabraIntent,scope=assistantScope?.();
+      if(!engine||!assistantTools||!scope?.available){routeAssistantRequest(requestText,userMessage);return;}
+      const mode=action==='memorize'?'memorization':'review';
+      nabraPending=null;
+      await renderDeterministic({kind:'plan',lang,args:{mode,intensity:'balanced'},varied:variedPlanArgs(mode),header:engine.say(lang,'plan')+'\n\n'+quickText[lang].variant,pending:null,
+        suggestions:[{label:quickText[lang].another,prompt:quickText[lang][action],quick:action}]},requestText,userMessage);
     }
     async function answerPrayerTimes(requestText,lang){
       if(typeof recordEvent==='function')recordEvent('deterministic_reply',{kind:'prayer_times',language:lang,model:null});
