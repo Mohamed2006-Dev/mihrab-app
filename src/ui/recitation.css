@@ -1051,3 +1051,21 @@ html[data-a11y-font='clear'] .recitation-picker-text strong[dir=ltr] { font-fami
 .recitation-guide-code .is-focus { background: color-mix(in srgb, var(--reader-accent) 22%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--reader-accent) 55%, transparent); }
 .recitation-guide-tip { position: absolute; z-index: 3; max-inline-size: min(22rem, calc(100% - 1rem)); padding: .45rem .65rem; border-radius: .5rem; border: 1px solid color-mix(in srgb, var(--reader-accent) 45%, transparent); background: var(--reader-background); color: var(--reader-ink); box-shadow: 0 .4rem 1.2rem rgb(0 0 0 / .28); font: .8rem/1.55 var(--font-family-base, system-ui); white-space: normal; text-align: start; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .recitation-guide-code [data-group] { transition: none; } }
+
+/* Editor drawer: separate pages for the code editor and Nabra. */
+.recitation-editor-pages { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; margin: 0; padding: .25rem; border: 1px solid #2b3c52; border-radius: .85rem; background: #0f1722; }
+.recitation-editor-pages button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-block-size: 2.4rem; padding: .3rem .6rem; border: 0; border-radius: .6rem; background: transparent; color: #a9bbd2; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; transition: background-color .15s, color .15s; }
+.recitation-editor-pages button:hover { color: #e9f0fa; background: #8cdcc214; }
+.recitation-editor-pages button[aria-selected="true"] { color: #0f1722; background: #8cdcc2; }
+.recitation-editor-pages button:focus-visible { outline: 2px solid #8cdcc2; outline-offset: 2px; }
+.recitation-editor-pages button > svg { inline-size: 20px; block-size: 20px; flex: none; }
+.recitation-editor-pages button[aria-selected="true"] .mihrab-ai-emblem * { stroke: #0f1722; fill: #0f1722; }
+.recitation-editor-pages button[aria-selected="true"] .mihrab-ai-emblem path, .recitation-editor-pages button[aria-selected="true"] .mihrab-ai-emblem line { fill: none; }
+.recitation-editor-pages button[aria-selected="true"] .mihrab-ai-emblem .wave-rise-wrap { display: none; }
+.recitation-editor-pages .mihrab-ai-emblem .wave-rise-wrap { display: none; }
+.recitation-editor-pages button.has-update::after { content: ''; position: absolute; inset-block-start: .35rem; inset-inline-end: .5rem; inline-size: .5rem; block-size: .5rem; border-radius: 50%; background: #ffbf81; }
+#quran-reader-dialog .recitation-editor[data-page="code"] > .recitation-assistant { display: none !important; }
+#quran-reader-dialog .recitation-editor[data-page="assistant"] > :is(.recitation-code, output, .recitation-explanation, .recitation-editor-actions) { display: none !important; }
+#quran-reader-dialog .recitation-editor[data-page="code"] > .recitation-code { flex: 1 1 auto; }
+#quran-reader-dialog .recitation-editor[data-page="assistant"] .recitation-assistant { border-block-start: 0; padding-block-start: 0; }
+.recitation-picker-logo[data-nabra] { background: #0f1b17; box-shadow: inset 0 0 0 1px #7fd8ab40; }
