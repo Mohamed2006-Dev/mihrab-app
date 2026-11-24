@@ -1262,9 +1262,54 @@
     fontLarger.addEventListener('click', () => resizeCode(1));
     const clear = iconButton('clearCode', svg('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7"/>'));
     const save = iconButton('saveCode', svg('<path d="M5 4h12l3 3v13H4V4zm3 0v6h8V4M8 20v-6h8v6"/>'));
-    const saved = document.createElement('select');
-    saved.dataset.nativeSelect = '';
-    tools.append(saved);
+    // Saved presets: a labeled button opening a floating panel (top layer) instead of a native select.
+    const saved = document.createElement('button');
+    saved.type = 'button';
+    saved.className = 'recitation-presets-button';
+    saved.setAttribute('aria-haspopup', 'dialog');
+    saved.setAttribute('aria-expanded', 'false');
+    const presetPanel = document.createElement('div');
+    presetPanel.className = 'recitation-presets-panel';
+    presetPanel.setAttribute('popover', 'auto');
+    presetPanel.setAttribute('role', 'dialog');
+    editor.append(presetPanel);
+    {
+      const group = (...nodes) => { const box = document.createElement('div'); box.className = 'recitation-editor-group'; box.append(...nodes); return box; };
+      const spacer = document.createElement('span');
+      spacer.className = 'recitation-editor-spacer';
+      tools.replaceChildren(run, group(fontSmaller, fontLarger), group(clear, save), spacer, saved);
+    }
+    function placePresetPanel() {
+      const box = saved.getBoundingClientRect();
+      const width = Math.min(22 * 16, window.innerWidth - 16);
+      const rtl = getComputedStyle(editor).direction === 'rtl';
+      const start = rtl ? box.left : box.right - width;
+      presetPanel.style.inlineSize = width + 'px';
+      presetPanel.style.left = Math.max(8, Math.min(start, window.innerWidth - width - 8)) + 'px';
+      presetPanel.style.bottom = Math.max(8, window.innerHeight - box.top + 6) + 'px';
+      presetPanel.style.maxBlockSize = Math.max(160, box.top - 16) + 'px';
+    }
+    saved.addEventListener('click', () => {
+      if (presetPanel.matches(':popover-open')) return presetPanel.hidePopover();
+      syncPresets();
+      placePresetPanel();
+      presetPanel.showPopover();
+      presetPanel.querySelector('button')?.focus();
+    });
+    presetPanel.addEventListener('toggle', event => saved.setAttribute('aria-expanded', String(event.newState === 'open')));
+    function loadPreset(index) {
+      codeInput.value = presets[index].code;
+      checkEditor();
+      presetPanel.hidePopover();
+      codeInput.focus();
+    }
+    function deletePreset(index) {
+      const next = presets.filter((_, i) => i !== index);
+      try { localStorage.setItem(storageKey, JSON.stringify(next)); presets = next; }
+      catch { editor.querySelector('output').textContent = '[Storage Error] Unable to update presets on this device.'; }
+      syncPresets();
+      presetPanel.querySelector('button')?.focus();
+    }
     const storageKey = 'mihrab.recitation.rule-presets.v2';
     let presets = [];
     try {
@@ -1290,7 +1335,59 @@
     };
     const toolLabels = () => wordsForTools[document.documentElement.lang] || wordsForTools.en;
     function syncPresets() {
-      saved.replaceChildren(new Option(toolLabels()[3], ''), ...presets.map((item, i) => new Option(item.name, String(i))));
+      const label = loc('recitation.myPresets', tr('قوالبي', 'My presets'));
+      saved.innerHTML = svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>');
+      const text = document.createElement('span');
+      text.textContent = label;
+      const count = document.createElement('bdi');
+      count.className = 'recitation-presets-count';
+      count.textContent = digits(presets.length);
+      saved.append(text, count);
+      saved.insertAdjacentHTML('beforeend', svg('<path d="m7 14 5-5 5 5"/>'));
+      saved.setAttribute('aria-label', label + ' · ' + digits(presets.length));
+      saved.title = label;
+      presetPanel.setAttribute('aria-label', label);
+      const heading = document.createElement('header');
+      const title = document.createElement('strong');
+      title.textContent = label;
+      heading.append(title);
+      const list = document.createElement('ul');
+      list.append(...presets.map((item, index) => {
+        const row = document.createElement('li');
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'recitation-preset-open';
+        const name = document.createElement('strong');
+        name.textContent = item.name;
+        const code = document.createElement('code');
+        code.dir = 'ltr';
+        const lines = item.code.split(/\r?\n/).filter(line => line.trim());
+        code.textContent = lines[0] || '';
+        const more = document.createElement('small');
+        more.textContent = lines.length > 1 ? loc('recitation.presetLines', tr('{count} أسطر', '{count} lines')).replace('{count}', digits(lines.length)) : '';
+        open.append(name, code, more);
+        open.title = item.code;
+        open.addEventListener('click', () => loadPreset(index));
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'recitation-preset-delete';
+        remove.innerHTML = svg('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7"/>');
+        remove.setAttribute('aria-label', loc('recitation.presetDelete', tr('حذف القالب', 'Delete preset')) + ' · ' + item.name);
+        remove.title = remove.getAttribute('aria-label');
+        remove.addEventListener('click', () => {
+          if (remove.dataset.confirm !== undefined) return deletePreset(index);
+          remove.dataset.confirm = '';
+          remove.innerHTML = svg('<path d="m5 12 4 4L19 6"/>');
+          remove.setAttribute('aria-label', loc('recitation.presetDeleteConfirm', tr('اضغط مجددًا لتأكيد الحذف', 'Press again to confirm deletion')));
+          remove.title = remove.getAttribute('aria-label');
+        });
+        row.append(open, remove);
+        return row;
+      }));
+      const empty = document.createElement('p');
+      empty.className = 'recitation-presets-empty';
+      empty.textContent = loc('recitation.presetsEmpty', tr('لا توجد قوالب بعد. اكتب الأوامر ثم احفظها بزر الحفظ لتعود إليها بنقرة.', 'No presets yet. Write commands, then save them to reuse with one click.'));
+      presetPanel.replaceChildren(heading, presets.length ? list : empty);
     }
     const speed = find('[name="speed"]');
     const volume = find('[name="volume"]');
@@ -1843,7 +1940,7 @@
       syncAssistant();
       fontSmaller.setAttribute('aria-label', loc('action.decreaseFont', 'A−'));
       fontLarger.setAttribute('aria-label', loc('action.increaseFont', 'A+'));
-      [editor.querySelector('[data-help]'), clear, save, saved].forEach((node, i) => {
+      [editor.querySelector('[data-help]'), clear, save].forEach((node, i) => {
         node.setAttribute('aria-label', toolLabels()[i]);
         node.title = toolLabels()[i];
       });
@@ -2544,17 +2641,11 @@
         localStorage.setItem(storageKey, JSON.stringify(next));
         presets = next;
         syncPresets();
-        saved.value = String(next.length - 1);
         naming.close();
       } catch (error) {
         naming.close();
         editor.querySelector('output').textContent = '[Storage Error] Unable to save the preset on this device.';
       }
-    });
-    saved.addEventListener('change', () => {
-      if (saved.value === '') return;
-      codeInput.value = presets[Number(saved.value)].code;
-      checkEditor();
     });
     const helpIcons = [
       svg('<path d="m3 7 9-4 9 4-9 4zm0 5 9 4 9-4m-18 5 9 4 9-4"/>'),
