@@ -2251,6 +2251,7 @@
       const overlaps = (a, b) => a[0] <= b[1] && b[0] <= a[1];
       const contains = (a, b) => a[0] <= b[0] && a[1] >= b[1];
       const playable = [first, last];
+      const where = position => (state.chapterAt?.(position)?.number ?? '?') + ':' + (state.verseNumber?.(position) ?? position);
 
       function unitsWithin(unit, scope) {
         const ranges = [];
@@ -2260,9 +2261,35 @@
         return ranges;
       }
 
+      // Inline modifiers on a repeat line, in any order after the target: clip | speed <x> | pause <reply|between> <d>(s|min).
+      // Normalised to the canonical repeat line plus an inline pause line for the same target. A dedicated line always wins.
+      const commands = [];
       for (const [line, raw] of lines.entries()) {
         const text = raw.trim();
         if (!text || (global && line === firstCommand) || /^(start|end)\b/i.test(text) || /^automatic (?:repeat ayah|ayah repeat)\s*;?$/i.test(text)) continue;
+        const head = /^repeat\s+(.+?)\s*=\s*(\d+(?:\.\d+)?)\s*(times)?\s*;?$/i.exec(text);
+        if (!head || !/\s(?:clip|speed|pause)(?=\s|$)/i.test(' ' + head[1])) { commands.push([line, raw, text, false]); continue; }
+        let core = ' ' + head[1], clipFound = false, speedValue, pauseSpec, bad = '';
+        core = core.replace(/\s+pause(?:\s+(reply|replay|between)\s+(\d+(?:\.\d+)?)\s*(s|min)(?=\s|$))?/gi, (match, tag, value, suffix) => {
+          if (!tag) bad = 'Inline pause needs reply or between and a duration, e.g. pause reply 2s';
+          else if (pauseSpec) bad = 'Write the inline pause only once';
+          else pauseSpec = { tag: tag.toLowerCase(), value, suffix: suffix.toLowerCase() };
+          return ' ';
+        });
+        core = core.replace(/\s+speed(?:\s+(\d+(?:\.\d+)?))?(?=\s|$)/gi, (match, value) => {
+          if (!value) bad = 'Inline speed needs a value, e.g. speed 1.25';
+          else if (speedValue !== undefined) bad = 'Write the inline speed only once';
+          else speedValue = value;
+          return ' ';
+        });
+        core = core.replace(/\s+clip(?=\s|$)/gi, () => { if (clipFound) bad = 'Write clip only once'; clipFound = true; return ' '; });
+        core = core.replace(/\s+/g, ' ').trim();
+        if (bad) { report(line, raw.search(/\S/) + 1, bad); continue; }
+        const tail = clipFound ? ' clip' : '';
+        commands.push([line, raw, 'repeat ' + core + tail + (speedValue !== undefined ? ' speed ' + speedValue : '') + ' = ' + head[2] + (head[3] ? ' times' : ''), false]);
+        if (pauseSpec) commands.push([line, raw, 'pause ' + pauseSpec.tag + ' ' + core + tail + ' = ' + pauseSpec.value + pauseSpec.suffix, true]);
+      }
+      for (const [line, raw, text, inlineRule] of commands) {
         const generalSpeed = /^set\s+speed\s*=\s*(\d+(?:\.\d+)?)\s*;?$/i.exec(text);
         if (generalSpeed) {
           const rate = Number(generalSpeed[1]);
@@ -2333,11 +2360,11 @@
         if (clipRequested && !outer && !target[5]) { fail('clip requires an explicit in container', 'Syntax'); continue; }
         const outerFirst = outer && state.bounds(outer, outerFrom, global);
         const outerLast = outer && state.bounds(outer, outerTo, global);
-        if (outer && (!outerFirst || !outerLast || !(clipRequested ? overlaps(playable, [outerFirst[0], outerLast[1]]) : contains(playable, [outerFirst[0], outerLast[1]])))) {
-          fail('The full container must be inside the playback range; implicit clipping is not allowed', 'Scope'); continue;
-        }
-        const declaredContainer = outer ? [outerFirst[0], outerLast[1]] : [state.first,state.last];
-        const scope = outer ? (clipRequested ? clip(declaredContainer,playable) : declaredContainer) : playable;
+        if (outer && (!outerFirst || !outerLast)) { fail('No ' + outer + ' ' + (outerFrom === outerTo ? outerFrom : outerFrom + '..' + outerTo) + ' in this Wird', 'Scope'); continue; }
+        if (outer && !overlaps(playable, [outerFirst[0], outerLast[1]])) { fail('The container is outside the playback range', 'Scope'); continue; }
+        // A container always intersects the playback range (start/end): automatic and not configurable.
+        const declaredContainer = outer ? clip([outerFirst[0], outerLast[1]], playable) : [state.first,state.last];
+        const scope = outer ? declaredContainer : playable;
         let selected;
         let specificity;
         let declaration;
@@ -2362,11 +2389,11 @@
               if (previous && number > (state.verseNumber?.(position - 1) ?? position - 1)) {
                 previous[1] = position;
               } else {
-                if (matches.length && !all) break;
                 previous = [position, position];
                 matches.push(previous);
               }
             }
+            if (!all && matches.length > 1) { fail('Ayah ' + (from === to ? from : from + '..' + to) + ' appears more than once here (' + matches.map(run => where(run[0])).join(', ') + '); add in surah, or use all', 'Ambiguity'); continue; }
             selected = matches;
           }
           specificity = all && !target[3] ? 0 : from === to ? (all ? 3 : 4) : all ? 1 : 2;
@@ -2375,15 +2402,16 @@
           const relativeUnits = unitsWithin(unit, outer ? declaredContainer : scope);
           const resolve = index => outer ? relativeUnits[index - 1] : state.bounds(unit, index, global);
           const endpoints = target[3] ? [resolve(from), resolve(to)] : [];
-          if (target[3] && endpoints.some(range => !range || (!clipRequested && !contains(scope,range)))) {
-            fail('The full target unit must be inside its scope; implicit clipping is not allowed', 'Scope'); continue;
-          }
+          if (target[3] && endpoints.some(range => !range)) { fail('No ' + unit + ' ' + (endpoints[0] ? to : from) + (outer ? ' in this ' + outer + ' container' : ' in this Wird'), 'Scope'); continue; }
+          const partial = target[3] && !clipRequested && endpoints.find(range => !contains(scope, range));
+          if (partial) { fail(unit + ' ' + (partial === endpoints[0] ? from : to) + ' is only partly inside ' + (outer ? 'this container' : 'the playback range') + ' (' + where(Math.max(partial[0], scope[0])) + '–' + where(Math.min(partial[1], scope[1])) + '); add clip', 'Scope'); continue; }
           const extent = target[3] ? [endpoints[0][0], endpoints[1][1]] : scope;
           if (clipRequested && !overlaps(extent,scope)) { fail('No intersection remains after clip', 'Scope'); continue; }
           const chosenUnits = relativeUnits.filter(range => overlaps(range, scope) && overlaps(range, extent));
           // Surahs have no fixed place in juz/hizb/rub/page ordering. Compare original sizes, before clipping.
           if (!clipRequested && chosenUnits.some(range => !contains(scope, range))) {
-            fail('The full target unit must be inside its scope; implicit clipping is not allowed', 'Scope'); continue;
+            const cut = chosenUnits.find(range => !contains(scope, range));
+            fail('A ' + unit + ' is only partly inside ' + (outer ? 'this container' : 'the playback range') + ' (' + where(Math.max(cut[0], scope[0])) + '–' + where(Math.min(cut[1], scope[1])) + '); add clip', 'Scope'); continue;
           }
           selected = clipRequested ? chosenUnits.map(range=>clip(range,scope)) : chosenUnits;
           unitSizes = chosenUnits.map(range => { const declared = outer ? clip(range,[outerFirst[0],outerLast[1]]) : range; return declared[1]-declared[0]+1; });
@@ -2401,9 +2429,9 @@
         if (verse && !verseLayer) { specificity=1;unitSizes=selected.map(bounds=>bounds[1]-bounds[0]+1); }
         if (verseLayer && eachRequested && target[3] && from===to) specificity=3;
         const scopeRank = outer ? 1 : 0;
-        const candidates = selected.map((bounds, index) => ({ delay, verse:verseLayer, bounds, amount, boundary, explicit, each:eachRequested, specificity, declaration, scopeRank, rate, unit, clipped:clipRequested, unitSize:clipRequested ? bounds[1]-bounds[0]+1 : unitSizes?.[index], speedOnly: Boolean(scopedSpeed) }));
+        const candidates = selected.map((bounds, index) => ({ inline:Boolean(inlineRule), delay, verse:verseLayer, bounds, amount, boundary, explicit, each:eachRequested, specificity, declaration, scopeRank, rate, unit, clipped:clipRequested, unitSize:clipRequested ? bounds[1]-bounds[0]+1 : unitSizes?.[index], speedOnly: Boolean(scopedSpeed) }));
         const overlapsWithoutNesting = (a, b) => overlaps(a, b) && !contains(a, b) && !contains(b, a);
-        if (parsed.some(rule => rule.speedOnly === Boolean(scopedSpeed) && rule.verse === verseLayer && rule.delay === delay &&
+        if (parsed.some(rule => Boolean(rule.inline) === Boolean(inlineRule) && rule.speedOnly === Boolean(scopedSpeed) && rule.verse === verseLayer && rule.delay === delay &&
           rule.boundary === boundary &&
           candidates.some(candidate => (verseLayer || Boolean(rule.clipped) === clipRequested) && (verseLayer ? rule.specificity === specificity : rule.unitSize === candidate.unitSize) && overlaps(rule.bounds, candidate.bounds) &&
             (overlapsWithoutNesting(rule.bounds, candidate.bounds) ||
@@ -2433,6 +2461,8 @@
       const span = range => range[1] - range[0];
       const priority = rule => [rule.specificity, -span(rule.bounds), -span(rule.declaration), rule.scopeRank];
       const compare = (a, b) => {
+        // A full dedicated line always beats an inline value (inline pauses written on a repeat line).
+        if (Boolean(a.inline) !== Boolean(b.inline)) return a.inline ? -1 : 1;
         if (Boolean(a.verse) !== Boolean(b.verse)) return a.verse ? 1 : -1;
         if (!a.verse && Boolean(a.clipped) !== Boolean(b.clipped)) return a.clipped ? 1 : -1;
         if (!a.verse && a.clipped && b.clipped) return span(b.bounds)-span(a.bounds) || span(b.declaration)-span(a.declaration);
@@ -2499,7 +2529,9 @@
                 : smartState.ceiling>1 ? Math.max(1,Math.ceil(smartState.ceiling*Math.max(1,words)/(smartLongest.get(smartState.winner)||1))) : 1
               : smart && !verseRule?.explicit ? Math.max(1, Math.ceil(ceiling * rate)) : ceiling;
             const versePause = lookup(true, true, ayah, ayah)?.amount ?? (!preview && !useCommandRange ? fields.versePause.valueAsNumber * 1000 : 0);
-            const playbackRate = best(rule => rule.rate !== undefined && rule.bounds[0] <= ayah && rule.bounds[1] >= ayah)?.rate;
+            // Speed: a dedicated 'set <target> speed' line beats an inline 'speed x' on a repeat line; 'set speed = x' is the default.
+            const covers = rule => rule.rate !== undefined && rule.bounds[0] <= ayah && rule.bounds[1] >= ayah;
+            const playbackRate = (best(rule => covers(rule) && rule.speedOnly && rule.specificity !== -1) ?? best(rule => covers(rule) && !rule.speedOnly) ?? best(rule => covers(rule) && rule.speedOnly))?.rate;
             for (let repeat = 0; repeat < count; repeat++) parts.push({
               media, start: timing?.[0] ?? track?.verses?.[ayah - 1], end: timing?.[1] ?? (track?.verses?.[ayah] ?? track?.end),
               ayah, playbackRate,
