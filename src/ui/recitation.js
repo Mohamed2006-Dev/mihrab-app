@@ -1901,7 +1901,19 @@
       // Configure above the footer; keep active playback in the toolbar.
       const footer = surface.closest('#quran-reader-dialog')?.querySelector('.quran-reader-footer');
       const dock = desktopDock.matches && configuring && footer ? footer : surface;
-      if (root.parentElement !== dock) dock.append(root);
+      if (root.parentElement !== dock) {
+        // Moving the player (e.g. when a script ends) must not drop open modal dialogs such as the editor out of
+        // the top layer; a plain append leaves them rendered inline inside the footer.
+        let moved = false;
+        if (dock.moveBefore && root.isConnected && dock.isConnected) {
+          try { dock.moveBefore(root, null); moved = true; } catch {}
+        }
+        if (!moved) {
+          const modals = [...root.querySelectorAll('dialog')].filter(dialog => dialog.matches(':modal'));
+          dock.append(root);
+          for (const dialog of modals) if (!dialog.matches(':modal')) { dialog.close(); dialog.showModal(); }
+        }
+      }
 
       root.toggleAttribute('data-script-active', useCommandRange);
       {
