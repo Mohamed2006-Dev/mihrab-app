@@ -2276,7 +2276,7 @@
       if (event.key === 'Tab' && !event.shiftKey && acceptCompletion()) event.preventDefault();
     });
     for (const event of ['click', 'keyup', 'select', 'focus', 'blur']) codeInput.addEventListener(event, showCompletion);
-    function explain(state, parsed) {
+    function explain(state, parsed, source = codeInput.value.split(/\r?\n/), host = explanation) {
       const text = (key, ar, en, values = {}) => {
         const id = 'reader.recitationExplain.' + key;
         const locale = window.mihrabLocale;
@@ -2355,7 +2355,6 @@
       const title = document.createElement('strong');
       title.textContent = text('title', 'شرح السكريبت سطرًا بسطر', 'Script explained line by line');
       const list = document.createElement('ol');
-      const source = codeInput.value.split(/\r?\n/);
       for (const rule of parsed.explanations) {
         const row = document.createElement('li');
         row.value = rule.line + 1;
@@ -2367,8 +2366,8 @@
         row.append(command, description);
         list.append(row);
       }
-      explanation.replaceChildren(title, list);
-      explanation.hidden = !parsed.explanations.length;
+      host.replaceChildren(title, list);
+      host.hidden = !parsed.explanations.length;
     }
     let diagnosisTimer;
     function checkEditor(validate = true) {
@@ -2456,54 +2455,272 @@
     ];
     const guideCopy={"scopeTitle": ["المجال والترقيم", "Bounds and numbering"], "scopeIntro": ["تُفحص حدود الورد ثم start/end ثم الحاوية in. الاحتواء الكامل إلزامي ما لم تطلب clip صراحةً. لا يوسّع أي أمر حدود الورد.", "Validate Wird bounds, then start/end, then the in container. Require full containment unless clip is explicit. No command expands the Wird."], "bounds": ["حدود الاستماع", "Listening bounds"], "boundsHelp": ["start/end قبل بقية الأوامر. يمكن تأهيل السورة برقم آية. غياب أحدهما يبقي حد الورد المقابل.", "Place start/end before other commands. A surah boundary may specify an ayah. An omitted boundary keeps the corresponding Wird bound."], "numbers": ["نسبي أم مطلق؟", "Relative or absolute?"], "numbersHelp": ["بدون use global; أرقام الوحدات نسبية للورد. معها أرقام المصحف. داخل in يبقى الهدف مرقمًا محليًا داخل الحاوية. رقم ayah العادي رقم الآية في سورتها؛ relative يحوله إلى موضع داخل المرجع، ولا يعاد ترقيمه بعد clip.", "Unit numbers are Wird-relative unless use global; is first. Inside in, target indexes stay local to the container. Ordinary ayah numbers are actual surah verse numbers; relative means ordinal position in the reference and does not renumber after clip."], "unitsTitle": ["الوحدات والأولوية والقص", "Units, priority and clipping"], "unitsIntro": ["السورة والصفحة والربع والحزب والجزء وحدات قابلة للتكرار. الأضيق بعدد الآيات يتقدم؛ لا توجد رتبة ثابتة لاسم الوحدة.", "Surah, page, rub, hizb and juz are repeatable units. Smaller ayah spans win; unit names do not determine rank."], "units": ["تكرار السور والوحدات", "Repeat surahs and units"], "unitsHelp": ["مجال السور يكرر كل سورة على حدة. قاعدة الوحدة الأضيق تستبدل الأوسع في منطقة التداخل دون ضرب أعداد الوحدات. قد تنقسم الوحدة الأوسع إلى مقاطع متتابعة.", "A surah range repeats each surah separately. Narrower unit rules replace broader rules in their intersection without multiplying unit counts. A broader unit may split into contiguous segments."], "clip": ["قص صريح فقط", "Explicit clipping only"], "clipHelp": ["مع in فقط، أضف clip بعد الحاوية وقبل speed الاختيارية. يُرفض التقاطع الجزئي بدونه. clip يتوافق مع each وrelative ولا يتوافق مع all. لا يغيّر القص هل التكرار للمقطع أو لكل آية. المقاطع المقتصة تتقدم على العادية، والأقصر بعد القص يتقدم؛ التطابق يتبع آخر سطر والتقاطع المتساوي دون احتواء تعارض.", "After an explicit in container, add clip before optional speed. Partial overlap is rejected without it. Clip works with each and relative, never all, and preserves block/per-ayah intent. Clipped blocks outrank ordinary blocks; smaller effective clips win. Identical targets use the last rule; equal-priority partial crossings are conflicts."], "eachTitle": ["المقطع وeach وall", "Blocks, each and all"], "eachIntro": ["مجال الآيات دون each مقطع متتابع. each يطبق التأثير على كل آية منفردة. الآية المفردة المخصصة أقوى من قاعدة each العامة بغض النظر عن ترتيب السطور.", "An ayah range without each is a contiguous block. Each applies the effect to individual ayahs. A direct single-ayah rule overrides an each range in either line order."], "block": ["إعادة المقطع", "Replay the block"], "blockHelp": ["تُقرأ الآيات 3 إلى 10 بالتسلسل، ثم يُعاد المقطع.", "Read ayahs 3 through 10 in order, then replay the block."], "each": ["كل آية على حدة", "Each ayah individually"], "eachHelp": ["تُكرر كل آية في المجال مرتين، باستثناء الآية 7 أربع مرات.", "Repeat each ayah in the range twice, except ayah 7 four times."], "all": ["كل التطابقات", "All matches"], "allHelp": ["بلا all يؤخذ أول تطابق. مع all تؤخذ جميع المجموعات المطابقة، أو المجال كله دون أرقام. repeat all ayah يعيد المجال كمقطع؛ repeat each all ayah يكرر آياته منفردة. all لا يجتمع مع relative أو clip.", "Without all use the first match. All selects every matching run, or the entire scope without numbers. repeat all ayah replays the scope as a block; repeat each all ayah repeats its ayahs individually. All cannot combine with relative or clip."], "relative": ["المواضع النسبية", "Ordinal ayah positions"], "relativeHelp": ["relative مستقل عن each. يعد من بداية المرجع المحدد، لا من بداية التقاطع بعد القص. use global; لا يغيّر معنى relative ayah.", "Relative is independent of each. Count from the declared reference, not from the post-clip intersection. use global; does not change relative ayah positions."], "pauseTitle": ["الفواصل والسرعة", "Pauses and speed"], "pauseIntro": ["reply بين إعادات الهدف نفسه؛ between عند الانتقال إلى هدف آخر. each يحدد الآيات المنفردة، وغيابه عن مجال الآيات يحدد المقطع. pause each القديمة مرفوضة.", "Reply pauses between replays of the same target; between pauses on transitions to another target. Each selects individual ayahs; an ayah range without it selects a block. The old pause each alias is rejected."], "reply": ["فاصل الإعادة", "Replay gap"], "replyHelp": ["انتظار ثانيتين بين إعادات كل آية. لا يضيف pause تكرارات، ولا توجد وقفة إعادة بعد آخر تكرار. للمقطع احذف each من repeat وpause reply.", "Wait two seconds between replays of each ayah. Pause creates no repeats and adds no replay gap after the final replay. For a block omit each from repeat and pause reply."], "between": ["فاصل الانتقال", "Transition gap"], "betweenHelp": ["مع each وقفة بين الآيات المتتابعة. دونها لا توجد وقفات داخل المقطع، بل عند مغادرته لهدف تالٍ. لا توجد وقفة انتقال إن لم يوجد هدف تالٍ.", "With each, pause between successive ayahs. Without it, do not pause inside a block: pause when leaving it for a next target. No next target means no transition pause."], "speed": ["السرعة", "Speed"], "speedHelp": ["السرعة من 0.75 إلى 1.5؛ القاعدة الأخص تتقدم على العامة.", "Speed ranges from 0.75 to 1.5; more specific rules override general ones."], "autoTitle": ["التكرار الآلي المستقل", "Independent automatic repeats"], "autoIntro": ["يعمل بين start/end ويأخذ السقف من قاعدة التكرار الفائزة عند كل آية. يحسب طول الآية بالنسبة لأطول آية في مجال السقف الفائز، ثم يقرب العدد للأعلى داخل السقف.", "Within start/end, take each ayah cap from its winning repeat rule. Compare its length with the longest ayah sharing that winning cap, round up, and never exceed the cap."], "auto": ["سقوف مختلفة", "Different caps"], "autoHelp": ["في الوضع الآلي الأعداد سقوف لكل آية، وليست دورات إضافية للمقطع. السقف 1 يمنع الزيادة ولا يُستبدل بسقف أعم. بلا سقف أكبر من 1 تمر الآية مرة واحدة.", "In automatic mode counts are per-ayah caps, not extra block cycles. A winning cap of one prevents increases and cannot fall back to a broader cap. Without a cap greater than one, play once."], "fixed": ["استثناء each الثابت", "Fixed each exception"], "fixedHelp": ["داخل مجال each تُعطل الآلية وتبقى الأعداد ثابتة. قاعدة آية مفردة أقوى من each تظل ثابتة داخل هذا الاستثناء. خارج each تبقى الآلية نشطة بحسب السقوف والأولويات.", "Disable adaptation inside each scopes and keep their fixed counts. A stronger single-ayah override remains fixed there. Outside each, automatic mode follows winning caps and priorities."]};
     const guideText=key=>loc("recitation.guide."+key,guideCopy[key][document.documentElement.lang==="ar"?0:1]);
-    const helpPages=()=>[["scopeTitle", "scopeIntro", [["bounds", "start surah 1 ayah 3\nend surah 1 ayah 10", "boundsHelp"], ["numbers", "use global;\nrepeat surah 67 = 2", "numbersHelp"]]], ["unitsTitle", "unitsIntro", [["units", "repeat surah 1..3 = 2", "unitsHelp"], ["clip", "repeat surah 1 in page 5 clip = 2", "clipHelp"]]], ["eachTitle", "eachIntro", [["block", "repeat ayah 3..10 in surah 1 = 2", "blockHelp"], ["each", "repeat each ayah 3..10 in surah 1 = 2\nrepeat ayah 7 in surah 1 = 4", "eachHelp"], ["all", "repeat each all ayah = 2", "allHelp"], ["relative", "repeat each relative ayah 3..10 in surah 1 = 2", "relativeHelp"]]], ["pauseTitle", "pauseIntro", [["reply", "repeat each ayah 3..10 in surah 1 = 2\npause reply each ayah 3..10 in surah 1 = 2s", "replyHelp"], ["between", "pause between each ayah 3..10 in surah 1 = 2s", "betweenHelp"], ["speed", "set speed = 1.2\nset ayah 7 in surah 1 speed = 1.1", "speedHelp"]]], ["autoTitle", "autoIntro", [["auto", "automatic repeat ayah\nrepeat all ayah = 4\nrepeat page 1 = 6", "autoHelp"], ["fixed", "automatic repeat ayah\nrepeat all ayah = 5\nrepeat each ayah 1..3 in surah 1 = 2", "fixedHelp"]]]].map(([title,intro,examples])=>[guideText(title),guideText(intro),examples.map(([title,code,help])=>[guideText(title),code,guideText(help)])]);
-    function showHelp(index = -1) {
+    // ---- Recitation guide: topics, related examples, copy/try/preview on the current Wird.
+    Object.assign(guideCopy, {"noClip": ["بلا clip", "Without clip"], "noClipHelp": ["الحاوية نفسها دون clip: إن لم تقع السورة كاملة داخل الصفحة يُرفض السطر بدل قصه بصمت.", "The same container without clip: if the surah is not fully inside the page, the line is rejected instead of silently clipped."]});
+    const guideUiCopy = {"home": ["كل الأقسام", "All topics"], "examples": ["أمثلة مترابطة", "Related examples"], "count": ["{count} أمثلة", "{count} examples"], "step": ["القسم {n} من {total}", "Topic {n} of {total}"], "copy": ["نسخ", "Copy"], "copied": ["نُسخ", "Copied"], "copyFailed": ["تعذر النسخ", "Copy failed"], "insert": ["جرّب في المحرر", "Try in editor"], "preview": ["ماذا يفعل في وردي؟", "What it does on my Wird"], "noWird": ["حدد وردًا أولًا لمعاينة المثال عليه.", "Choose a Wird first to preview this example."], "fits": ["يناسب وردك الحالي:", "Fits your current Wird:"], "invalid": ["لا يناسب وردك الحالي:", "Does not fit your current Wird:"], "unsaved": ["في المحرر نص لم يُطبّق بعد. كيف تريد إدراج المثال؟", "The editor has text that is not applied yet. How should the example be added?"], "replace": ["استبدال النص", "Replace text"], "append": ["إضافة في النهاية", "Append at end"], "cancel": ["إلغاء", "Cancel"], "appendInvalid": ["الإضافة تجعل السكريبت غير صالح:", "Appending would make the script invalid:"], "inserted": ["أُدرج المثال في المحرر دون تشغيله.", "Example inserted without running it."], "changed": ["الأجزاء المميزة تغيرت عن المثال السابق.", "Highlighted parts changed from the previous example."]};
+    const guideUi = (key, values = {}) => loc('recitation.guide.ui.' + key, guideUiCopy[key][document.documentElement.lang === 'ar' ? 0 : 1]).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+    const helpPages = () => [["scopeTitle", "scopeIntro", [["bounds", "start surah 1 ayah 3\nend surah 1 ayah 10", "boundsHelp"], ["numbers", "use global;\nrepeat surah 67 = 2", "numbersHelp"]]], ["unitsTitle", "unitsIntro", [["units", "repeat surah 1..3 = 2", "unitsHelp"], ["clip", "repeat surah 1 in page 5 clip = 2", "clipHelp"], ["noClip", "repeat surah 1 in page 5 = 2", "noClipHelp"]]], ["eachTitle", "eachIntro", [["block", "repeat ayah 3..10 in surah 1 = 2", "blockHelp"], ["each", "repeat each ayah 3..10 in surah 1 = 2\nrepeat ayah 7 in surah 1 = 4", "eachHelp"], ["relative", "repeat each relative ayah 3..10 in surah 1 = 2", "relativeHelp"], ["all", "repeat each all ayah = 2", "allHelp"]]], ["pauseTitle", "pauseIntro", [["reply", "repeat each ayah 3..10 in surah 1 = 2\npause reply each ayah 3..10 in surah 1 = 2s", "replyHelp"], ["between", "repeat each ayah 3..10 in surah 1 = 2\npause between each ayah 3..10 in surah 1 = 2s", "betweenHelp"], ["speed", "set speed = 1.2\nset ayah 7 in surah 1 speed = 1.1", "speedHelp"]]], ["autoTitle", "autoIntro", [["auto", "automatic repeat ayah\nrepeat all ayah = 4\nrepeat page 1 = 6", "autoHelp"], ["fixed", "automatic repeat ayah\nrepeat all ayah = 5\nrepeat each ayah 1..3 in surah 1 = 2", "fixedHelp"]]]].map(([title, intro, examples]) => [guideText(title), guideText(intro), examples.map(([name, code, note]) => [guideText(name), code, guideText(note)])]);
+    const guideIcons = {
+      copy: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),
+      insert: svg('<path d="M4 17V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm4-7 3 2-3 2m5 1h3"/>'),
+      preview: svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+      check: svg('<path d="m5 12 5 5 9-10"/>'),
+      home: svg('<path d="M4 5h6v6H4zm10 0h6v6h-6zM4 15h6v4H4zm10 0h6v4h-6z"/>'),
+    };
+    const guideState = { page: -1, example: 0, previous: null };
+    function guideTokens(code) {
+      return code.match(/\/\/.*|\b(?:use|global|start|end|automatic|repeat|pause|reply|each|between|set|speed|in|all|relative|clip|juz|hizb|rub|surah|page|ayah|wird)\b|\d+(?:\.\d+)?(?:min|s)?|\.\.|\s+|[^\s]/gi) || [];
+    }
+    function guideCode(code, previous) {
+      const pre = document.createElement('pre');
+      pre.dir = 'ltr';
+      pre.className = 'recitation-guide-code';
+      const before = previous ? previous.split('\n') : null;
+      code.split('\n').forEach((line, index) => {
+        const row = document.createElement('span');
+        row.className = 'recitation-guide-line';
+        const added = before && before[index] === undefined;
+        if (added) row.classList.add('is-added');
+        const old = before ? new Set(guideTokens(before[index] || '').filter(token => token.trim())) : null;
+        for (const token of guideTokens(line)) {
+          const piece = document.createElement('span');
+          piece.textContent = token;
+          if (/^(use|global|start|end|automatic|repeat|pause|reply|each|between|set|speed|in|all|relative|clip|juz|hizb|rub|surah|page|ayah|wird)$/i.test(token)) piece.className = 'recitation-keyword token-' + token.toLowerCase();
+          else if (/^\d/.test(token)) piece.className = 'recitation-number';
+          if (old && !added && token.trim() && !old.has(token)) piece.classList.add('is-changed');
+          row.append(piece);
+        }
+        pre.append(row, '\n');
+      });
+      return pre;
+    }
+    function guideCheck(code) {
+      const state = context();
+      if (!state) return { state: null, errors: new Map(), parsed: null };
+      const errors = new Map();
+      let parsed = null;
+      try { parsed = rules(state.first, state.last, code, errors); }
+      catch (error) { errors.set(0, { message: error?.message || String(error) }); }
+      return { state, errors, parsed: errors.size ? null : parsed };
+    }
+    async function guideCopyText(text) {
+      try { await navigator.clipboard.writeText(text); return true; }
+      catch {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.cssText = 'position:fixed;opacity:0;inset:0 auto auto 0';
+        help.append(area);
+        area.select();
+        let done = false;
+        try { done = document.execCommand('copy'); } catch {}
+        area.remove();
+        return done;
+      }
+    }
+    function guideButton(text, icon, action, className = '') {
+      const button = document.createElement('button');
+      button.type = 'button';
+      if (className) button.className = className;
+      button.innerHTML = icon || '';
+      const label = document.createElement('span');
+      label.textContent = text;
+      button.append(label);
+      button.addEventListener('click', action);
+      return button;
+    }
+    function guideStatus(panel, kind, title, lines = []) {
+      const box = document.createElement('div');
+      box.className = 'recitation-guide-status is-' + kind;
+      box.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+      const heading = document.createElement('strong');
+      heading.textContent = title;
+      box.append(heading);
+      for (const line of lines) {
+        const text = document.createElement('p');
+        text.dir = 'auto';
+        text.textContent = line;
+        box.append(text);
+      }
+      panel.replaceChildren(box);
+      panel.hidden = false;
+    }
+    function guidePreview(panel, code) {
+      const { state, errors, parsed } = guideCheck(code);
+      if (!state) return guideStatus(panel, 'info', guideUi('noWird'));
+      if (!parsed) return guideStatus(panel, 'error', guideUi('invalid'), [...errors.values()].map(error => error.message));
+      const host = document.createElement('section');
+      host.className = 'recitation-explanation';
+      explain(state, parsed, code.split('\n'), host);
+      host.hidden = false;
+      const intro = document.createElement('strong');
+      intro.className = 'recitation-guide-fits';
+      intro.innerHTML = guideIcons.check;
+      intro.append(guideUi('fits'));
+      panel.replaceChildren(intro, host);
+      panel.hidden = false;
+    }
+    function guideInsert(panel, code, mode) {
+      const current = codeInput.value;
+      const pending = current.trim() && current !== ruleText && current.trim() !== code.trim();
+      if (!mode && pending) {
+        const box = document.createElement('div');
+        box.className = 'recitation-guide-status is-warn';
+        box.setAttribute('role', 'alert');
+        const heading = document.createElement('strong');
+        heading.textContent = guideUi('unsaved');
+        const actions = document.createElement('div');
+        actions.className = 'recitation-guide-choices';
+        actions.append(
+          guideButton(guideUi('append'), '', () => guideInsert(panel, code, 'append'), 'is-primary'),
+          guideButton(guideUi('replace'), '', () => guideInsert(panel, code, 'replace')),
+          guideButton(guideUi('cancel'), '', () => { panel.hidden = true; panel.replaceChildren(); }),
+        );
+        box.append(heading, actions);
+        panel.replaceChildren(box);
+        panel.hidden = false;
+        actions.firstChild.focus();
+        return;
+      }
+      const next = mode === 'append' ? current.replace(/\s+$/, '') + '\n' + code : code;
+      const { state, errors, parsed } = guideCheck(next);
+      if (!state) return guideStatus(panel, 'info', guideUi('noWird'));
+      if (!parsed) return guideStatus(panel, 'error', guideUi(mode === 'append' ? 'appendInvalid' : 'invalid'), [...errors.values()].map(error => error.message));
+      codeInput.value = next;
+      clearTimeout(diagnosisTimer);
+      checkEditor();
+      help.close();
+      editor.querySelector('output').textContent = guideUi('inserted');
+      codeInput.focus();
+      codeInput.setSelectionRange(next.length - code.length, next.length);
+    }
+    function showHelp(index = -1, example = 0) {
       const pages = helpPages();
       const nav = help.querySelector('nav');
       const article = help.querySelector('article');
       const footer = help.querySelector('footer');
-      nav.hidden = index >= 0;
+      const rtl = getComputedStyle(help).direction === 'rtl';
+      if (index !== guideState.page) guideState.previous = null;
+      guideState.page = index;
+      guideState.example = example;
+      help.dataset.view = index < 0 ? 'home' : 'topic';
+      nav.hidden = false;
       article.hidden = index < 0;
-      const item = (text, action) => {
+      nav.setAttribute('aria-label', guideUi('home'));
+      nav.replaceChildren(...pages.map(([title, intro, examples], i) => {
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = text;
-        button.addEventListener('click', action);
-        return button;
-      };
-      nav.replaceChildren(...pages.map(([title], i) => {
-        const button = item(title, () => showHelp(i));
-        button.insertAdjacentHTML('afterbegin', helpIcons[i]);
+        button.className = 'recitation-guide-topic';
+        button.innerHTML = helpIcons[i];
+        const text = document.createElement('span');
+        const name = document.createElement('strong');
+        name.textContent = title;
+        const summary = document.createElement('small');
+        summary.textContent = index < 0 ? intro : '';
+        const count = document.createElement('em');
+        count.textContent = guideUi('count', { count: digits(examples.length) });
+        text.append(name, summary);
+        button.append(text, count);
+        if (i === index) button.setAttribute('aria-current', 'page');
+        button.addEventListener('click', () => showHelp(i));
         return button;
       }));
       footer.replaceChildren();
-      if (index < 0) return;
+      article.scrollTop = 0;
+      if (index < 0) { help.scrollTop = 0; return; }
       const [title, intro, examples] = pages[index];
+      const [label, snippet, note] = examples[example];
       const heading = document.createElement('h3');
+      heading.innerHTML = helpIcons[index];
+      heading.append(title);
+      heading.tabIndex = -1;
       const description = document.createElement('p');
-      heading.textContent = title;
-      heading.insertAdjacentHTML('afterbegin', helpIcons[index]);
+      description.className = 'recitation-guide-intro';
       description.textContent = intro;
-      article.replaceChildren(heading, description);
-      for (const [label, snippet, explanation] of examples) {
-        const block = document.createElement('section');
-        const caption = document.createElement('h4');
-        const code = document.createElement('pre');
-        const notes = document.createElement('p');
-        caption.textContent = label;
-        code.textContent = snippet;
-        code.dir = 'ltr';
-        notes.textContent = explanation;
-        block.append(caption, code, notes);
-        article.append(block);
+      const tabs = document.createElement('div');
+      tabs.className = 'recitation-guide-variants';
+      tabs.setAttribute('role', 'tablist');
+      tabs.setAttribute('aria-label', guideUi('examples'));
+      const panelId = 'recitation-guide-panel';
+      const tabButtons = examples.map(([name], i) => {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.setAttribute('role', 'tab');
+        tab.id = 'recitation-guide-tab-' + i;
+        tab.setAttribute('aria-controls', panelId);
+        tab.setAttribute('aria-selected', String(i === example));
+        tab.tabIndex = i === example ? 0 : -1;
+        tab.textContent = name;
+        tab.addEventListener('click', () => {
+          if (i === example) return;
+          guideState.previous = snippet;
+          showHelp(index, i);
+          help.querySelector('#recitation-guide-tab-' + i)?.focus();
+        });
+        return tab;
+      });
+      tabs.addEventListener('keydown', event => {
+        const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, Home: -example, End: examples.length - 1 - example }[event.key];
+        if (step === undefined) return;
+        event.preventDefault();
+        tabButtons[(example + step + examples.length) % examples.length].click();
+      });
+      tabs.append(...tabButtons);
+      const card = document.createElement('section');
+      card.className = 'recitation-guide-example';
+      card.id = panelId;
+      card.setAttribute('role', 'tabpanel');
+      card.setAttribute('aria-labelledby', 'recitation-guide-tab-' + example);
+      const caption = document.createElement('h4');
+      caption.textContent = label;
+      const code = guideCode(snippet, guideState.previous);
+      const notes = document.createElement('p');
+      notes.textContent = note;
+      const result = document.createElement('div');
+      result.className = 'recitation-guide-result';
+      result.setAttribute('aria-live', 'polite');
+      result.hidden = true;
+      const tools = document.createElement('div');
+      tools.className = 'recitation-guide-tools';
+      const copy = guideButton(guideUi('copy'), guideIcons.copy, async () => {
+        const ok = await guideCopyText(snippet);
+        copy.querySelector('span').textContent = guideUi(ok ? 'copied' : 'copyFailed');
+        copy.classList.toggle('is-done', ok);
+        setTimeout(() => { copy.querySelector('span').textContent = guideUi('copy'); copy.classList.remove('is-done'); }, 1600);
+      });
+      const preview = guideButton(guideUi('preview'), guideIcons.preview, () => {
+        const open = preview.getAttribute('aria-expanded') === 'true';
+        preview.setAttribute('aria-expanded', String(!open));
+        if (open) { result.hidden = true; result.replaceChildren(); } else guidePreview(result, snippet);
+      });
+      preview.setAttribute('aria-expanded', 'false');
+      const insert = guideButton(guideUi('insert'), guideIcons.insert, () => { preview.setAttribute('aria-expanded', 'false'); guideInsert(result, snippet); }, 'is-primary');
+      tools.append(insert, preview, copy);
+      card.append(caption, code);
+      if (guideState.previous) {
+        const hint = document.createElement('small');
+        hint.className = 'recitation-guide-diff';
+        hint.textContent = guideUi('changed');
+        card.append(hint);
       }
+      card.append(notes, tools, result);
+      const progress = document.createElement('small');
+      progress.className = 'recitation-guide-progress';
+      progress.textContent = guideUi('step', { n: digits(index + 1), total: digits(pages.length) });
+      article.replaceChildren(heading, progress, description, tabs, card);
+      nav.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       help.scrollTop = 0;
-      footer.append(item(toolLabels()[0], () => showHelp()));
-      if (index > 0) footer.append(item(loc('action.previous', 'Previous'), () => showHelp(index - 1)));
-      if (index + 1 < pages.length) footer.append(item(loc('action.next', 'Next'), () => showHelp(index + 1)));
+      const nav2 = (text, action, className) => guideButton(text, '', action, className);
+      footer.append(guideButton(guideUi('home'), guideIcons.home, () => showHelp()));
+      const pager = document.createElement('div');
+      pager.className = 'recitation-guide-pager';
+      if (index > 0) pager.append(nav2(loc('action.previous', 'Previous'), () => showHelp(index - 1)));
+      if (index + 1 < pages.length) pager.append(nav2(loc('action.next', 'Next'), () => showHelp(index + 1), 'is-primary'));
+      footer.append(pager);
     }
     editor.querySelector('[data-help]').addEventListener('click', () => { showHelp(); help.showModal(); });
     help.querySelector('[data-close-help]').addEventListener('click', () => help.close());
+    // ---- End recitation guide
     codeInput.addEventListener('scroll', () => {
       codeMirror.scrollTop = codeInput.scrollTop;
       codeMirror.scrollLeft = codeInput.scrollLeft;
