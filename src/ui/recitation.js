@@ -59,7 +59,6 @@
       '<button type="button" data-skip="5">' + forward + '</button><button type="button" data-listen>' + playIcon + '</button>' +
       '<button type="button" data-skip="-5">' + replay + '</button><button type="button" data-chapter="previous" disabled>' + previousIcon + '</button></div>' +
       '<div class="recitation-extras">' +
-      '<button type="button" data-repeat-settings>' + repeatIcon + '</button>' +
       '<button type="button" data-reconfigure>' + repeatIcon + '</button>' +
       '<button type="button" data-stop>' + svg('<path d="M6 6h12v12H6z"/>') + '</button>' +
       '<button type="button" data-dismiss>' + svg('<path d="m6 6 12 12M18 6 6 18"/>') + '</button>' +
@@ -86,6 +85,10 @@
     root.append(picker);
     const startButton = form.querySelector('[data-start-audio]');
     const repeatDialog = form.querySelector('.recitation-repeat-dialog');
+    // Keep the repeat dialog visible outside the setup form; its fields stay in form.elements via the form attribute.
+    form.id ||= 'recitation-range-' + Math.random().toString(36).slice(2);
+    root.append(repeatDialog);
+    repeatDialog.addEventListener('change', () => form.dispatchEvent(new Event('change')));
     const countDialog = document.createElement('dialog');
     countDialog.className = 'recitation-count-dialog';
     countDialog.innerHTML = '<header><strong></strong><button type="button">×</button></header><div></div>';
@@ -122,7 +125,7 @@
     repeatDialog.querySelectorAll('[data-repeat-tab]').forEach(button => {
       button.onclick = () => { repeatTab = button.dataset.repeatTab; syncRepeats(); };
     });
-    find('[data-repeat-settings]').onclick = () => { syncRepeats(); repeatDialog.showModal(); };
+
     repeatDialog.querySelector('[data-repeat-close]').onclick = () => repeatDialog.close();
     countDialog.querySelector('header button').onclick = () => countDialog.close();
     function chooseCount(name) {
@@ -235,7 +238,11 @@
       resetPlan();
       listen.click();
     };
-    find('[data-reconfigure]').onclick = () => { configuring = true; sync(); };
+    find('[data-reconfigure]').onclick = () => {
+      if (useCommandRange) return;
+      syncRepeats();
+      repeatDialog.showModal();
+    };
     find('[data-return-transport]').onclick = () => { configuring = false; sync(); };
     find('[data-stop]').onclick = () => { if (!useCommandRange) finishPlayback(); };
     find('[data-dismiss]').onclick = () => {
@@ -1900,7 +1907,14 @@
       startButton.setAttribute('aria-label', text[13]);
       find('[data-return-transport]').hidden = !configuring || !sequence.length;
       find('[data-return-transport]').setAttribute('aria-label', localized('recitation.audioControls', 'العودة إلى أدوات التشغيل', 'Back to playback controls'));
-      find('[data-reconfigure]').setAttribute('aria-label', text[1]);
+      // A running script owns repeats; keep seek, chapter, editor, downloads and speed available.
+      const repeatButton = find('[data-reconfigure]');
+      repeatButton.disabled = useCommandRange;
+      repeatButton.setAttribute('aria-label', useCommandRange
+        ? localized('recitation.repeatsScript', 'التكرار يتحكم فيه السكريبت أثناء تشغيله', 'Repeats are controlled by the running script')
+        : (localized('recitation.repeats', '', '') || text[1]));
+      repeatButton.title = repeatButton.getAttribute('aria-label');
+      if (useCommandRange) { if (repeatDialog.open) repeatDialog.close(); if (countDialog.open) countDialog.close(); }
       find('[data-stop]').setAttribute('aria-label', localized('recitation.stopPlayback', 'إيقاف التلاوة', 'Stop recitation'));
       find('[data-stop]').hidden = useCommandRange;
       find('[data-dismiss]').setAttribute('aria-label', localized('recitation.closePlayback', 'إغلاق المشغّل وإعادة ضبط التلاوة', 'Close and reset recitation'));
@@ -1961,9 +1975,10 @@
         const field = name => '<section data-repeat-group="' + name + '"><label><span></span><input name="' + name +
           '" type="number" value="1" min="1" max="10" required><button type="button" data-count-for="' + name +
           '"></button></label><label><span></span><input name="' + name + 'Pause" type="number" value="0" min="0" max="3600" step=".5" required></label></section>';
-        form.querySelector('.recitation-repeat-fields').innerHTML =
+        repeatDialog.querySelector('.recitation-repeat-fields').innerHTML =
           '<input type="number" name="first" hidden><input type="number" name="last" hidden>' +
           field('range') + field('verse') + '<section data-repeat-group="verse"><label><span></span><input name="smart" type="checkbox" role="switch"></label><small data-smart-hint></small></section>';
+        repeatDialog.querySelectorAll('input').forEach(input => input.setAttribute('form', form.id));
         repeatDialog.querySelectorAll('[data-count-for]').forEach(button => {
           button.onclick = () => chooseCount(button.dataset.countFor);
         });

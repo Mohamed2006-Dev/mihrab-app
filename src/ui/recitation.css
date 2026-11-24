@@ -332,7 +332,7 @@ html[data-a11y-font='clear'] .recitation-help :is(.recitation-guide-code, .recit
   justify-items: stretch;
 }
 .recitation-pilot[data-configuring] .recitation-range-setup { display: grid; gap: .45rem; }
-#quran-reader-dialog .recitation-pilot[data-configuring] :is(.recitation-transport, .recitation-timeline, .recitation-meta, .recitation-pop, [data-reconfigure], [data-stop], [data-dismiss]) { display: none; }
+#quran-reader-dialog .recitation-pilot[data-configuring] :is(.recitation-transport, .recitation-timeline, .recitation-meta, .recitation-pop, [data-stop], [data-dismiss]) { display: none; }
 .recitation-pilot[data-configuring] .recitation-extras { justify-content: center; }
 .recitation-range-endpoints { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: .4rem; align-items: center; }
 .recitation-range-endpoints button[data-boundary] {
@@ -976,3 +976,7 @@ html[data-a11y-font='clear'] .recitation-preset-open code { font-family: var(--f
 #quran-reader-dialog .recitation-presets-panel .recitation-preset-open { justify-items: start; border: 0; background: transparent; min-block-size: 0; }
 #quran-reader-dialog .recitation-presets-panel .recitation-preset-delete { border: 0; min-inline-size: 0; padding: 0; }
 #quran-reader-dialog .recitation-presets-panel .recitation-preset-delete:not(:hover):not([data-confirm]) { background: transparent; }
+
+/* Repeat button is disabled while a script controls repeats. */
+#quran-reader-dialog .recitation-extras [data-reconfigure]:disabled { opacity: .35; cursor: not-allowed; }
+#quran-reader-dialog .recitation-pilot > .recitation-repeat-dialog { color: var(--reader-ink); background: var(--reader-paper); }
