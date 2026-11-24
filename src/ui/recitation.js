@@ -3160,6 +3160,8 @@
       footer.replaceChildren();
       article.scrollTop = 0;
       if (index < 0) { help.scrollTop = 0; return; }
+      // Phone: keep the current topic chip visible in the one-line topic strip.
+      requestAnimationFrame(() => nav.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
       const [title, intro, examples] = pages[index];
       const [label, snippet, note] = examples[example];
       const heading = document.createElement('h3');
