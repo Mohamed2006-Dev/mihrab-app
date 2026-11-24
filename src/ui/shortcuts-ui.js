@@ -20,6 +20,25 @@ const desktopShortcuts = [
     if (document.getElementById('tab-youtube').classList.contains('active')) document.getElementById('btn-refresh-yt').click();
   }],
 ];
+const shortcutGroups = [
+  ['general', 'عام', 'General', ['settings', 'back', 'forward', 'sidebar']],
+  ['pages', 'الصفحات', 'Pages', ['prayers', 'hadith', 'quran', 'lessons', 'adhkar']],
+  ['tools', 'أدوات', 'Tools', ['refresh']],
+];
+const shortcutKeyNames = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Escape: 'Esc', Control: 'Ctrl' };
+function shortcutText(key, ar, en) {
+  const locale = window.mihrabLocale;
+  if (locale?.has?.(key)) return locale.t(key);
+  return (document.documentElement.lang || 'ar').startsWith('ar') ? ar : en;
+}
+// Draw a chord such as "Alt+ArrowLeft" as separate key caps.
+function fillShortcutKeys(node, chord) {
+  node.replaceChildren();
+  chord.split('+').forEach((key, index) => {
+    if (index) { const plus = document.createElement('span'); plus.className = 'shortcut-plus'; plus.textContent = '+'; node.append(plus); }
+    const cap = document.createElement('kbd'); cap.textContent = shortcutKeyNames[key] || key; node.append(cap);
+  });
+}
 const shortcutStorageKey = 'mihrab.shortcuts';
 const shortcutHistory = [];
 let shortcutHistoryIndex = -1;
@@ -76,35 +95,66 @@ function bindDesktopShortcuts() {
       if (!button) continue;
       const listening = action[0] === editing;
       button.dir = listening ? 'auto' : 'ltr';
-      button.textContent = listening ? window.mihrabLocale.localize('استماع…') : binding(action);
-      button.setAttribute('aria-label', window.mihrabLocale.localize(action[1]) + ' — ' + button.textContent);
+      if (listening) button.textContent = window.mihrabLocale.localize('استماع…');
+      else fillShortcutKeys(button, binding(action));
+      button.setAttribute('aria-label', window.mihrabLocale.localize(action[1]) + ' — ' + (listening ? button.textContent : binding(action)));
       button.setAttribute('aria-pressed', String(listening));
     }
   }
   function render() {
     host.replaceChildren();
+    host.classList.add('shortcut-groups');
+    const groupHosts = {};
+    for (const [key, ar, en, ids] of shortcutGroups) {
+      const section = document.createElement('section');
+      section.className = 'shortcut-group';
+      const heading = document.createElement('h4');
+      heading.dataset.shortcutGroup = key;
+      heading.textContent = shortcutText('settings.shortcuts.group.' + key, ar, en);
+      section.append(heading);
+      host.append(section);
+      for (const id of ids) groupHosts[id] = section;
+    }
     for (const action of desktopShortcuts) {
       const row = document.createElement('div');
-      row.className = 'directory-row';
+      row.className = 'directory-row shortcut-row';
       const label = document.createElement('span');
       label.textContent = action[1];
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'btn btn-secondary';
+      button.className = 'btn btn-secondary shortcut-keys';
       button.dir = 'ltr';
       button.dataset.shortcutAction = action[0];
       button.setAttribute('aria-label', action[1] + ' — ' + binding(action));
-      button.textContent = binding(action);
+      fillShortcutKeys(button, binding(action));
       button.addEventListener('click', () => {
         editing = editing === action[0] ? null : action[0];
         standaloneModifier = null;
         updateButtons();
       });
       row.append(label, button);
-      host.append(row);
+      (groupHosts[action[0]] || host).append(row);
+    }
+    const fixed = panel.querySelector(':scope .shortcut-settings > .directory-row');
+    const tools = host.querySelector('.shortcut-group:last-child');
+    if (fixed && tools) {
+      fixed.classList.add('shortcut-row', 'shortcut-fixed');
+      const cap = fixed.querySelector('kbd');
+      if (cap && !cap.classList.contains('shortcut-keys')) {
+        const keys = document.createElement('span'); keys.className = 'shortcut-keys'; keys.dir = 'ltr';
+        fillShortcutKeys(keys, 'Ctrl+Shift+Space'); cap.replaceWith(keys);
+      }
+      tools.append(fixed);
     }
     updateButtons();
   }
+  function relabelGroups() {
+    for (const [key, ar, en] of shortcutGroups) {
+      const node = host.querySelector('[data-shortcut-group="' + key + '"]');
+      if (node) node.textContent = shortcutText('settings.shortcuts.group.' + key, ar, en);
+    }
+  }
+  window.addEventListener('mihrab:interface-language-changed', relabelGroups);
   window.addEventListener('mihrab:interface-language-changed', updateButtons);
   window.mihrabLocale.ready.then(updateButtons);
   recordShortcutTab(document.querySelector('.tab-section.active')?.id || 'tab-prayers');
