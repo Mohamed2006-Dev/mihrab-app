@@ -1044,3 +1044,10 @@ html[data-a11y-font='clear'] .recitation-picker-text strong[dir=ltr] { font-fami
 .recitation-picker-panel .recitation-picker-option .recitation-picker-text { text-align: start; }
 .recitation-picker-logo[data-real] { background: #f4f7fb; }
 .recitation-picker-logo[data-real] img { inline-size: 1.35rem; block-size: 1.35rem; }
+
+/* ---- Guide: meaning on hover/tap (no permanent frames) ---- */
+.recitation-help .recitation-guide-code { position: relative; }
+.recitation-guide-code [data-group] { cursor: help; border-radius: .25rem; transition: background-color .12s ease, box-shadow .12s ease; }
+.recitation-guide-code .is-focus { background: color-mix(in srgb, var(--reader-accent) 22%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--reader-accent) 55%, transparent); }
+.recitation-guide-tip { position: absolute; z-index: 3; max-inline-size: min(22rem, calc(100% - 1rem)); padding: .45rem .65rem; border-radius: .5rem; border: 1px solid color-mix(in srgb, var(--reader-accent) 45%, transparent); background: var(--reader-background); color: var(--reader-ink); box-shadow: 0 .4rem 1.2rem rgb(0 0 0 / .28); font: .8rem/1.55 var(--font-family-base, system-ui); white-space: normal; text-align: start; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .recitation-guide-code [data-group] { transition: none; } }
