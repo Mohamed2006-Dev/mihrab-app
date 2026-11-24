@@ -2404,6 +2404,7 @@
           const endpoints = target[3] ? [resolve(from), resolve(to)] : [];
           if (target[3] && endpoints.some(range => !range)) { fail('No ' + unit + ' ' + (endpoints[0] ? to : from) + (outer ? ' in this ' + outer + ' container' : ' in this Wird'), 'Scope'); continue; }
           const partial = target[3] && !clipRequested && endpoints.find(range => !contains(scope, range));
+          if (partial && !overlaps(partial, scope)) { fail(unit + ' ' + (partial === endpoints[0] ? from : to) + ' is outside ' + (outer ? 'this container' : 'the playback range'), 'Scope'); continue; }
           if (partial) { fail(unit + ' ' + (partial === endpoints[0] ? from : to) + ' is only partly inside ' + (outer ? 'this container' : 'the playback range') + ' (' + where(Math.max(partial[0], scope[0])) + '–' + where(Math.min(partial[1], scope[1])) + '); add clip', 'Scope'); continue; }
           const extent = target[3] ? [endpoints[0][0], endpoints[1][1]] : scope;
           if (clipRequested && !overlaps(extent,scope)) { fail('No intersection remains after clip', 'Scope'); continue; }
