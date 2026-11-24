@@ -1236,8 +1236,9 @@
     const stopScript = scriptControls.lastElementChild;
     const naming = document.createElement('dialog');
     naming.className = 'recitation-name';
-    naming.innerHTML = '<form><label><span></span><input required maxlength="70"></label><menu><button type="submit"></button><button type="button">×</button></menu></form>';
-    naming.querySelector('[type="submit"]').innerHTML = svg('<path d="m5 12 4 4L19 6"/>');
+    naming.innerHTML = '<form><header><span class="recitation-name-mark">' + svg('<path d="M5 4h12l3 3v13H4V4zm3 0v6h8V4M8 20v-6h8v6"/>') + '</span><strong></strong></header>' +
+      '<label><span></span><input required maxlength="70" autocomplete="off" dir="auto"></label><small class="recitation-name-hint" role="status" hidden></small>' +
+      '<menu><button type="button"></button><button type="submit"></button></menu></form>';
     naming.querySelector('[type="button"]').addEventListener('click', () => naming.close());
     root.append(naming);
     const tools = editor.querySelector('footer');
@@ -2481,11 +2482,24 @@
     save.addEventListener('click', () => {
       if (!codeInput.value.trim() || checkEditor().size) return;
       naming.querySelector('label span').textContent = toolLabels()[4];
-      naming.querySelector('[type="submit"]').setAttribute('aria-label', toolLabels()[2]);
+      naming.querySelector('header strong').textContent = toolLabels()[2];
+      const submit = naming.querySelector('[type="submit"]');
+      submit.innerHTML = svg('<path d="m5 12 4 4L19 6"/>');
+      submit.append(loc('action.save', tr('حفظ', 'Save')));
+      submit.disabled = true;
+      naming.querySelector('[type="button"]').textContent = loc('action.cancel', tr('إلغاء', 'Cancel'));
+      naming.querySelector('.recitation-name-hint').hidden = true;
       const input = naming.querySelector('input');
       input.value = '';
       naming.showModal();
       input.focus();
+    });
+    naming.querySelector('input').addEventListener('input', event => {
+      const name = event.target.value.trim();
+      const hint = naming.querySelector('.recitation-name-hint');
+      naming.querySelector('[type="submit"]').disabled = !name;
+      hint.hidden = !presets.some(item => item.name === name);
+      hint.textContent = loc('recitation.presetReplace', tr('يوجد قالب بهذا الاسم وسيُستبدل.', 'A preset with this name exists and will be replaced.'));
     });
     naming.querySelector('form').addEventListener('submit', event => {
       event.preventDefault();

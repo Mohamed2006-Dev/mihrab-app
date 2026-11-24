@@ -907,3 +907,24 @@ html[data-a11y-font='clear'] #quran-reader-dialog .recitation-assistant :is(.rec
 @keyframes nabraStopRing { 0% { box-shadow:0 0 0 0 #e6eef866; } 70%,100% { box-shadow:0 0 0 7px #e6eef800; } }
 .recitation-assistant-stopped { display:block;margin-block-start:.25rem;font-size:.7rem;color:#c9d8ec;opacity:.8; }
 .recitation-guide-code .is-added { display: inline-block; min-inline-size: 100%; border-radius: .25rem; background: color-mix(in srgb, var(--reader-accent) 14%, transparent); }
+
+/* Save-preset naming dialog: titled card, labeled field, replace hint and explicit Cancel/Save actions. */
+.recitation-pilot .recitation-name { inline-size: min(24rem, calc(100vw - 1.5rem)); padding: 1.15rem; box-sizing: border-box; background: var(--reader-paper); border: 1px solid var(--reader-line); border-radius: 1rem; box-shadow: 0 18px 60px #0007; }
+.recitation-name::backdrop { background: #0008; }
+.recitation-name form { display: grid; gap: .8rem; margin: 0; }
+.recitation-name header { display: flex; align-items: center; gap: .65rem; }
+.recitation-name header strong { font-size: 1.15em; }
+.recitation-name-mark { display: grid; place-items: center; inline-size: 2.3rem; block-size: 2.3rem; border-radius: .7rem; flex: none; color: var(--reader-accent); background: color-mix(in srgb, var(--reader-accent) 15%, var(--reader-paper)); }
+#quran-reader-dialog .recitation-pilot .recitation-name label { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; margin: 0; padding: 0; border: 0; }
+.recitation-name label span { color: var(--reader-muted); font-size: .88em; }
+#quran-reader-dialog .recitation-pilot .recitation-name input { box-sizing: border-box; inline-size: 100%; min-block-size: 2.6rem; padding: .5rem .75rem; border: 1px solid var(--reader-line); border-radius: .6rem; background: var(--reader-background); color: var(--reader-ink); font: inherit; }
+.recitation-name input:focus-visible { outline: 2px solid var(--reader-accent); outline-offset: 1px; border-color: var(--reader-accent); }
+.recitation-name-hint { color: #ffbf81; font-size: .85em; }
+.recitation-name-hint[hidden] { display: none; }
+.recitation-name menu { display: flex; justify-content: flex-end; gap: .5rem; margin: .2rem 0 0; padding: 0; }
+.recitation-name menu button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-block-size: 2.5rem; min-inline-size: 6rem; padding: .45rem 1rem; border: 1px solid var(--reader-line); border-radius: .6rem; background: transparent; color: inherit; font: inherit; font-weight: 600; }
+.recitation-name menu button svg { inline-size: 1.1em; block-size: 1.1em; }
+.recitation-name menu [type=submit] { background: var(--reader-accent); border-color: var(--reader-accent); color: var(--reader-paper); }
+.recitation-pilot .recitation-name menu [type=submit]:not(:disabled):hover { background: color-mix(in srgb, var(--reader-accent) 85%, #fff); }
+.recitation-name menu [type=submit]:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 420px) { .recitation-name menu button { flex: 1; } }
