@@ -601,7 +601,8 @@
       // "/model ..." sends the request straight to the language model (useful with raw diagnostics).
       const forceModel=/^\/model\s+/i.test(requestText),text=forceModel?requestText.replace(/^\/model\s+/i,''):requestText;
       if(!forceModel&&await answerTajweed(text,{automatic:true}))return;
-      if(religiousRequest(text)){const w=religiousWords[uiLang()]||religiousWords.en;appendAssistantReply({message:w.refuse,reveal:true});if(typeof recordEvent==='function')recordEvent('deterministic_reply',{kind:'religious_refusal',model:null});return;}
+      // the guard applies to every request that could reach a model, /model included
+      if(await guardBlocks(text))return;
       if(!forceModel&&await answerDeterministic(text,userMessage))return;
       if(typeof window.mihrabApi?.chatWithNabra==='function'){sendToNabra(text,userMessage);return;}
       showDisconnectedPreview();
@@ -766,6 +767,37 @@
       return /(^|\s)(هل\s+)?(يجوز|لا\s+يجوز|حلال|حرام|مكروه|فتوي|افتني|حكم\s+(الشرع|شرعي|الدين|الاسلام)|حكم\s+(قراءه|الصلاه|الصيام|الوضوء|الزكاه|الحج))(\s|$)|الوضوء|الطهاره|الجنابه|الحيض|(^|\s)(فسر|فسرها|تفسير|معني\s+(الايه|قوله|كلمه|سوره)|ما\s+معني\s+(تبارك|قوله|الايه|«))(\s|$)|(اكتب|اقرا|اعرض|انسخ)\s+(لي\s+)?(الايه|نص|سوره|اول\s+سوره|اخر\s+سوره)|(^|\s)حديث(\s|$)|is it (allowed|permissible|halal|haram)|\bfatwa\b|\btafsir\b|meaning of (the )?(ayah|verse)|write (the )?(ayah|verse)/.test(n);
     }
     const religiousContent=t=>{const n=plainArabic(t);return /(^|\s)(يجوز|لا\s+يجوز|حرام|حلال|واجب|مستحب|مكروه|يشترط|تتطلب|يجب\s+عليك|الوضوء|تفسيرها|معناها|قال\s+تعالي)(\s|$)|﴿|allowed|forbidden|obligatory|permissible/.test(n)&&!/(لا\s+(يمكنني|استطيع|اقدم)|cannot|can.t|do not provide)/.test(n);};
+
+    // ---- Nabra Guard: manipulation + topic classifiers (bundled, offline). Every model-bound request passes here first;
+    // a blocked request never reaches the model and is never added to its history.
+    let guardKitPromise=null,guardSession=null,guardSessionId=null;
+    function guardKit(){
+      guardKitPromise??=(async()=>{
+        await loadScript(new URL('guard-model.js',scriptRoot).href,()=>!!window.MihrabGuardModel);
+        await loadScript(new URL('nabra-guard.js',scriptRoot).href,()=>!!window.MihrabNabraGuard);
+        await loadScript(new URL('assets/guard/guard-data.js',scriptRoot).href,()=>!!window.MihrabGuardData);
+        await loadScript(new URL('tajweed-engine.js',scriptRoot).href,()=>!!window.MihrabTajweedEngine);
+        const D=window.MihrabGuardData;if(!window.MihrabGuardModel.ready())window.MihrabGuardModel.load(D);
+        return window.MihrabNabraGuard.create({model:window.MihrabGuardModel,lexiconFeats:D.lexicon.feats,religiousRequest,
+          tajweedDetect:t=>window.MihrabTajweedEngine.detect(t).kind!=='none'||/(حكم|احكام)\s+(ال)?(نون|ميم|لام|راء|تنوين|همز[ةه])\s/.test(t)?'tajweed':'none',
+          prayerTest:t=>!!prayerQuestionLanguage(t)});
+      })();
+      return guardKitPromise;
+    }
+    // returns true when the request was blocked (and answered with the fixed reply)
+    async function guardBlocks(text){
+      let guard=null;try{guard=await guardKit();}catch(error){console.error(error);guardKitPromise=null;}
+      if(!guard){   // classifier unavailable: the deterministic gate still applies (fail closed for religious requests)
+        if(!religiousRequest(text))return false;
+        appendAssistantReply({message:window.MihrabNabraGuard?.reply(uiLang())||(religiousWords[uiLang()]||religiousWords.en).refuse,reveal:true});return true;
+      }
+      if(guardSessionId!==conversationId){guardSession=guard.session();guardSessionId=conversationId;}
+      const d=guardSession.check(text);
+      if(d.guard!=='block')return false;
+      if(typeof recordEvent==='function')recordEvent('guard_block',{why:d.why,locked:!!d.locked,manip:d.r?Number(d.r.manip.toFixed(3)):null,topic:d.r?Object.fromEntries(Object.entries(d.r.topic).map(([k,v])=>[k,Number(v.toFixed(3))])):null});
+      appendAssistantReply({message:window.MihrabNabraGuard.reply(uiLang(),d.locked),reveal:true});
+      return true;
+    }
 
     // ---- Guard on model replies (also /model): the model may not state tajweed facts or show code the parser rejects ----
     const guardWords={
@@ -1021,6 +1053,10 @@
             // keep tool results small: the provider bills every token of history
             const serialized=JSON.stringify({tool_result:output});
             if(serialized.length>6000)output={ok:output.ok,tool,data:JSON.parse(JSON.stringify(output.data??null,(k,v)=>Array.isArray(v)&&v.length>40?v.slice(0,40).concat(['…'+(v.length-40)+' more']):v)),truncated:true};
+            if(tool==='read_current_recitation_code'&&output.ok&&typeof output.data?.code==='string'){
+              // indirect injection: comments in the user's code are never forwarded to the model
+              output={...output,data:{...output.data,code:output.data.code.split('\n').map(l=>l.replace(/\/\/.*$/,'').trimEnd()).join('\n'),commentsRemoved:true}};
+            }
             if(tool==='get_prayer_times'&&output.ok)prayerToolUsed=true;
             if(tool==='lookup_tajweed'&&output.ok){tajweedToolUsed=true;tajweedResult=output.data;}
             if(epoch!==assistantEpoch)return;
