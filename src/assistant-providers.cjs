@@ -72,14 +72,29 @@ function create({file,safeStorage,nabra,systemPath,defaultServer='',fetchImpl=fe
   const r=await request(c.endpoint+'/models',{headers});if(!Array.isArray(r.data))throw Error('INVALID_MODELS_RESPONSE');return r.data.map(r=>String(r.id)).map(id=>p.id==='gemini'?id.replace(/^models\//,''):id);
  }
  async function test(input){const c=candidate(input,true),ids=await models(c);const model=c.model||ids[0];const found=!c.model||ids.includes(c.model);if(c.id!=='nabra'&&model&&found){let base=c.endpoint,key=c.key;if(c.id==='gguf'){const r=await gguf.start(c);base=r.endpoint;key=r.key;}const headers={'Content-Type':'application/json'};if(key)headers.Authorization='Bearer '+key;const r=await request(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages:[{role:'user',content:'Reply with OK only.'}],stream:false,...generationOptions(c.id,128)})});if(!r.choices?.[0]?.message?.content?.trim())throw Error('EMPTY_PROVIDER_RESPONSE');}return {connected:true,modelFound:found,models:ids.slice(0,500)};}
- function generationOptions(id,limit=2048){return {...(id==='openai'?{max_completion_tokens:limit}:{max_tokens:limit}),...(id==='deepseek'?{thinking:{type:'disabled'}}:{})};}
+ function generationOptions(id,limit=1200){return {...(id==='openai'?{max_completion_tokens:limit}:{max_tokens:limit}),...(id==='deepseek'?{thinking:{type:'disabled'}}:{})};}
  function status(){const d=read(),p=preset(d.selected);if(p.id==='nabra')return {...nabra.status(),providerId:'nabra',providerLabel:'Nabra',model:'Qwen3.5-2B'};const r=d.profiles[p.id];return {available:!!r&&(p.kind!=='external'||!!(memoryKeys.get(p.id)||r.credential)),diagnosticMode:false,providerId:p.id,providerLabel:p.name,model:r?.model||path.basename(r?.modelPath||''),external:p.kind==='external'};}
+ // External / unbundled models: a compact prompt. The Wird, the editor, the language reference and app facts are
+ // fetched through tools only when needed; no live context or app policy is inlined in every request.
  function prompt(payload,c){
-  const s=payload.scope;let scope=s;
-  if(s?.tables){const nums=new Set((payload.messages.at(-1)?.content.match(/\d+/g)||[]).map(Number));scope={...s,tables:Object.fromEntries(Object.entries(s.tables).map(([u,rows])=>[u,rows.length<=24?rows:rows.filter((r,i)=>i<2||i>=rows.length-2||nums.has(r[0])||nums.has(r[1])).slice(0,24)]))};}
-  const policy=require('./assistant-runtime-policy.cjs').build({providerId:c.id,model:c.model||'mihrab-local',external:preset(c.id).kind==='external',baseSystem:fs.readFileSync(systemPath,'utf8')});
-  const system=policy.system+'\nLanguage: '+payload.language+'\nLIVE CURRENT WIRD (use explicit columns and numbering; do not invent coordinates): '+JSON.stringify(scope);
-  return {messages:[{role:'system',content:system},...payload.messages],runtimeContext:policy.runtimeContext};
+  const tools=require('./ui/assistant-tools.js')({}).list().filter(t=>!['get_privacy_links','get_app_links'].includes(t.name))
+    .map(t=>t.name+'('+Object.keys(t.parameters||{}).join(',')+')').join('; ');
+  const base=fs.readFileSync(path.join(path.dirname(systemPath),'nabra-external-system.txt'),'utf8').trim();
+  const system=base+'\nTools: '+tools+'\nLanguage: '+payload.language;
+  const runtimeContext={assistantName:'Nabra',providerId:c.id,model:c.model||'mihrab-local',executionMode:'external',policyVersion:'mihrab-external-lean-v1',
+    systemPromptSha256:crypto.createHash('sha256').update(system).digest('hex')};
+  return {messages:[{role:'system',content:system},...payload.messages],runtimeContext};
+ }
+ // The first balanced JSON object in a reply (providers may wrap it in prose, tags or fences).
+ function extractJson(raw){
+  const text=raw.trim().replace(/^```(?:json)?\s*\n?/i,'').replace(/\s*```$/,'');
+  try{return JSON.parse(text);}catch{}
+  const start=text.indexOf('{');if(start<0)return null;
+  let depth=0,inString=false,escaped=false;
+  for(let i=start;i<text.length;i++){const ch=text[i];
+   if(inString){if(escaped)escaped=false;else if(ch==='\\')escaped=true;else if(ch==='"')inString=false;continue;}
+   if(ch==='"')inString=true;else if(ch==='{')depth++;else if(ch==='}'&&--depth===0){try{return JSON.parse(text.slice(start,i+1));}catch{return null;}}}
+  return null;
  }
  async function chat(payload){
   if(!payload||!Array.isArray(payload.messages)||!payload.messages.length||payload.messages.length>40||JSON.stringify(payload).length>512000)throw Error('INVALID_REQUEST');
@@ -96,10 +111,11 @@ function create({file,safeStorage,nabra,systemPath,defaultServer='',fetchImpl=fe
    const headers={'Content-Type':'application/json'};if(key)headers.Authorization='Bearer '+key;
    const r=await request(base+'/chat/completions',{method:'POST',headers,signal:controller.signal,body:JSON.stringify({model,messages:prepared.messages,stream:false,...generationOptions(c.id)})});
    const content=r.choices?.[0]?.message?.content;const raw=typeof content==='string'?content:Array.isArray(content)?content.map(v=>v.text||'').join(''):null;if(!raw?.trim())throw Error(r.choices?.[0]?.finish_reason==='length'?'PROVIDER_OUTPUT_LIMIT':'INVALID_PROVIDER_RESPONSE');
-   let answer;try{answer=JSON.parse(raw.trim().replace(/^```(?:json)?\s*\n?/i,'').replace(/\s*```$/,''));}catch{answer={action:'reply',message:raw};}
+   let answer=extractJson(raw);if(!answer)answer={action:'reply',message:raw};
    if(!answer||typeof answer!=='object'||Array.isArray(answer))answer={action:'reply',message:raw};
    // Accept a provider's command alias without rewriting the original response.
    if(!answer.action&&['compile','repair','reply','clarify','offer_alternative','tool_call'].includes(answer.command))answer={...answer,action:answer.command};
+   if(!answer.action&&(answer.tool||answer.name||answer.function))answer={...answer,action:'tool_call'};
    return {answer,runtimeContext:prepared.runtimeContext,rawResponse:raw,seconds:(Date.now()-started)/1000,providerId:c.id,model,contextUsage:{usage:r.usage||null,historyMessagesReceived:payload.messages.length}};
   }catch(error){if(error.name==='AbortError')throw Error('CANCELLED');if(/^PROVIDER_|INVALID_/.test(error.message))throw error;throw Error('PROVIDER_CONNECTION_FAILED');}
   finally{clearTimeout(timer);if(abort===controller)abort=null;}

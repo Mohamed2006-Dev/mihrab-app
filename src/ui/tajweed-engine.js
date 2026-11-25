@@ -244,19 +244,21 @@
     const L = lang === 'ar' ? 'ar' : 'en';
     return { id, name: c.names[L], definition: c.def[L], letters: c.letters, length: c.length, examples: examples(data, id), definitionLanguage: L };
   }
-  function at(data, surah, ayah, riwaya = 'hafs') {
+  function at(data, surah, ayah, riwaya = 'hafs', lang = 'ar') {
+    const L = lang === 'ar' ? 'ar' : 'en';
     if (riwaya !== 'hafs') return { kind: 'unavailable', riwaya };
     const i = verseIndex(data, surah, ayah); if (i < 0) return { kind: 'no-ayah', surah, ayah };
     const text = data.hafs.verses[i], list = [];
     for (const [a, b, r] of data.tajweed.verses[i] || []) {
       const c = conceptOfDataRule(data.tajweed.rules[r][1]); if (!c) continue;
-      list.push({ id: c.id, name: c.names.ar, word: wordAround(text, a, b), letters: text.slice(a, b) });
+      list.push({ id: c.id, name: c.names[L], word: wordAround(text, a, b), letters: text.slice(a, b) });
     }
-    const fixed = C.filter(c => c.refs.some(([s, a]) => s === surah && a === ayah)).map(c => ({ id: c.id, name: c.names.ar, word: null }));
+    const fixed = C.filter(c => c.refs.some(([s, a]) => s === surah && a === ayah)).map(c => ({ id: c.id, name: c.names[L], word: null }));
     return { kind: 'ayah', surah, ayah, rules: [...list, ...fixed] };
   }
   // a quoted Quran word -> its first occurrences in the Mushaf and the rules the data marks on it
-  function findWord(data, word, limit = 3) {
+  function findWord(data, word, limit = 3, lang = 'ar') {
+    const L = lang === 'ar' ? 'ar' : 'en';
     const target = normalize(word).replace(/\s+/g, ' ');
     const parts = target.split(' '), out = [];
     for (let i = 0; i < data.hafs.verses.length && out.length < limit; i++) {
@@ -267,7 +269,7 @@
         const a = span[0].index, b = span.at(-1).index + span.at(-1)[0].length;
         const found = [];
         for (const [x, y, r] of data.tajweed.verses[i] || []) if (x < b && y > a) {
-          const c = conceptOfDataRule(data.tajweed.rules[r][1]); if (c && !found.some(f => f.id === c.id)) found.push({ id: c.id, name: c.names.ar, letters: text.slice(x, y) });
+          const c = conceptOfDataRule(data.tajweed.rules[r][1]); if (c && !found.some(f => f.id === c.id)) found.push({ id: c.id, name: c.names[L], letters: text.slice(x, y) });
         }
         const [s, ay] = refOf(data, i);
         out.push({ surah: s, ayah: ay, word: text.slice(a, b), rules: found });
@@ -281,8 +283,8 @@
     const ref = n.match(/(\d{1,3})\s*[:：]\s*(\d{1,3})/) || null;
     const d = detect(text);
     if (riwaya !== 'hafs' && d.kind !== 'none') return { kind: 'unavailable', riwaya };
-    if (ref && data && (d.kind !== 'none' || cues.test(n))) return at(data, +ref[1], +ref[2], riwaya);
-    if (d.kind === 'word') return data ? { kind: 'word', word: d.word, occurrences: findWord(data, d.word) } : { kind: 'word', word: d.word, occurrences: [] };
+    if (ref && data && (d.kind !== 'none' || cues.test(n))) return at(data, +ref[1], +ref[2], riwaya, lang);
+    if (d.kind === 'word') return data ? { kind: 'word', word: d.word, occurrences: findWord(data, d.word, 3, lang) } : { kind: 'word', word: d.word, occurrences: [] };
     if (d.kind === 'rules') return { kind: 'rules', rules: d.rules.map(id => rule(id, lang, data)) };
     if (d.kind === 'family') return { kind: 'family', family: d.family, rules: d.rules.map(id => ({ id, name: byId.get(id).names[lang === 'ar' ? 'ar' : 'en'] })) };
     if (d.kind === 'unknown') return { kind: 'unknown', term: d.term, known: C.map(c => ({ id: c.id, name: c.names[lang === 'ar' ? 'ar' : 'en'] })) };

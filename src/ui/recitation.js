@@ -321,7 +321,7 @@
     };
     assistant.innerHTML = '<header><div class="recitation-assistant-heading">' + assistantIcon() + '<div class="recitation-assistant-identity"><h3></h3><span class="recitation-assistant-subtitle"></span></div></div><span class="recitation-assistant-state"><i aria-hidden="true"></i><span></span></span></header>' +
       '<div class="recitation-assistant-messages" role="log" aria-live="polite" aria-relevant="additions text"><div class="recitation-assistant-empty">' + assistantIcon() + '<strong></strong><p></p><div class="nabra-quick-actions"></div></div></div>' +
-      '<form class="recitation-assistant-compose"><div class="recitation-assistant-input"><textarea rows="2" maxlength="2000" dir="auto"></textarea><button type="submit" disabled>' + svg('<path d="m12 19 0-14m-6 6 6-6 6 6"/>') + '</button></div><small></small><p class="recitation-assistant-notice" role="status" hidden></p></form>';
+      '<form class="recitation-assistant-compose"><div class="recitation-assistant-commands" role="menu" hidden></div><div class="recitation-assistant-input"><button type="button" class="recitation-assistant-plus" aria-haspopup="menu" aria-expanded="false">' + svg('<path d="M12 5v14M5 12h14"/>') + '</button><textarea rows="2" maxlength="2000" dir="auto"></textarea><button type="submit" disabled>' + svg('<path d="m12 19 0-14m-6 6 6-6 6 6"/>') + '</button></div><small></small><p class="recitation-assistant-notice" role="status" hidden></p></form>';
     editor.append(assistant);
     // Editor and Nabra get separate pages in the drawer so neither is squeezed; a tab bar switches between them.
     const pageTabs=document.createElement('div');pageTabs.className='recitation-editor-pages';pageTabs.setAttribute('role','tablist');
@@ -539,6 +539,7 @@
       assistantInput.style.height = 'auto';
       assistantSend.disabled = true;
       requestAnimationFrame(() => log.scrollTo({ top: log.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
+      if(/^\/(?!model\s)[a-z-]+/i.test(requestText)){runNabraCommand(requestText,message);return;}
       const prayerLanguage=typeof window.mihrabApi?.getPrayerTimes==='function'?prayerQuestionLanguage(requestText):null;
       const quick=pendingQuickAction;pendingQuickAction=null;
       if(quick){handleQuickAction(quick,requestText,message);return;}
@@ -599,10 +600,140 @@
     async function routeAssistantRequest(requestText,userMessage){
       // "/model ..." sends the request straight to the language model (useful with raw diagnostics).
       const forceModel=/^\/model\s+/i.test(requestText),text=forceModel?requestText.replace(/^\/model\s+/i,''):requestText;
+      if(!forceModel&&await answerTajweed(text,{automatic:true}))return;
       if(!forceModel&&await answerDeterministic(text,userMessage))return;
       if(typeof window.mihrabApi?.chatWithNabra==='function'){sendToNabra(text,userMessage);return;}
       showDisconnectedPreview();
     }
+
+    // ---- Tajweed: deterministic engine (verified definitions + Mushaf positions). No model ever states a tajweed fact.
+    const uiLang=()=>(document.documentElement.lang||'ar').split('-')[0];
+    const scriptRoot=new URL('.',document.querySelector('script[src*="recitation.js"]')?.src||location.href);
+    function loadScript(src,ready){
+      if(ready())return Promise.resolve();
+      return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=()=>{s.remove();ready()?resolve():reject(Error('LOAD_FAILED'));};s.onerror=()=>{s.remove();reject(Error('LOAD_FAILED'));};document.head.append(s);});
+    }
+    async function tajweedKit(withData=true){
+      await loadScript(new URL('tajweed-engine.js',scriptRoot).href,()=>!!window.MihrabTajweedEngine);
+      const data=window.mihrabQuranReaderData||(window.mihrabQuranReaderData=Object.create(null));
+      if(withData){
+        const base=new URL('assets/quran-reader/',scriptRoot);
+        await Promise.all([loadScript(new URL('hafs.js',base).href,()=>!!data.hafs),loadScript(new URL('tajweed-hafs.js',base).href,()=>!!data.tajweed)]).catch(()=>{});
+      }
+      return {engine:window.MihrabTajweedEngine,data:data.hafs&&data.tajweed?{hafs:data.hafs,tajweed:data.tajweed}:null};
+    }
+    const tajweedWords={
+      ar:{letters:'الحروف',length:'المقدار',counts:'حركة',or:' أو ',example:'مثال',in:'في',none:'لا توجد في أحكام حفص المعتمدة عندي قاعدة بهذا الاسم',list:'اكتب /tajweed-rules لعرض القواعد المتاحة.',family:'أحكام هذا الباب:',pick:'اكتب /tajweed ثم اسم القاعدة لعرض تعريفها.',
+        warsh:'بيانات أحكام التجويد متوفرة لرواية حفص فقط حاليًا.',noWord:'لم أجد هذه الكلمة في المصحف.',noRules:'لا تحمل بيانات المصحف حكمًا على هذه الكلمة.',ayah:'الأحكام المعلّمة في الآية',noAyah:'لا توجد هذه الآية.',all:'قواعد التجويد المتاحة (حفص):',source:'من بيانات المصحف'},
+      en:{letters:'Letters',length:'Length',counts:'counts',or:' or ',example:'Example',in:'in',none:'There is no rule by this name among the verified Hafs rules I have',list:'Type /tajweed-rules to list the available rules.',family:'Rules in this group:',pick:'Type /tajweed and a rule name to see its definition.',
+        warsh:'Tajweed data is available for Hafs only for now.',noWord:'I could not find this word in the Mushaf.',noRules:'The Mushaf data marks no rule on this word.',ayah:'Rules marked in ayah',noAyah:'This ayah does not exist.',all:'Available tajweed rules (Hafs):',source:'from the Mushaf data'}
+    };
+    function formatTajweed(r){
+      const w=tajweedWords[uiLang()]||tajweedWords.en,ref=(s,a)=>s+':'+a;
+      if(r.kind==='unavailable')return w.warsh;
+      if(r.kind==='no-ayah')return w.noAyah;
+      if(r.kind==='unknown')return w.none+(r.term?' («'+r.term+'»)':'')+'. '+w.list;
+      if(r.kind==='family')return w.family+'\n'+r.rules.map(x=>'- '+x.name).join('\n')+'\n\n'+w.pick;
+      if(r.kind==='ayah')return '**'+w.ayah+' '+ref(r.surah,r.ayah)+'** ('+w.source+')\n'+([...new Map(r.rules.map(x=>[x.id+'|'+(x.word||''),x])).values()].map(x=>'- '+x.name+(x.word?' — «'+x.word+'»':'')).join('\n')||'-');
+      if(r.kind==='word'){
+        if(!r.occurrences.length)return w.noWord;
+        return r.occurrences.map(o=>'**«'+o.word+'»** ('+ref(o.surah,o.ayah)+')\n'+(o.rules.length?o.rules.map(x=>'- '+x.name).join('\n'):w.noRules)).join('\n\n');
+      }
+      if(r.kind==='rules')return r.rules.map(x=>{
+        const len=x.length==null?'':String(x.length).split('|').join(w.or)+' '+w.counts;
+        const ex=x.examples?.[0];
+        return '**'+x.name+'**\n'+x.definition+(x.letters?'\n'+w.letters+': '+x.letters:'')+(len?'\n'+w.length+': '+len:'')+(ex?'\n'+w.example+': '+(ex.word?'«'+ex.word+'» ':'')+'('+ref(ex.surah,ex.ayah)+')':'');
+      }).join('\n\n');
+      return '';
+    }
+    // automatic=true: only claim the request when the engine is sure it is a tajweed question
+    async function answerTajweed(text,{automatic=false,list=false}={}){
+      let kit;
+      try{
+        if(automatic){await loadScript(new URL('tajweed-engine.js',scriptRoot).href,()=>!!window.MihrabTajweedEngine);if(window.MihrabTajweedEngine.detect(text).kind==='none')return false;}
+        kit=await tajweedKit(true);
+      }catch{return false;}
+      const riwaya=context()?.edition||'hafs';
+      let r;
+      if(list){const L=uiLang()==='ar'?'ar':'en';r=null;
+        const msg=(tajweedWords[uiLang()]||tajweedWords.en).all+'\n'+kit.engine.concepts.map(c=>'- '+c.names[L]).join('\n')+'\n\n'+(tajweedWords[uiLang()]||tajweedWords.en).pick;
+        appendAssistantReply({message:msg,reveal:true});return true;}
+      r=kit.engine.answer(text,{lang:uiLang(),data:kit.data,riwaya});
+      if(r.kind==='none')return false;
+      if(typeof recordEvent==='function')recordEvent('deterministic_reply',{kind:'tajweed_'+r.kind,engine:'tajweed-v'+kit.engine.version,model:null});
+      appendAssistantReply({message:formatTajweed(r),reveal:true});
+      return true;
+    }
+    // ---- Slash commands (also listed in the "+" menu) ----
+    const nabraCommands=[
+      {name:'/prayer-times',ar:'مواقيت الصلاة لليوم',en:'Today’s prayer times'},
+      {name:'/tajweed-rules',ar:'قائمة قواعد التجويد المتاحة',en:'List the available tajweed rules'},
+      {name:'/tajweed',arg:' ',ar:'تعريف قاعدة أو حكم كلمة بين «»',en:'A rule definition, or the rules on a «word»'},
+      {name:'/ayah-rules',arg:' 1:1',ar:'أحكام التجويد في آية (سورة:آية)',en:'Tajweed rules in an ayah (surah:ayah)'},
+      {name:'/validate',ar:'افحص كود المحرر الحالي',en:'Check the current editor code'},
+      {name:'/explain',ar:'اشرح كود المحرر سطرًا بسطر',en:'Explain the editor code line by line'},
+      {name:'/guide',ar:'افتح دليل لغة التكرار',en:'Open the recitation language guide'},
+      {name:'/model',arg:' ',ar:'أرسل الطلب إلى النموذج مباشرة',en:'Send the request straight to the model'},
+    ];
+    const commandText=c=>c[uiLang()]||c.en;
+    async function runNabraCommand(text,userMessage){
+      const [, name='', rest=''] = /^(\/[a-z-]+)\s*([\s\S]*)$/i.exec(text.trim())||[];
+      const cmd=name.toLowerCase(),lang=uiLang();
+      const reply=message=>appendAssistantReply({message,reveal:true});
+      if(cmd==='/prayer-times'){
+        if(typeof window.mihrabApi?.getPrayerTimes!=='function'){reply(lang==='ar'?'مواقيت الصلاة غير متاحة هنا.':'Prayer times are not available here.');return;}
+        answerPrayerTimes(rest||(lang==='ar'?'مواقيت الصلاة':'prayer times'),lang);return;
+      }
+      if(cmd==='/tajweed-rules'){await answerTajweed('',{list:true});return;}
+      if(cmd==='/tajweed'){
+        if(!rest.trim()){await answerTajweed('',{list:true});return;}
+        if(!await answerTajweed(rest))reply(formatTajweed({kind:'unknown',term:rest.trim()}));return;
+      }
+      if(cmd==='/ayah-rules'){
+        const m=/(\d{1,3})\s*[:：]\s*(\d{1,3})/.exec(rest);
+        if(!m){reply(lang==='ar'?'اكتب السورة والآية هكذا: /ayah-rules 2:255':'Write the surah and ayah like this: /ayah-rules 2:255');return;}
+        const kit=await tajweedKit(true).catch(()=>null);
+        if(!kit?.data){reply(formatTajweed({kind:'unavailable'}));return;}
+        reply(formatTajweed(kit.engine.at(kit.data,+m[1],+m[2],context()?.edition||'hafs',uiLang())));return;
+      }
+      if(cmd==='/validate'||cmd==='/explain'){
+        const code=codeInput.value.trim();
+        if(!code){reply(lang==='ar'?'المحرر فارغ.':'The editor is empty.');return;}
+        const checked=await assistantTools.invoke('validate_recitation_code',{code});
+        if(!checked.ok||!checked.data?.valid){reply((lang==='ar'?'الكود فيه خطأ:':'The code has an error:')+'\n`'+(checked.data?.diagnostic||checked.error?.message||'')+'`');return;}
+        if(cmd==='/validate'){reply(lang==='ar'?'الكود صحيح ويمكن تطبيقه.':'The code is valid and can be applied.');return;}
+        reply(describeEncoderCode(code));return;
+      }
+      if(cmd==='/guide'){help.showModal?.();showHelp?.();return;}
+      reply((lang==='ar'?'أمر غير معروف. الأوامر المتاحة:':'Unknown command. Available commands:')+'\n'+nabraCommands.map(c=>'- `'+c.name+'` '+commandText(c)).join('\n'));
+    }
+    const commandMenu=assistant.querySelector('.recitation-assistant-commands'),plusButton=assistant.querySelector('.recitation-assistant-plus');
+    function renderCommandMenu(){
+      commandMenu.replaceChildren(...nabraCommands.map(c=>{
+        const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');
+        const code=document.createElement('code');code.textContent=c.name;code.dir='ltr';
+        const label=document.createElement('span');label.textContent=commandText(c);
+        b.append(code,label);
+        b.addEventListener('click',()=>{
+          toggleCommandMenu(false);
+          assistantInput.value=c.name+(c.arg||'');assistantInput.dispatchEvent(new Event('input',{bubbles:true}));assistantInput.focus();
+          assistantInput.selectionStart=assistantInput.selectionEnd=assistantInput.value.length;
+          if(!c.arg)assistant.querySelector('form').requestSubmit();
+        });
+        return b;
+      }));
+    }
+    function toggleCommandMenu(open=commandMenu.hidden){
+      if(open)renderCommandMenu();
+      commandMenu.hidden=!open;plusButton.setAttribute('aria-expanded',String(open));
+      if(open)commandMenu.querySelector('button')?.focus();
+    }
+    plusButton.title=uiLang()==='ar'?'الأوامر':'Commands';plusButton.setAttribute('aria-label',plusButton.title);
+    plusButton.addEventListener('click',()=>toggleCommandMenu());
+    commandMenu.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();toggleCommandMenu(false);plusButton.focus();}});
+    document.addEventListener('pointerdown',event=>{if(!commandMenu.hidden&&!event.target.closest('.recitation-assistant-commands,.recitation-assistant-plus'))toggleCommandMenu(false);});
+    // typing "/" at the start opens the list too
+    assistantInput.addEventListener('input',()=>{if(assistantInput.value==='/'&&commandMenu.hidden)toggleCommandMenu(true);});
 
     // Deterministic path: no language model. Code is generated from a typed intent and checked by the real parser;
     // missing or ambiguous values become a short question; the pending question is tied to this Wird session.
@@ -763,7 +894,7 @@
       let codeRepairs=0,formatRepairs=0,generationSeconds=0,prayerToolUsed=false;
       try {
         for(let round=0;round<6;round++) {
-          const result=await window.mihrabApi.chatWithNabra({language:(document.documentElement.lang||'ar').split('-')[0],scope:assistantScope(),messages:assistantHistory.slice(-32)});
+          const result=await window.mihrabApi.chatWithNabra({language:(document.documentElement.lang||'ar').split('-')[0],scope:assistantScope(),messages:assistantHistory.slice(assistantProviderId==='nabra'?-32:-14)});
           if(epoch!==assistantEpoch)return;
           if(context()?.identity!==identity){cancelAssistantRequest(false);setAssistantGenerating(false);return;}
           generationSeconds+=Number(result?.seconds)||0;
@@ -794,10 +925,20 @@
           let answer=result?.answer;if(!answer||typeof answer!=='object')throw Error('INVALID_RESPONSE');
           recordEvent('model_response',{answer,runtimeContext:result.runtimeContext,providerId:result.providerId||assistantProviderId,model:result.model||assistantProviderModel,raw:result.rawResponse,contextUsage:result.contextUsage,seconds:result.seconds,includedHistoryMessages:Math.min(32,assistantHistory.length),totalHistoryMessages:assistantHistory.length});
           assistantHistory.push({role:'assistant',content:JSON.stringify(answer)});
+          // providers name tools and arguments differently; arguments may arrive as a JSON string
+          if(!answer.action&&(answer.tool||answer.name||answer.function))answer={...answer,action:'tool_call'};
           if(answer.action==='tool_call') {
-            const tool=answer.name||answer.tool;
+            const tool=answer.name||answer.tool||answer.tool_name||answer.function?.name;
+            let args=answer.arguments??answer.args??answer.parameters??answer.function?.arguments??{};
+            if(typeof args==='string'){try{args=JSON.parse(args||'{}');}catch{args={};}}
+            if(!args||typeof args!=='object'||Array.isArray(args))args={};
             const allowed=assistantTools?.list().some(entry=>entry.name===tool);
-            const output=allowed?await assistantTools.invoke(tool,answer.arguments||{}):{ok:false,tool,error:{message:'Unknown or unavailable tool'}};
+            let output=allowed?await assistantTools.invoke(tool,args):{ok:false,tool,error:{message:'Unknown tool. Available: '+assistantTools.list().map(t=>t.name).join(', ')}};
+            // the language reference is sent once per conversation
+            if(tool==='get_dsl_reference'&&output.ok&&assistantHistory.some(m=>m.role==='user'&&m.content.includes('"tool":"get_dsl_reference","data"')))output={ok:true,tool,data:{note:'Already provided earlier in this conversation; reuse it.'}};
+            // keep tool results small: the provider bills every token of history
+            const serialized=JSON.stringify({tool_result:output});
+            if(serialized.length>6000)output={ok:output.ok,tool,data:JSON.parse(JSON.stringify(output.data??null,(k,v)=>Array.isArray(v)&&v.length>40?v.slice(0,40).concat(['…'+(v.length-40)+' more']):v)),truncated:true};
             if(tool==='get_prayer_times'&&output.ok)prayerToolUsed=true;
             if(epoch!==assistantEpoch)return;
             recordEvent('tool_result',{name:tool,result:output});
@@ -976,7 +1117,16 @@
       }
       return codeBlocks;
     }
+    function cleanModelText(payload){
+      if(typeof payload?.message!=='string')return payload;
+      let message=payload.message,suggestions=payload.suggestions;
+      message=message.replace(/<\/?(reply|answer|response)>/gi,'').trim();
+      const tail=/\n?\s*"?suggestions"?\s*:\s*(\[[\s\S]*\])\s*}?\s*$/i.exec(message);
+      if(tail){try{const parsed=JSON.parse(tail[1]);if(Array.isArray(parsed)&&!suggestions?.length)suggestions=parsed;}catch{}message=message.slice(0,tail.index).trim();}
+      return {...payload,message,suggestions};
+    }
     function appendAssistantReply(payload) {
+      payload=cleanModelText(payload);
       if(!payload || typeof payload.message!=='string' || !payload.message.trim() || payload.message.length>40000)return false;
       if(typeof recordConversation==='function')recordConversation('assistant',payload.message);
       const row=document.createElement('div');
@@ -3642,6 +3792,7 @@
     const assistantTools = window.createMihrabAssistantTools?.({
       getApi: () => window.mihrabApi,
       readWirdContext: args => window.MihrabNabraContext.query(assistantScope(),args),
+      lookupTajweed: async query => { const kit=await tajweedKit(true); return kit.engine.answer(String(query||''),{lang:uiLang(),data:kit.data,riwaya:context()?.edition||'hafs'}); },
       readCurrentCode: () => {
         const state=context();
         return {code:codeInput.value,scope:assistantScope(),readOnly:true,executed:false};
