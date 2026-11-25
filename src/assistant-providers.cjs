@@ -63,7 +63,10 @@ function create({file,safeStorage,nabra,systemPath,defaultServer='',fetchImpl=fe
  function cancel(){abort?.abort();abort=null;nabra.cancel();gguf?.stop();}
  async function request(url,options={}){
   const controller=options.signal?null:new AbortController();const timer=controller?setTimeout(()=>controller.abort(),120000):null;
-  try{const r=await fetchImpl(url,{...options,redirect:'error',signal:options.signal||controller.signal});if(!r.ok)throw Error('PROVIDER_HTTP_'+r.status);return await r.json();}
+  try{const r=await fetchImpl(url,{...options,redirect:'error',signal:options.signal||controller.signal});
+   // keep the provider's error body (no request data) so failures can be diagnosed and some recovered
+   if(!r.ok){const error=Error('PROVIDER_HTTP_'+r.status);try{error.body=(await r.text()).slice(0,4000);}catch{}throw error;}
+   return await r.json();}
   finally{if(timer)clearTimeout(timer);}
  }
  async function models(c){const p=preset(c.id);if(c.id==='nabra'){if(!nabra.status().available)throw Error('MODEL_NOT_CONFIGURED');return ['Nabra'];}
@@ -72,7 +75,8 @@ function create({file,safeStorage,nabra,systemPath,defaultServer='',fetchImpl=fe
   const r=await request(c.endpoint+'/models',{headers});if(!Array.isArray(r.data))throw Error('INVALID_MODELS_RESPONSE');return r.data.map(r=>String(r.id)).map(id=>p.id==='gemini'?id.replace(/^models\//,''):id);
  }
  async function test(input){const c=candidate(input,true),ids=await models(c);const model=c.model||ids[0];const found=!c.model||ids.includes(c.model);if(c.id!=='nabra'&&model&&found){let base=c.endpoint,key=c.key;if(c.id==='gguf'){const r=await gguf.start(c);base=r.endpoint;key=r.key;}const headers={'Content-Type':'application/json'};if(key)headers.Authorization='Bearer '+key;const r=await request(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages:[{role:'user',content:'Reply with OK only.'}],stream:false,...generationOptions(c.id,128)})});if(!r.choices?.[0]?.message?.content?.trim())throw Error('EMPTY_PROVIDER_RESPONSE');}return {connected:true,modelFound:found,models:ids.slice(0,500)};}
- function generationOptions(id,limit=2048){return {...(id==='openai'?{max_completion_tokens:limit}:{max_tokens:limit}),...(id==='deepseek'?{thinking:{type:'disabled'}}:{})};}
+ // gpt-oss spends most output tokens on hidden reasoning: ask for low effort (supported by Groq/OpenAI for these models only)
+ function generationOptions(id,limit=2048,model=''){return {...(id==='openai'?{max_completion_tokens:limit}:{max_tokens:limit}),...(id==='deepseek'?{thinking:{type:'disabled'}}:{}),...(/gpt-oss/i.test(model)?{reasoning_effort:'low'}:{})};}
  function status(){const d=read(),p=preset(d.selected);if(p.id==='nabra')return {...nabra.status(),providerId:'nabra',providerLabel:'Nabra',model:'Qwen3.5-2B'};const r=d.profiles[p.id];return {available:!!r&&(p.kind!=='external'||!!(memoryKeys.get(p.id)||r.credential)),diagnosticMode:false,providerId:p.id,providerLabel:p.name,model:r?.model||path.basename(r?.modelPath||''),external:p.kind==='external'};}
  // External / unbundled models: a compact prompt. The Wird, the editor, the language reference and app facts are
  // fetched through tools only when needed; no live context or app policy is inlined in every request.
@@ -109,14 +113,24 @@ function create({file,safeStorage,nabra,systemPath,defaultServer='',fetchImpl=fe
   const prepared=prompt(payload,c);const controller=new AbortController();abort=controller;const timer=setTimeout(()=>controller.abort(),180000),started=Date.now();
   try{
    const headers={'Content-Type':'application/json'};if(key)headers.Authorization='Bearer '+key;
-   const r=await request(base+'/chat/completions',{method:'POST',headers,signal:controller.signal,body:JSON.stringify({model,messages:prepared.messages,stream:false,...generationOptions(c.id)})});
+   let r;
+   try{r=await request(base+'/chat/completions',{method:'POST',headers,signal:controller.signal,body:JSON.stringify({model,messages:prepared.messages,stream:false,...generationOptions(c.id,2048,model)})});}
+   catch(error){
+    // Groq + gpt-oss: the model tried its native tool-call format; the attempted call is in failed_generation -> recover it
+    let body=null;try{body=JSON.parse(error.body||'');}catch{}
+    const failed=body?.error?.code==='tool_use_failed'&&typeof body.error.failed_generation==='string'?body.error.failed_generation:null;
+    if(!failed){if(error.body)error.message+=':'+String(body?.error?.code||body?.error?.type||'').replace(/[^a-z0-9_]/gi,'').slice(0,40);throw error;}
+    r={choices:[{message:{content:failed}}],usage:null,recoveredFrom:'tool_use_failed'};
+   }
    const content=r.choices?.[0]?.message?.content;const raw=typeof content==='string'?content:Array.isArray(content)?content.map(v=>v.text||'').join(''):null;if(!raw?.trim())throw Error(r.choices?.[0]?.finish_reason==='length'?'PROVIDER_OUTPUT_LIMIT':'INVALID_PROVIDER_RESPONSE');
    let answer=extractJson(raw);if(!answer)answer={action:'reply',message:raw};
    if(!answer||typeof answer!=='object'||Array.isArray(answer))answer={action:'reply',message:raw};
    // Accept a provider's command alias without rewriting the original response.
    if(!answer.action&&['compile','repair','reply','clarify','offer_alternative','tool_call'].includes(answer.command))answer={...answer,action:answer.command};
    if(!answer.action&&(answer.tool||answer.name||answer.function))answer={...answer,action:'tool_call'};
-   return {answer,runtimeContext:prepared.runtimeContext,rawResponse:raw,seconds:(Date.now()-started)/1000,providerId:c.id,model,contextUsage:{usage:r.usage||null,historyMessagesReceived:payload.messages.length}};
+   // native call shape {"name":..,"arguments":..} or {"recipient_name":"functions.x",...}
+   if(!answer.action&&typeof answer.recipient_name==='string')answer={action:'tool_call',name:answer.recipient_name.replace(/^functions\./,''),arguments:answer.parameters||answer.arguments||{}};
+   return {answer,runtimeContext:prepared.runtimeContext,rawResponse:raw,seconds:(Date.now()-started)/1000,providerId:c.id,model,contextUsage:{usage:r.usage||null,recoveredFrom:r.recoveredFrom||null,historyMessagesReceived:payload.messages.length}};
   }catch(error){if(error.name==='AbortError')throw Error('CANCELLED');if(/^PROVIDER_|INVALID_/.test(error.message))throw error;throw Error('PROVIDER_CONNECTION_FAILED');}
   finally{clearTimeout(timer);if(abort===controller)abort=null;}
  }

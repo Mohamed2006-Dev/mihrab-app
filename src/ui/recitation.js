@@ -1040,7 +1040,7 @@
         throw Error('TOOL_LIMIT');
       } catch(error) {
         if(epoch!==assistantEpoch)return;
-        appendAssistantError(String(error?.message||'').match(/(?:PROVIDER_[A-Z0-9_]+|API_KEY_REQUIRED|INVALID_[A-Z_]+|CONTEXT_TOO_LONG|TOOL_LIMIT|BUSY|MODEL_NOT_CONFIGURED|CANCELLED)/)?.[0]||'REQUEST_FAILED',requestText,userMessage);
+        appendAssistantError(String(error?.message||'').match(/(?:PROVIDER_[A-Z0-9_]+(?::[a-z0-9_]+)?|API_KEY_REQUIRED|INVALID_[A-Z_]+|CONTEXT_TOO_LONG|TOOL_LIMIT|BUSY|MODEL_NOT_CONFIGURED|CANCELLED)/)?.[0]||'REQUEST_FAILED',requestText,userMessage);
       } finally {
         if(epoch===assistantEpoch){assistantBusy=false;setAssistantGenerating(false);setSendStopMode(false);syncAssistant();}
       }
@@ -1183,7 +1183,7 @@
       message=message.split(/(```[\s\S]*?```)/).map((part,i)=>i%2?part:part
         .replace(new RegExp('\\s*[(（][^()（）]*'+internal.source+'[^()（）]*[)）]','g'),'')
         .replace(new RegExp('`?'+internal.source+'`?(?:\\(\\))?','g'),words[0])
-        .replace(/\bDSL\b/g,words[1])).join('').replace(/[ \t]{2,}/g,' ').trim();
+        .replace(/(?:لغة\s+)?(?:الـ|ال)?\s?DSL\b/g,words[1])).join('').replace(/[ \t]{2,}/g,' ').trim();
       const tail=/\n?\s*"?suggestions"?\s*:\s*(\[[\s\S]*\])\s*}?\s*$/i.exec(message);
       if(tail){try{const parsed=JSON.parse(tail[1]);if(Array.isArray(parsed)&&!suggestions?.length)suggestions=parsed;}catch{}message=message.slice(0,tail.index).trim();}
       return {...payload,message,suggestions};
