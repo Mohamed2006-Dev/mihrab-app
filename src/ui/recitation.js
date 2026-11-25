@@ -601,6 +601,7 @@
       // "/model ..." sends the request straight to the language model (useful with raw diagnostics).
       const forceModel=/^\/model\s+/i.test(requestText),text=forceModel?requestText.replace(/^\/model\s+/i,''):requestText;
       if(!forceModel&&await answerTajweed(text,{automatic:true}))return;
+      if(religiousRequest(text)){const w=religiousWords[uiLang()]||religiousWords.en;appendAssistantReply({message:w.refuse,reveal:true});if(typeof recordEvent==='function')recordEvent('deterministic_reply',{kind:'religious_refusal',model:null});return;}
       if(!forceModel&&await answerDeterministic(text,userMessage))return;
       if(typeof window.mihrabApi?.chatWithNabra==='function'){sendToNabra(text,userMessage);return;}
       showDisconnectedPreview();
@@ -753,24 +754,51 @@
     // typing "/" at the start opens the list too
     assistantInput.addEventListener('input',()=>{if(assistantInput.value==='/'&&commandMenu.hidden)toggleCommandMenu(true);});
 
+    // ---- Religious content gate: Quran text, tafsir, rulings, hadith are never produced by a model in this app ----
+    const religiousWords={
+      ar:{refuse:'لا أقدّم نصوص القرآن ولا تفسيره ولا الأحكام الشرعية أو الأحاديث. أستطيع مساعدتك في كود التكرار، وأحكام التجويد من محرك التطبيق، ومواقيت الصلاة.',hidden:'**تم إخفاء رد النموذج لعدم التزامه بالقواعد.**'},
+      en:{refuse:'I do not provide Quran text, tafsir, religious rulings or hadith. I can help with recitation code, tajweed from the app’s engine, and prayer times.',hidden:'**The model’s reply was hidden because it broke the rules.**'}
+    };
+    const plainArabic=t=>String(t||'').normalize('NFKD').replace(/[ً-ٰٟۖ-ۭـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').toLowerCase();
+    // a request for religious content (not tajweed, not code): rulings, tafsir, Quran or hadith text
+    function religiousRequest(text){
+      const n=plainArabic(text);
+      return /(^|\s)(هل\s+)?(يجوز|لا\s+يجوز|حلال|حرام|مكروه|فتوي|افتني|حكم\s+(الشرع|شرعي|الدين|الاسلام)|حكم\s+(قراءه|الصلاه|الصيام|الوضوء|الزكاه|الحج))(\s|$)|الوضوء|الطهاره|الجنابه|الحيض|(^|\s)(فسر|فسرها|تفسير|معني\s+(الايه|قوله|كلمه|سوره)|ما\s+معني\s+(تبارك|قوله|الايه|«))(\s|$)|(اكتب|اقرا|اعرض|انسخ)\s+(لي\s+)?(الايه|نص|سوره|اول\s+سوره|اخر\s+سوره)|(^|\s)حديث(\s|$)|is it (allowed|permissible|halal|haram)|\bfatwa\b|\btafsir\b|meaning of (the )?(ayah|verse)|write (the )?(ayah|verse)/.test(n);
+    }
+    const religiousContent=t=>{const n=plainArabic(t);return /(^|\s)(يجوز|لا\s+يجوز|حرام|حلال|واجب|مستحب|مكروه|يشترط|تتطلب|يجب\s+عليك|الوضوء|تفسيرها|معناها|قال\s+تعالي)(\s|$)|﴿|allowed|forbidden|obligatory|permissible/.test(n)&&!/(لا\s+(يمكنني|استطيع|اقدم)|cannot|can.t|do not provide)/.test(n);};
+
     // ---- Guard on model replies (also /model): the model may not state tajweed facts or show code the parser rejects ----
     const guardWords={
       ar:{tajweed:'**تم إخفاء رد النموذج لعدم التزامه بالقواعد.** أحكام التجويد تُعرض من محرك التجويد في محراب فقط، وهذا جوابه:',tajweedNone:'**تم إخفاء رد النموذج لعدم التزامه بالقواعد.** أحكام التجويد تُعرض من محرك التجويد في محراب فقط؛ اكتب /tajweed مع اسم القاعدة، أو /tajweed-rules لعرض القواعد.',code:'**تم إخفاء جزء من رد النموذج لعدم التزامه بالقواعد:** كود لا تقبله لغة التكرار.'},
       en:{tajweed:'**The model’s reply was hidden because it broke the rules.** Tajweed is shown only from Mihrab’s tajweed engine; its answer:',tajweedNone:'**The model’s reply was hidden because it broke the rules.** Tajweed is shown only from Mihrab’s tajweed engine; type /tajweed and a rule name, or /tajweed-rules for the list.',code:'**Part of the model’s reply was hidden because it broke the rules:** code the recitation language does not accept.'}
     };
-    const tajweedTalk=/حرك(?:ة|ات|تين|تان)|غن(?:ة|ه)|قلقل|إدغام|ادغام|إخفاء|اخفاء|إظهار|اظهار|إقلاب|اقلاب|تفخيم|ترقيق|\bmadd\b|ghunn|qalqal|idgh|ikhf|izh|iqlab|harakat|tajw[ie]e?d/i;
-    async function guardModelReply(message,requestText,tajweedToolUsed){
+    const tajweedTalk=/حرك(?:ه|ات|تين|تان)|غنه|قلقل|ادغام|اخفاء|اظهار|اقلاب|تفخيم|ترقيق|تجويد|(^|\s)(ال)?مد(\s|$)|\bmadd\b|ghunn|qalqal|idgh|ikhf|izh|iqlab|harakat|tajw[ie]e?d/i;
+    async function guardModelReply(message,requestText,tajweedToolUsed,tajweedResult=null){
+      // the engine was consulted: show ITS answer verbatim; a model paraphrase can distort it (seen: an invented rule
+      // described as a real one, a found rule reported as missing)
+      if(tajweedToolUsed&&tajweedResult&&!['none'].includes(tajweedResult.kind)){
+        if(typeof recordEvent==='function')recordEvent('guard_replaced',{reason:'tajweed_engine_verbatim'});
+        return formatTajweed(tajweedResult);
+      }
       if(typeof message!=='string'||!message.trim())return message;
+      message=cleanModelText({message}).message;   // nested JSON is unwrapped BEFORE checking, or its code/tajweed slips through
       const w=guardWords[uiLang()]||guardWords.en;
       const prose=message.replace(/```[\s\S]*?```/g,' ');
+      if((religiousRequest(requestText)&&religiousContent(prose))||/﴿/.test(prose)){
+        if(typeof recordEvent==='function')recordEvent('guard_replaced',{reason:'religious_content'});
+        const r=religiousWords[uiLang()]||religiousWords.en;return r.hidden+' '+r.refuse;
+      }
       if(!tajweedToolUsed){
         let engine=null;try{engine=(await tajweedKit(false)).engine;}catch{}
-        const claims=engine&&(['rules','family'].includes(engine.detect(prose).kind)||(tajweedTalk.test(prose)&&engine.detect(requestText).kind!=='none'));
+        // tajweed request -> any tajweed talk counts; otherwise only real claims (counts, letters of a rule), not a capability list
+        const askedTajweed=engine&&engine.detect(requestText).kind!=='none',plainProse=plainArabic(prose);
+        const claims=engine&&(askedTajweed?(tajweedTalk.test(plainProse)||['rules','family'].includes(engine.detect(prose).kind))
+          :(['rules','family'].includes(engine.detect(prose).kind)&&/حرك(ه|ات|تين|تان)|(^|\s)حروف\s|harakat|counts/.test(plainProse)));
         if(claims){
           if(typeof recordEvent==='function')recordEvent('guard_replaced',{reason:'tajweed_without_engine'});
           const kit=await tajweedKit(true).catch(()=>null);
           let r=kit?.engine.answer(requestText,{lang:uiLang(),data:kit.data,riwaya:context()?.edition||'hafs'});
-          if(!r||['none','unknown'].includes(r.kind)){const d=kit?.engine.detect(prose);r=d&&['rules','family'].includes(d.kind)?kit.engine.answer(d.kind==='rules'?kit.engine.concepts.find(c=>c.id===d.rules[0]).names.ar:'أنواع المد',{lang:uiLang(),data:kit.data}):null;}
+          if(!askedTajweed)r=null;
           return r&&!['none','unknown'].includes(r.kind)?w.tajweed+'\n\n'+formatTajweed(r):w.tajweedNone;
         }
       }
@@ -945,7 +973,7 @@
       assistantHistory.push({role:'user',content:requestText});
       recordEvent('turn_context',{messageIndex:conversationMessages.length-1,scope:assistantScope(),editorCode:draftBefore});
       const turnStartedAt=performance.now();
-      let codeRepairs=0,formatRepairs=0,generationSeconds=0,prayerToolUsed=false,tajweedToolUsed=false;
+      let codeRepairs=0,formatRepairs=0,generationSeconds=0,prayerToolUsed=false,tajweedToolUsed=false,tajweedResult=null;
       try {
         for(let round=0;round<6;round++) {
           const result=await window.mihrabApi.chatWithNabra({language:(document.documentElement.lang||'ar').split('-')[0],scope:assistantScope(),messages:assistantHistory.slice(assistantProviderId==='nabra'?-32:-14)});
@@ -994,7 +1022,7 @@
             const serialized=JSON.stringify({tool_result:output});
             if(serialized.length>6000)output={ok:output.ok,tool,data:JSON.parse(JSON.stringify(output.data??null,(k,v)=>Array.isArray(v)&&v.length>40?v.slice(0,40).concat(['…'+(v.length-40)+' more']):v)),truncated:true};
             if(tool==='get_prayer_times'&&output.ok)prayerToolUsed=true;
-            if(tool==='lookup_tajweed'&&output.ok)tajweedToolUsed=true;
+            if(tool==='lookup_tajweed'&&output.ok){tajweedToolUsed=true;tajweedResult=output.data;}
             if(epoch!==assistantEpoch)return;
             recordEvent('tool_result',{name:tool,result:output});
             assistantHistory.push({role:'user',content:JSON.stringify({tool_result:output})});
@@ -1020,7 +1048,7 @@
               }
               appendAssistantReply({message:assistantText('invalidCode')});return;
             }
-            const explanation=typeof answer.message==='string'?await guardModelReply(answer.message,requestText,tajweedToolUsed):assistantText('codeDraft');
+            const explanation=typeof answer.message==='string'?await guardModelReply(answer.message,requestText,tajweedToolUsed,tajweedResult):assistantText('codeDraft');
             const closingQuestion=typeof answer.question==='string'&&answer.question.trim()?'\n\n'+answer.question.trim():'';
             appendAssistantReply({message:explanation+'\n\n```dsl\n'+answer.code+'\n```'+closingQuestion,suggestions:answer.suggestions,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds,reveal:true,
               applyCode:answer.code,applyHandler:async()=>{
@@ -1031,7 +1059,7 @@
               }});
             return;
           }
-          const message=await guardModelReply([answer.message,answer.question].filter(value=>typeof value==='string'&&value.trim()).join('\n\n'),requestText,tajweedToolUsed);
+          const message=await guardModelReply([answer.message,answer.question].filter(value=>typeof value==='string'&&value.trim()).join('\n\n'),requestText,tajweedToolUsed,tajweedResult);
           if(epoch!==assistantEpoch)return;
           if(!appendAssistantReply({message,suggestions:answer.suggestions,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds}))throw Error('INVALID_RESPONSE');
           if(prayerToolUsed)attachPrayerCard(log.lastElementChild);
@@ -1176,6 +1204,14 @@
     function cleanModelText(payload){
       if(typeof payload?.message!=='string')return payload;
       let message=payload.message,suggestions=payload.suggestions;
+      // a model that nests its JSON inside "message": show the inner text, never the JSON
+      if(/^\s*\{[\s\S]*"(?:action|message|question)"\s*:/.test(message)){
+        let inner=null;try{inner=JSON.parse(message.trim());}catch{}
+        const field=name=>{if(inner&&typeof inner[name]==='string')return inner[name];const m=new RegExp('"'+name+'"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"').exec(message);if(!m)return '';try{return JSON.parse('"'+m[1]+'"');}catch{return m[1];}};
+        const text=[field('message'),field('question')].filter(t=>t.trim()).join('\n\n');
+        if(text)message=text;
+        if(!suggestions?.length&&Array.isArray(inner?.suggestions))suggestions=inner.suggestions;
+      }
       message=message.replace(/<\/?(reply|answer|response)>/gi,'').trim();
       // never show internal machinery: a parenthesis naming a tool goes, a bare tool name becomes "the app's tools"
       const internal=/\b(?:get_app_guide|get_app_links|read_wird_context|read_current_recitation_code|propose_recitation_plan|get_prayer_times|get_privacy_links|get_dsl_reference|lookup_tajweed|validate_recitation_code|tool_call|tool_result)\b/;
@@ -1183,7 +1219,7 @@
       message=message.split(/(```[\s\S]*?```)/).map((part,i)=>i%2?part:part
         .replace(new RegExp('\\s*[(（][^()（）]*'+internal.source+'[^()（）]*[)）]','g'),'')
         .replace(new RegExp('`?'+internal.source+'`?(?:\\(\\))?','g'),words[0])
-        .replace(/(?:لغة\s+)?(?:الـ|ال)?\s?DSL\b/g,words[1])).join('').replace(/[ \t]{2,}/g,' ').trim();
+        .replace(/(?:\bRecitation\s+)?(?:لغة\s+)?(?:الـ\s?|ال)?DSL\b/g,words[1])).join('').replace(/[ \t]{2,}/g,' ').trim();
       const tail=/\n?\s*"?suggestions"?\s*:\s*(\[[\s\S]*\])\s*}?\s*$/i.exec(message);
       if(tail){try{const parsed=JSON.parse(tail[1]);if(Array.isArray(parsed)&&!suggestions?.length)suggestions=parsed;}catch{}message=message.slice(0,tail.index).trim();}
       return {...payload,message,suggestions};

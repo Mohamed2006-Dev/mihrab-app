@@ -285,6 +285,12 @@
     if (riwaya !== 'hafs' && d.kind !== 'none') return { kind: 'unavailable', riwaya };
     if (ref && data && (d.kind !== 'none' || cues.test(n))) return at(data, +ref[1], +ref[2], riwaya, lang);
     if (d.kind === 'word') return data ? { kind: 'word', word: d.word, occurrences: findWord(data, d.word, 3, lang) } : { kind: 'word', word: d.word, occurrences: [] };
+    // unquoted word: "ما حكم النون في من بعد" -> the words after في / in, used only if they really occur in the Mushaf
+    if (data && d.kind !== 'rules' && d.kind !== 'family') {
+      // the subject must be a letter or a tajweed term (حكم النون في …), never any topic (حكم الصيام في رمضان)
+      const tail = n.match(/(?:حكم|احكام|rule|rules|tajweed)\s+(?:(?:ال)?(?:نون|ميم|لام|راء|همزه|تنوين|مد|غنه|تجويد|حرف\s+\S+)|tajweed|noon|meem)\s+(?:في|in)\s+(\p{Script=Arabic}[\p{Script=Arabic}\s]{1,40})$/u);
+      if (tail) { const occurrences = findWord(data, tail[1].trim(), 3, lang); if (occurrences.length) return { kind: 'word', word: tail[1].trim(), occurrences }; }
+    }
     if (d.kind === 'rules') return { kind: 'rules', rules: d.rules.map(id => rule(id, lang, data)) };
     if (d.kind === 'family') return { kind: 'family', family: d.family, rules: d.rules.map(id => ({ id, name: byId.get(id).names[lang === 'ar' ? 'ar' : 'en'] })) };
     if (d.kind === 'unknown') return { kind: 'unknown', term: d.term, known: C.map(c => ({ id: c.id, name: c.names[lang === 'ar' ? 'ar' : 'en'] })) };

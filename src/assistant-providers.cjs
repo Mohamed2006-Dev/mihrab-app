@@ -81,10 +81,11 @@ function create({file,safeStorage,nabra,systemPath,defaultServer='',fetchImpl=fe
  // External / unbundled models: a compact prompt. The Wird, the editor, the language reference and app facts are
  // fetched through tools only when needed; no live context or app policy is inlined in every request.
  function prompt(payload,c){
-  const tools=require('./ui/assistant-tools.js')({}).list().filter(t=>!['get_privacy_links','get_app_links'].includes(t.name))
+  // propose_recitation_plan is left out: weak models turned every code request into "memorization or review?"
+  const tools=require('./ui/assistant-tools.js')({}).list().filter(t=>!['get_privacy_links','get_app_links','propose_recitation_plan'].includes(t.name))
     .map(t=>t.name+'('+Object.keys(t.parameters||{}).join(',')+')').join('; ');
   const base=fs.readFileSync(path.join(path.dirname(systemPath),'nabra-external-system.txt'),'utf8').trim();
-  const system=base+'\nTools: '+tools+'\nLanguage: '+payload.language;
+  const system=base+'\nTools: '+tools+'\nApp interface language (only if the user\'s language is unclear): '+payload.language;
   const runtimeContext={assistantName:'Nabra',providerId:c.id,model:c.model||'mihrab-local',executionMode:'external',policyVersion:'mihrab-external-lean-v1',
     systemPromptSha256:crypto.createHash('sha256').update(system).digest('hex')};
   return {messages:[{role:'system',content:system},...payload.messages],runtimeContext};
