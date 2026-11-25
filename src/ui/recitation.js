@@ -753,6 +753,41 @@
     // typing "/" at the start opens the list too
     assistantInput.addEventListener('input',()=>{if(assistantInput.value==='/'&&commandMenu.hidden)toggleCommandMenu(true);});
 
+    // ---- Guard on model replies (also /model): the model may not state tajweed facts or show code the parser rejects ----
+    const guardWords={
+      ar:{tajweed:'أحكام التجويد تُعرض من محرك التجويد في محراب فقط، لا من النموذج. هذا جواب المحرك:',tajweedNone:'أحكام التجويد تُعرض من محرك التجويد في محراب فقط، لا من النموذج. اكتب /tajweed مع اسم القاعدة، أو /tajweed-rules لعرض القواعد.',code:'حُذف من الرد كود لا تقبله لغة التكرار.'},
+      en:{tajweed:'Tajweed rules are shown only from Mihrab’s tajweed engine, never from the model. The engine’s answer:',tajweedNone:'Tajweed rules are shown only from Mihrab’s tajweed engine, never from the model. Type /tajweed and a rule name, or /tajweed-rules for the list.',code:'Code that the recitation language does not accept was removed from the reply.'}
+    };
+    const tajweedTalk=/حرك(?:ة|ات|تين|تان)|غن(?:ة|ه)|قلقل|إدغام|ادغام|إخفاء|اخفاء|إظهار|اظهار|إقلاب|اقلاب|تفخيم|ترقيق|\bmadd\b|ghunn|qalqal|idgh|ikhf|izh|iqlab|harakat|tajw[ie]e?d/i;
+    async function guardModelReply(message,requestText,tajweedToolUsed){
+      if(typeof message!=='string'||!message.trim())return message;
+      const w=guardWords[uiLang()]||guardWords.en;
+      const prose=message.replace(/```[\s\S]*?```/g,' ');
+      if(!tajweedToolUsed){
+        let engine=null;try{engine=(await tajweedKit(false)).engine;}catch{}
+        const claims=engine&&(['rules','family'].includes(engine.detect(prose).kind)||(tajweedTalk.test(prose)&&engine.detect(requestText).kind!=='none'));
+        if(claims){
+          if(typeof recordEvent==='function')recordEvent('guard_replaced',{reason:'tajweed_without_engine'});
+          const kit=await tajweedKit(true).catch(()=>null);
+          let r=kit?.engine.answer(requestText,{lang:uiLang(),data:kit.data,riwaya:context()?.edition||'hafs'});
+          if(!r||['none','unknown'].includes(r.kind)){const d=kit?.engine.detect(prose);r=d&&['rules','family'].includes(d.kind)?kit.engine.answer(d.kind==='rules'?kit.engine.concepts.find(c=>c.id===d.rules[0]).names.ar:'أنواع المد',{lang:uiLang(),data:kit.data}):null;}
+          return r&&!['none','unknown'].includes(r.kind)?w.tajweed+'\n\n'+formatTajweed(r):w.tajweedNone;
+        }
+      }
+      // code blocks inside a text reply: keep only what the parser accepts
+      let removed=false;const parts=message.split(/(```[^\n]*\n[\s\S]*?```)/);
+      for(let i=1;i<parts.length;i+=2){
+        const m=/^```([^\n]*)\n([\s\S]*?)```$/.exec(parts[i]);if(!m)continue;
+        const lang=m[1].trim().toLowerCase(),code=m[2].trim();
+        if(!(['','dsl','recite','recitation','mihrab','code','text'].includes(lang)||/\b(repeat|pause|set|bounds|start|end)\b/.test(code)))continue;
+        if(!/\b(repeat|pause|set|bounds|start|end|automatic|use)\b/.test(code)&&lang!=='dsl'&&lang!=='recite')continue;
+        const checked=await assistantTools.invoke('validate_recitation_code',{code}).catch(()=>null);
+        if(checked?.ok&&checked.data?.valid)parts[i]='```dsl\n'+code+'\n```';else{parts[i]='';removed=true;}
+      }
+      if(removed){if(typeof recordEvent==='function')recordEvent('guard_replaced',{reason:'invalid_code_removed'});return parts.join('').replace(/\n{3,}/g,'\n\n').trim()+'\n\n> '+w.code;}
+      return message;
+    }
+
     // Deterministic path: no language model. Code is generated from a typed intent and checked by the real parser;
     // missing or ambiguous values become a short question; the pending question is tied to this Wird session.
     let nabraPending=null;
@@ -909,7 +944,7 @@
       assistantHistory.push({role:'user',content:requestText});
       recordEvent('turn_context',{messageIndex:conversationMessages.length-1,scope:assistantScope(),editorCode:draftBefore});
       const turnStartedAt=performance.now();
-      let codeRepairs=0,formatRepairs=0,generationSeconds=0,prayerToolUsed=false;
+      let codeRepairs=0,formatRepairs=0,generationSeconds=0,prayerToolUsed=false,tajweedToolUsed=false;
       try {
         for(let round=0;round<6;round++) {
           const result=await window.mihrabApi.chatWithNabra({language:(document.documentElement.lang||'ar').split('-')[0],scope:assistantScope(),messages:assistantHistory.slice(assistantProviderId==='nabra'?-32:-14)});
@@ -958,6 +993,7 @@
             const serialized=JSON.stringify({tool_result:output});
             if(serialized.length>6000)output={ok:output.ok,tool,data:JSON.parse(JSON.stringify(output.data??null,(k,v)=>Array.isArray(v)&&v.length>40?v.slice(0,40).concat(['…'+(v.length-40)+' more']):v)),truncated:true};
             if(tool==='get_prayer_times'&&output.ok)prayerToolUsed=true;
+            if(tool==='lookup_tajweed'&&output.ok)tajweedToolUsed=true;
             if(epoch!==assistantEpoch)return;
             recordEvent('tool_result',{name:tool,result:output});
             assistantHistory.push({role:'user',content:JSON.stringify({tool_result:output})});
@@ -983,7 +1019,7 @@
               }
               appendAssistantReply({message:assistantText('invalidCode')});return;
             }
-            const explanation=typeof answer.message==='string'?answer.message:assistantText('codeDraft');
+            const explanation=typeof answer.message==='string'?await guardModelReply(answer.message,requestText,tajweedToolUsed):assistantText('codeDraft');
             const closingQuestion=typeof answer.question==='string'&&answer.question.trim()?'\n\n'+answer.question.trim():'';
             appendAssistantReply({message:explanation+'\n\n```dsl\n'+answer.code+'\n```'+closingQuestion,suggestions:answer.suggestions,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds,reveal:true,
               applyCode:answer.code,applyHandler:async()=>{
@@ -994,7 +1030,8 @@
               }});
             return;
           }
-          const message=[answer.message,answer.question].filter(value=>typeof value==='string'&&value.trim()).join('\n\n');
+          const message=await guardModelReply([answer.message,answer.question].filter(value=>typeof value==='string'&&value.trim()).join('\n\n'),requestText,tajweedToolUsed);
+          if(epoch!==assistantEpoch)return;
           if(!appendAssistantReply({message,suggestions:answer.suggestions,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds}))throw Error('INVALID_RESPONSE');
           if(prayerToolUsed)attachPrayerCard(log.lastElementChild);
           return;

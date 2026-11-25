@@ -1899,8 +1899,11 @@
   }
 
   reader.addEventListener('keydown', event => {
-    if (confirmation.open || event.ctrlKey || event.metaKey ||
+    if (confirmation.open || event.ctrlKey || event.metaKey || event.isComposing ||
         event.target.closest('input, select, textarea, [contenteditable="true"]')) return;
+    // While the editor / Nabra chat is open no reader shortcut runs: focus can leave the text field for a moment
+    // (after sending, while a reply streams) and a typed M or G must never hide the conversation.
+    if (reader.querySelector('.recitation-editor[open], .recitation-help[open]')) return;
     if (verticalReading() && ['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'].includes(event.code)) return;
     if (event.altKey && (event.shiftKey || !['ArrowLeft', 'ArrowRight'].includes(event.code))) return;
     const actions = {
