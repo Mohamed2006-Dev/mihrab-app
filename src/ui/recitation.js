@@ -2601,6 +2601,12 @@
         const targetSpec = originalTarget?.replace(/^each\s+/i, '');
         const clipRequested = /\s+clip$/i.test(targetSpec || '');
         const target = targetSpec && targetPattern.exec(clipRequested ? targetSpec.replace(/\s+clip$/i, '') : targetSpec);
+        // most common mistake (people and models): inline options written after the count
+        const lateOption = /^\s*(repeat|set)\b[^=]*=\s*\d+(?:\.\d+)?s?\s+(pause|speed|clip)\b/i.exec(raw);
+        if (!target && lateOption) {
+          report(line, raw.search(/=\s*\d/) + 1, 'Inline options (pause, speed, clip) go before "=", e.g. repeat each all ayah pause reply 2s = 3', 'Syntax', 'SYN09');
+          continue;
+        }
         if (!target) {
           report(line, raw.search(/\S/) + 1, 'Expected repeat, pause reply/between, or set speed', 'Syntax', 'SYN02');
           continue;
