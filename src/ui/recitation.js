@@ -624,17 +624,22 @@
     }
     const tajweedWords={
       ar:{letters:'الحروف',length:'المقدار',counts:'حركة',or:' أو ',example:'مثال',in:'في',none:'لا توجد في أحكام حفص المعتمدة عندي قاعدة بهذا الاسم',list:'اكتب /tajweed-rules لعرض القواعد المتاحة.',family:'أحكام هذا الباب:',pick:'اكتب /tajweed ثم اسم القاعدة لعرض تعريفها.',
-        warsh:'بيانات أحكام التجويد متوفرة لرواية حفص فقط حاليًا.',noWord:'لم أجد هذه الكلمة في المصحف.',noRules:'لا تحمل بيانات المصحف حكمًا على هذه الكلمة.',ayah:'الأحكام المعلّمة في الآية',noAyah:'لا توجد هذه الآية.',all:'قواعد التجويد المتاحة (حفص):',source:'من بيانات المصحف'},
+        warsh:'بيانات أحكام التجويد متوفرة لرواية حفص فقط حاليًا.',noWord:'لم أجد هذه الكلمة في المصحف.',noRules:'لا تحمل بيانات المصحف حكمًا على هذه الكلمة.',ayah:'الأحكام المعلّمة في الآية',noAyah:'لا توجد هذه الآية.',all:'قواعد التجويد المتاحة (حفص):',source:'المصدر: محرك التجويد في محراب وبيانات تلوين التجويد المعتمدة لرواية حفص. هذه نتيجة حسابية ثابتة، لا يكتبها نموذج ولا يخمّنها.'},
       en:{letters:'Letters',length:'Length',counts:'counts',or:' or ',example:'Example',in:'in',none:'There is no rule by this name among the verified Hafs rules I have',list:'Type /tajweed-rules to list the available rules.',family:'Rules in this group:',pick:'Type /tajweed and a rule name to see its definition.',
-        warsh:'Tajweed data is available for Hafs only for now.',noWord:'I could not find this word in the Mushaf.',noRules:'The Mushaf data marks no rule on this word.',ayah:'Rules marked in ayah',noAyah:'This ayah does not exist.',all:'Available tajweed rules (Hafs):',source:'from the Mushaf data'}
+        warsh:'Tajweed data is available for Hafs only for now.',noWord:'I could not find this word in the Mushaf.',noRules:'The Mushaf data marks no rule on this word.',ayah:'Rules marked in ayah',noAyah:'This ayah does not exist.',all:'Available tajweed rules (Hafs):',source:'Source: Mihrab’s tajweed engine and its verified Hafs tajweed-colouring data. A fixed computed result, not written or guessed by a model.'}
     };
+    // every tajweed answer ends with where it came from (never a model)
     function formatTajweed(r){
+      const body=formatTajweedBody(r);
+      return ['rules','ayah','word'].includes(r.kind)?body+'\n\n> '+(tajweedWords[uiLang()]||tajweedWords.en).source:body;
+    }
+    function formatTajweedBody(r){
       const w=tajweedWords[uiLang()]||tajweedWords.en,ref=(s,a)=>s+':'+a;
       if(r.kind==='unavailable')return w.warsh;
       if(r.kind==='no-ayah')return w.noAyah;
       if(r.kind==='unknown')return w.none+(r.term?' («'+r.term+'»)':'')+'. '+w.list;
       if(r.kind==='family')return w.family+'\n'+r.rules.map(x=>'- '+x.name).join('\n')+'\n\n'+w.pick;
-      if(r.kind==='ayah')return '**'+w.ayah+' '+ref(r.surah,r.ayah)+'** ('+w.source+')\n'+([...new Map(r.rules.map(x=>[x.id+'|'+(x.word||''),x])).values()].map(x=>'- '+x.name+(x.word?' — «'+x.word+'»':'')).join('\n')||'-');
+      if(r.kind==='ayah')return '**'+w.ayah+' '+ref(r.surah,r.ayah)+'**\n'+([...new Map(r.rules.map(x=>[x.id+'|'+(x.word||''),x])).values()].map(x=>'- '+x.name+(x.word?' — «'+x.word+'»':'')).join('\n')||'-');
       if(r.kind==='word'){
         if(!r.occurrences.length)return w.noWord;
         return r.occurrences.map(o=>'**«'+o.word+'»** ('+ref(o.surah,o.ayah)+')\n'+(o.rules.length?o.rules.map(x=>'- '+x.name).join('\n'):w.noRules)).join('\n\n');
@@ -672,7 +677,7 @@
       {name:'/ayah-rules',arg:' 1:1',ar:'أحكام التجويد في آية (سورة:آية)',en:'Tajweed rules in an ayah (surah:ayah)'},
       {name:'/validate',ar:'افحص كود المحرر الحالي',en:'Check the current editor code'},
       {name:'/explain',ar:'اشرح كود المحرر سطرًا بسطر',en:'Explain the editor code line by line'},
-      {name:'/guide',ar:'افتح دليل لغة التكرار',en:'Open the recitation language guide'},
+      {name:'/guide',ar:'أقسام دليل لغة التكرار هنا في المحادثة',en:'Guide sections right here in the chat'},
       {name:'/model',arg:' ',ar:'أرسل الطلب إلى النموذج مباشرة',en:'Send the request straight to the model'},
     ];
     const commandText=c=>c[uiLang()]||c.en;
@@ -704,7 +709,20 @@
         if(cmd==='/validate'){reply(lang==='ar'?'الكود صحيح ويمكن تطبيقه.':'The code is valid and can be applied.');return;}
         reply(describeEncoderCode(code));return;
       }
-      if(cmd==='/guide'){help.showModal?.();showHelp?.();return;}
+      if(cmd==='/guide'){
+        const pages=helpPages(),pick=rest.trim();
+        const index=/^\d+$/.test(pick)?Number(pick)-1:pages.findIndex(([title])=>title===pick);
+        if(!pick||index<0||index>=pages.length){
+          appendAssistantReply({message:(lang==='ar'?'أقسام دليل لغة التكرار، اختر قسمًا ليُشرح هنا:':'Sections of the recitation-language guide. Pick one to read it here:'),reveal:true,maxSuggestions:pages.length,
+            suggestions:pages.map(([title])=>({label:title,prompt:'/guide '+title,submit:true}))});
+          return;
+        }
+        const [title,intro,examples]=pages[index];
+        const body=examples.map(([name,code,note])=>'### '+name+'\n```dsl\n'+code+'\n```\n'+note+'\n\n'+describeEncoderCode(code)).join('\n\n');
+        const others=pages.map(([t],i)=>({label:t,prompt:'/guide '+t,submit:true})).filter((_,i)=>i!==index);
+        appendAssistantReply({message:'## '+title+'\n'+intro+'\n\n'+body,reveal:true,maxSuggestions:others.length,suggestions:others});
+        return;
+      }
       reply((lang==='ar'?'أمر غير معروف. الأوامر المتاحة:':'Unknown command. Available commands:')+'\n'+nabraCommands.map(c=>'- `'+c.name+'` '+commandText(c)).join('\n'));
     }
     const commandMenu=assistant.querySelector('.recitation-assistant-commands'),plusButton=assistant.querySelector('.recitation-assistant-plus');
@@ -1152,12 +1170,12 @@
         const summary=document.createElement('summary');summary.textContent=assistantText('rawOutput');
         const pre=document.createElement('pre');pre.dir='ltr';pre.textContent=payload.rawResponse;details.append(summary,pre);row.append(details);
       }
-      const suggestions=Array.isArray(payload.suggestions)?payload.suggestions.slice(0,4):[];
+      const suggestions=Array.isArray(payload.suggestions)?payload.suggestions.slice(0,Math.min(12,payload.maxSuggestions||4)):[];
       const choices=document.createElement('div');choices.className='recitation-assistant-suggestions';
       for(const suggestion of suggestions) {
         if(typeof suggestion?.label!=='string'||!suggestion.label.trim()||suggestion.label.length>100||typeof suggestion.prompt!=='string'||!suggestion.prompt.trim()||suggestion.prompt.length>2000)continue;
         const button=document.createElement('button');button.type='button';button.textContent=suggestion.label;button.dir='auto';
-        button.addEventListener('click',()=>{if(suggestion.quick&&(quickIcons[suggestion.quick]||/^plan_code:\d+$/.test(suggestion.quick))&&!assistantBusy){pendingQuickAction=suggestion.quick;assistantInput.value=suggestion.prompt;assistant.querySelector('form').requestSubmit();return;}assistantInput.value=suggestion.prompt;assistantInput.dispatchEvent(new Event('input',{bubbles:true}));assistantInput.focus({preventScroll:true});});
+        button.addEventListener('click',()=>{if(suggestion.submit&&!assistantBusy){assistantInput.value=suggestion.prompt;assistant.querySelector('form').requestSubmit();return;}if(suggestion.quick&&(quickIcons[suggestion.quick]||/^plan_code:\d+$/.test(suggestion.quick))&&!assistantBusy){pendingQuickAction=suggestion.quick;assistantInput.value=suggestion.prompt;assistant.querySelector('form').requestSubmit();return;}assistantInput.value=suggestion.prompt;assistantInput.dispatchEvent(new Event('input',{bubbles:true}));assistantInput.focus({preventScroll:true});});
         choices.append(button);
       }
       if(choices.childElementCount)row.append(choices);
