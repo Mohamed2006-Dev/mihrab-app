@@ -1139,6 +1139,13 @@
       if(typeof payload?.message!=='string')return payload;
       let message=payload.message,suggestions=payload.suggestions;
       message=message.replace(/<\/?(reply|answer|response)>/gi,'').trim();
+      // never show internal machinery: a parenthesis naming a tool goes, a bare tool name becomes "the app's tools"
+      const internal=/\b(?:get_app_guide|get_app_links|read_wird_context|read_current_recitation_code|propose_recitation_plan|get_prayer_times|get_privacy_links|get_dsl_reference|lookup_tajweed|validate_recitation_code|tool_call|tool_result)\b/;
+      const words={ar:['أدوات التطبيق','لغة التكرار'],en:['the app’s tools','the recitation language'],fr:['les outils de l’application','le langage de répétition'],tr:['uygulamanın araçları','tekrar dili'],ur:['ایپ کے ٹولز','تکرار کی زبان'],bn:['অ্যাপের টুল','পুনরাবৃত্তির ভাষা'],id:['alat aplikasi','bahasa pengulangan']}[(document.documentElement.lang||'ar').split('-')[0]]||['the app’s tools','the recitation language'];
+      message=message.split(/(```[\s\S]*?```)/).map((part,i)=>i%2?part:part
+        .replace(new RegExp('\\s*[(（][^()（）]*'+internal.source+'[^()（）]*[)）]','g'),'')
+        .replace(new RegExp('`?'+internal.source+'`?(?:\\(\\))?','g'),words[0])
+        .replace(/\bDSL\b/g,words[1])).join('').replace(/[ \t]{2,}/g,' ').trim();
       const tail=/\n?\s*"?suggestions"?\s*:\s*(\[[\s\S]*\])\s*}?\s*$/i.exec(message);
       if(tail){try{const parsed=JSON.parse(tail[1]);if(Array.isArray(parsed)&&!suggestions?.length)suggestions=parsed;}catch{}message=message.slice(0,tail.index).trim();}
       return {...payload,message,suggestions};
