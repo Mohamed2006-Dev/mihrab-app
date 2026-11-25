@@ -782,9 +782,10 @@
         if(!(['','dsl','recite','recitation','mihrab','code','text'].includes(lang)||/\b(repeat|pause|set|bounds|start|end)\b/.test(code)))continue;
         if(!/\b(repeat|pause|set|bounds|start|end|automatic|use)\b/.test(code)&&lang!=='dsl'&&lang!=='recite')continue;
         const checked=await assistantTools.invoke('validate_recitation_code',{code}).catch(()=>null);
-        if(checked?.ok&&checked.data?.valid)parts[i]='```dsl\n'+code+'\n```';else{parts[i]='';removed=true;}
+        // the notice takes the exact place of the hidden part
+        if(checked?.ok&&checked.data?.valid)parts[i]='```dsl\n'+code+'\n```';else{parts[i]='\n> '+w.code+'\n';removed=true;}
       }
-      if(removed){if(typeof recordEvent==='function')recordEvent('guard_replaced',{reason:'invalid_code_removed'});return parts.join('').replace(/\n{3,}/g,'\n\n').trim()+'\n\n> '+w.code;}
+      if(removed){if(typeof recordEvent==='function')recordEvent('guard_replaced',{reason:'invalid_code_removed'});return parts.join('').replace(/\n{3,}/g,'\n\n').trim();}
       return message;
     }
 
