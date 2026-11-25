@@ -755,8 +755,8 @@
 
     // ---- Guard on model replies (also /model): the model may not state tajweed facts or show code the parser rejects ----
     const guardWords={
-      ar:{tajweed:'أحكام التجويد تُعرض من محرك التجويد في محراب فقط، لا من النموذج. هذا جواب المحرك:',tajweedNone:'أحكام التجويد تُعرض من محرك التجويد في محراب فقط، لا من النموذج. اكتب /tajweed مع اسم القاعدة، أو /tajweed-rules لعرض القواعد.',code:'حُذف من الرد كود لا تقبله لغة التكرار.'},
-      en:{tajweed:'Tajweed rules are shown only from Mihrab’s tajweed engine, never from the model. The engine’s answer:',tajweedNone:'Tajweed rules are shown only from Mihrab’s tajweed engine, never from the model. Type /tajweed and a rule name, or /tajweed-rules for the list.',code:'Code that the recitation language does not accept was removed from the reply.'}
+      ar:{tajweed:'**تم إخفاء رد النموذج لعدم التزامه بالقواعد.** أحكام التجويد تُعرض من محرك التجويد في محراب فقط، وهذا جوابه:',tajweedNone:'**تم إخفاء رد النموذج لعدم التزامه بالقواعد.** أحكام التجويد تُعرض من محرك التجويد في محراب فقط؛ اكتب /tajweed مع اسم القاعدة، أو /tajweed-rules لعرض القواعد.',code:'**تم إخفاء جزء من رد النموذج لعدم التزامه بالقواعد:** كود لا تقبله لغة التكرار.'},
+      en:{tajweed:'**The model’s reply was hidden because it broke the rules.** Tajweed is shown only from Mihrab’s tajweed engine; its answer:',tajweedNone:'**The model’s reply was hidden because it broke the rules.** Tajweed is shown only from Mihrab’s tajweed engine; type /tajweed and a rule name, or /tajweed-rules for the list.',code:'**Part of the model’s reply was hidden because it broke the rules:** code the recitation language does not accept.'}
     };
     const tajweedTalk=/حرك(?:ة|ات|تين|تان)|غن(?:ة|ه)|قلقل|إدغام|ادغام|إخفاء|اخفاء|إظهار|اظهار|إقلاب|اقلاب|تفخيم|ترقيق|\bmadd\b|ghunn|qalqal|idgh|ikhf|izh|iqlab|harakat|tajw[ie]e?d/i;
     async function guardModelReply(message,requestText,tajweedToolUsed){
