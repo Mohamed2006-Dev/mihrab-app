@@ -39,11 +39,22 @@
         display: flex;
         flex-direction: column;
         gap: 14px;
-        overflow-y: auto;
+        overflow: hidden;
         box-shadow: 0 8px 28px rgba(0, 0, 0, 0.24);
+      }
+      .popup-content {
+        display: flex;
+        flex-direction: column;
+        gap: inherit;
+        min-height: 0;
+        overflow-y: auto;
+      }
+      .popup-content > * {
+        flex-shrink: 0;
       }
       .popup-header {
         display: flex;
+        flex-shrink: 0;
         justify-content: space-between;
         align-items: flex-start;
         gap: 14px;
@@ -98,12 +109,21 @@
       .popup-spiritual-quote {
         margin: 0;
         padding: 12px 14px;
+        direction: rtl;
+        text-align: right;
         border-inline-start: 3px solid var(--accent-primary, #c9a850);
         border-radius: 10px;
         background: var(--bg-secondary, #08180f);
         font-size: 19px;
         line-height: 1.8;
         color: var(--text-primary, #f0e9d2);
+      }
+      .popup-spiritual-quote .hadith-text {
+        display: block;
+        margin: 0;
+        direction: rtl;
+        text-align: right;
+        unicode-bidi: isolate;
       }
       .hadith-source {
         display: block;
@@ -210,6 +230,7 @@
             >✖</button
           ></header
         >
+        <div class="popup-content">
         <img id="popup-video-image" alt="صورة المقطع المقترح" hidden />
         <p class="popup-body" id="popup-body"></p>
         <div class="popup-spiritual-quote" id="popup-spiritual"></div>
@@ -227,7 +248,9 @@
         <p class="popup-error" id="popup-audio-error" role="status" hidden></p>
         <div class="popup-progress-track" id="popup-progress-track"
           ><div class="popup-progress-bar" id="popup-progress"></div
-        ></div> </section
+        ></div>
+        </div>
+      </section
     ></div>
     <script src="./icons.js"></script>
     <script src="./interface-language.js"></script>
@@ -265,12 +288,17 @@
         const el = document.getElementById('popup-spiritual');
         el.replaceChildren();
         if (data.hadith?.text) {
-          const text = document.createElement('span');
+          el.dir = 'rtl';
+          el.lang = 'ar';
+          const text = document.createElement('p');
+          text.className = 'hadith-text';
           text.dir = 'rtl';
+          text.lang = 'ar';
           text.setAttribute('data-no-ui-translation', '');
           text.textContent = data.hadith.text;
           const source = document.createElement('small');
           source.className = 'hadith-source';
+          source.dir = 'auto';
           source.textContent = [data.hadith.source, window.mihrabLocale.localize(data.hadith.grade)].filter(Boolean).join(' • ');
           el.append(text, source);
           el.hidden = false;
@@ -419,9 +447,13 @@
         renderTitle(data);
         const body = document.getElementById('popup-body');
         const externalTitle = data.type === 'daily_video' || Boolean(data.lesson);
-        body.toggleAttribute('data-no-ui-translation', externalTitle);
-        body.dir = externalTitle ? 'auto' : document.documentElement.dir;
-        body.textContent = externalTitle ? data.body || '' : window.mihrabLocale.localize(data.body || '');
+        const arabicReminderBody = data.tabId === 'tab-hadith' || data.tabId === 'tab-adhkar';
+        body.toggleAttribute('data-no-ui-translation', externalTitle || arabicReminderBody);
+        const bodyContent = (externalTitle || arabicReminderBody) ? data.body || '' : window.mihrabLocale.localize(data.body || '');
+        const forceRtlBody = arabicReminderBody || (/[\u0600-\u06FF]/.test(bodyContent) && !externalTitle);
+        body.dir = forceRtlBody ? 'rtl' : externalTitle ? 'auto' : document.documentElement.dir;
+        body.style.textAlign = forceRtlBody ? 'right' : '';
+        body.textContent = bodyContent;
         const lock = data.type === 'lock_warning',
           daily = data.type === 'daily_video',
           actionable = daily || data.type === 'custom_reminder',

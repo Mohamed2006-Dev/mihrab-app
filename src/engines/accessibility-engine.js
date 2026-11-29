@@ -1,6 +1,6 @@
 const PAGES = ['tab-prayers', 'tab-hadith', 'tab-youtube', 'tab-quran', 'tab-settings'];
 const DEFAULTS = {
-  zoom: 100,
+  zoom: 130,
   readingSize: 100,
   contrast: 'theme',
   clearFont: false,
@@ -15,7 +15,7 @@ function normalize(value = {}) {
       ? Math.max(min, Math.min(max, Math.round(Number(n) / 10) * 10))
       : fallback;
   return {
-    zoom: clamp(value.zoom, 80, 150, 100),
+    zoom: clamp(value.zoom ?? DEFAULTS.zoom, 100, 150, DEFAULTS.zoom),
     readingSize: clamp(value.readingSize, 100, 180, 100),
     contrast: ['theme', 'light', 'dark'].includes(value.contrast) ? value.contrast : 'theme',
     clearFont: value.clearFont === true,

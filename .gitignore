@@ -1,0 +1,5 @@
+
+# Local tools, caches & promo assets (not part of app source)
+AGENTS.md
+**/__pycache__/
+*.pyc

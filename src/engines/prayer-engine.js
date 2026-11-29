@@ -1,4 +1,5 @@
 const path = require('path');
+const { appPrayerTimes } = require('./usno-app.cjs');
 const adhan = require('adhan');
 const Geography = require('./prayer-times-engine');
 const HabousSyncEngine = require('./habous-sync-engine');
@@ -261,25 +262,14 @@ class PrayerEngine {
   calculateRawPrayerTimes(date = new Date()) {
     const config = this.storage.getConfig();
     const loc = this.geography.normalizeLocation(config.location || {});
-    const lat = loc.lat;
-    const lng = loc.lng;
-    const calculationMethod = loc.calculationMethod || 'Habous';
+    return this.calculateEngineDay(loc, config, Geography.calendarDate(date, loc.timeZone), date);
+  }
 
-    const coordinates = new adhan.Coordinates(lat, lng);
-    const params = this.getCalculationParams(calculationMethod);
-    params.adjustments.fajr = 0;
-    params.adjustments.sunrise = 0;
-    params.adjustments.dhuhr = 0;
-    params.adjustments.asr = 0;
-    params.adjustments.maghrib = 0;
-    params.adjustments.isha = 0;
-
-    return Geography.prayerTimesForDate(
-      coordinates,
-      Geography.calendarDate(date, loc.timeZone),
-      params,
-      loc.timeZone,
-    );
+  calculateEngineDay(location, config, day, reference, adjustments = {}) {
+    const pad = value => String(value).padStart(2, '0');
+    const date = day.getFullYear() + '-' + pad(day.getMonth() + 1) + '-' + pad(day.getDate());
+    const timeZone = Geography.effectiveTimeZone(location.timeZone, reference);
+    return appPrayerTimes({ ...location, timeZone }, config, date, timeZone, adjustments);
   }
 
   /** Calculate prayer times offline using the selected coordinates. */
@@ -300,22 +290,14 @@ class PrayerEngine {
       keys.every(key => Number(manual[key] || 0) === Number(report.discrepanciesInMinutes?.[key] || 0));
     const adj = legacy ? {} : {...manual};
     if (config.officialSync?.autoApplyDiscrepancy !== false && report?.autoApplied &&
+        report.engine === 'mihrab-calibrated' && report.providerKind === 'official' &&
         report.locationKey === Geography.locationKey(loc) && report.dateKey === Geography.dateKey(date,loc.timeZone)) {
       for (const key of keys) adj[key] = Number(adj[key] || 0) + Number(report.discrepanciesInMinutes?.[key] || 0);
     }
 
-    const coordinates = new adhan.Coordinates(lat, lng);
-    const params = this.getCalculationParams(calculationMethod);
-
-    params.adjustments.fajr = Number(adj.fajr) || 0;
-    params.adjustments.sunrise = Number(adj.sunrise) || 0;
-    params.adjustments.dhuhr = Number(adj.dhuhr) || 0;
-    params.adjustments.asr = Number(adj.asr) || 0;
-    params.adjustments.maghrib = Number(adj.maghrib) || 0;
-    params.adjustments.isha = Number(adj.isha) || 0;
-
+    const params = { adjustments: Object.fromEntries(keys.map(key => [key, Number(adj[key]) || 0])) };
     const calendar = Geography.calendarDate(date, loc.timeZone);
-    const prayerTimes = Geography.prayerTimesForDate(coordinates, calendar, params, loc.timeZone);
+    const prayerTimes = this.calculateEngineDay(loc, config, calendar, date, params.adjustments);
     const isFriday = calendar.getDay() === 5;
 
     const displayedMinute = (value) =>
@@ -405,7 +387,7 @@ class PrayerEngine {
       const yesterday = new Date(calendar);
       yesterday.setDate(yesterday.getDate() - 1);
       const lastIsha = displayedMinute(
-        Geography.prayerTimesForDate(coordinates, yesterday, params, loc.timeZone).isha,
+        this.calculateEngineDay(loc, config, yesterday, date, params.adjustments).isha,
       );
       if (lastIsha && lastIsha <= date)
         previousPrayer = {
@@ -469,15 +451,9 @@ class PrayerEngine {
     tomorrow.setDate(tomorrow.getDate() + 1);
     const config = this.storage.getConfig();
     const loc = this.geography.normalizeLocation(config.location || {});
-    const coordinates = new adhan.Coordinates(loc.lat, loc.lng);
-    const params = this.getCalculationParams(loc.calculationMethod);
-    params.adjustments.fajr = Number(config.prayerAdjustments?.fajr) || 0;
-    const tomorrowPrayers = Geography.prayerTimesForDate(
-      coordinates,
-      tomorrow,
-      params,
-      loc.timeZone,
-    );
+    const tomorrowPrayers = this.calculateEngineDay(loc, config, tomorrow, now, {
+      fajr: Number(config.prayerAdjustments?.fajr) || 0,
+    });
     if (!Number.isFinite(tomorrowPrayers.fajr.getTime())) return null;
     tomorrowPrayers.fajr = new Date(Math.floor(tomorrowPrayers.fajr.getTime() / 60000) * 60000);
     const diffMs = tomorrowPrayers.fajr.getTime() - now.getTime();

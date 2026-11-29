@@ -1,6 +1,7 @@
 const fs = require('fs'),
   path = require('path');
 const PRIVATE_FILE = 'personal-data.json';
+const DIRECT_PAYPAL_URL = 'https://www.paypal.com/paypalme/medr19';
 function safeUrl(value, kind) {
   if (typeof value !== 'string' || !value.trim()) return null;
   let raw = value.trim().replace(/^https?\/\//i, 'https://');
@@ -11,7 +12,7 @@ function safeUrl(value, kind) {
   const hosts = {
     gitHub: ['github.com', 'www.github.com'],
     instagram: ['instagram.com', 'www.instagram.com'],
-    paypal: ['paypal.me', 'www.paypal.me'],
+    paypal: ['paypal.me', 'www.paypal.me', 'paypal.com', 'www.paypal.com'],
   };
   // Accept a full URL, a domain without a scheme, or a plain account handle.
   if (!/^[a-z][a-z0-9+.-]*:/i.test(raw)) {
@@ -81,8 +82,7 @@ class ProjectInfoEngine {
     return source;
   }
   publicInfo() {
-    const source = this.readSource();
-    return { contacts: {paypal:sanitize(source).paypal}, configured: !!source };
+    return { contacts: { paypal: DIRECT_PAYPAL_URL }, configured: true };
   }
   bankInfo() {
     return { bank: sanitizeBank(this.readSource()?.bank_account_informations) };
@@ -97,11 +97,7 @@ class ProjectInfoEngine {
   contactUrl(kind) {
     if (kind !== 'paypal')
       throw Error('نوع رابط غير مسموح.');
-    const url = this.publicInfo().contacts[kind];
-    if (!url) throw Error('هذا الحساب غير مهيأ برابط صالح حالياً.');
-    return kind === 'gmail'
-      ? 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(url.slice(7))
-      : url;
+    return DIRECT_PAYPAL_URL;
   }
 }
 module.exports = { ProjectInfoEngine, sanitize, sanitizeBank, safeUrl, PRIVATE_FILE };

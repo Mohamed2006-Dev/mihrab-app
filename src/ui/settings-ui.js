@@ -1,8 +1,22 @@
 let phoneManagesLocation = false;
+function updatePrayersLocationButtonState() {
+  const btn = document.getElementById('btn-prayers-location-sync');
+  if (!btn) return;
+  const loc = typeof state !== 'undefined' ? state.config?.location : null;
+  const synced = Boolean(phoneManagesLocation || loc?.verified === true || loc?.source === 'ip-confirmed' || loc?.source === 'device' || loc?.source === 'phone');
+  btn.classList.toggle('is-synced', synced);
+  btn.classList.toggle('is-unsynced', !synced);
+  const label = btn.querySelector('.prayers-location-label');
+  if (label) {
+    label.textContent = phoneManagesLocation ? 'متزامن مع الهاتف' : (synced ? 'الموقع مزامن' : 'الموقع غير مزامن');
+  }
+  btn.title = phoneManagesLocation ? 'الموقع متزامن مع الهاتف — اضغط للتحديث' : (synced ? 'الموقع مزامن — اضغط لإعادة التحقق عبر IP' : 'الموقع غير مزامن — اضغط للتحقق عبر IP');
+}
 function applyPhoneLocationControl(syncStatus) {
   phoneManagesLocation = Boolean(syncStatus?.ownsLocation);
   document.getElementById('desktop-location-fields').hidden = phoneManagesLocation;
   document.getElementById('desktop-location-auto-field').hidden = phoneManagesLocation;
+  updatePrayersLocationButtonState();
   for (const note of document.querySelectorAll('[data-phone-location-note]')) note.hidden = !phoneManagesLocation;
   if (state.config) syncAutomationButtons(state.config);
 }
@@ -16,14 +30,14 @@ function positionInlineSettings() {
   const popup = document.getElementById('inline-settings-popover'),
     r = inlineEditor.button.getBoundingClientRect();
   const width = Math.min(
-    inlineEditor.panel.id === 'region-general-settings' ? 410 : 380,
+    inlineEditor.panel.id === 'region-general-settings' ? 470 : 440,
     innerWidth - 24,
   );
   popup.style.width = width + 'px';
   popup.style.left = Math.max(12, Math.min(innerWidth - width - 12, r.left)) + 'px';
-  const top = Math.max(12, Math.min(r.bottom + 8, innerHeight - 180));
+  const top = Math.max(12, Math.min(r.bottom + 8, innerHeight - 200));
   popup.style.top = top + 'px';
-  popup.style.maxHeight = Math.min(540, Math.max(150, innerHeight - top - 16)) + 'px';
+  popup.style.maxHeight = Math.min(580, Math.max(180, innerHeight - top - 16)) + 'px';
 }
 function restoreInlineEditor() {
   if (!inlineEditor) return;
@@ -50,6 +64,8 @@ function openInlineSettings(button, panelId) {
   document.getElementById('inline-settings-content').append(panel);
   button.setAttribute('aria-expanded', 'true');
   const popup = document.getElementById('inline-settings-popover');
+  popup.dir = document.documentElement.dir || 'rtl';
+  popup.dataset.panel = panelId;
   popup.setAttribute('aria-label', panel.querySelector('h3')?.textContent || 'الإعدادات');
   positionInlineSettings();
   popup.showPopover();
@@ -301,8 +317,7 @@ function initializeInlineSettings() {
 }
 
 function initializeSettingsSegments() {
-  const other = document.querySelector('[data-settings-section="other"]');
-  if (other) other.parentElement.append(other);
+  initializeDesktopSettingsWindow();
   for(const rail of document.querySelectorAll('.settings-segments')){
     rail.addEventListener('wheel',event=>{
       if(event.ctrlKey||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
@@ -355,6 +370,8 @@ function initializeSettingsSegments() {
         let next;
         if (event.key === 'Home') next = 0;
         else if (event.key === 'End') next = buttons.length - 1;
+        else if (attribute === 'data-settings-section' && event.key === 'ArrowDown') next = (index + 1) % buttons.length;
+        else if (attribute === 'data-settings-section' && event.key === 'ArrowUp') next = (index - 1 + buttons.length) % buttons.length;
         else if (event.key === 'ArrowLeft') next = (index + 1) % buttons.length;
         else if (event.key === 'ArrowRight') next = (index - 1 + buttons.length) % buttons.length;
         if (next !== undefined) {
@@ -383,7 +400,7 @@ function addPrayerNoticeButton(card, prayer, isFriday) {
     n = state.config?.notifications || {};
   const enabled = n.prayerEnabled !== false && n.prayers?.[key] !== false;
   button.setAttribute('aria-pressed', String(enabled));
-  button.setAttribute('aria-label', (enabled ? 'إيقاف' : 'تفعيل') + ' إشعار أذان ' + prayer.name);
+  button.setAttribute('aria-label', (enabled ? 'إيقاف' : 'تفعيل') + (window.mihrabLocale?.fragment(' إشعار أذان ') ?? ' إشعار أذان ') + prayer.name);
   button.innerHTML =
     '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>' +
     (enabled ? '' : '<path d="m3 3 18 18"/>') +
@@ -406,7 +423,7 @@ function addPrayerNoticeButton(card, prayer, isFriday) {
       });
       renderSettingsForm(res.config, null);
       renderPrayerTimes(res.prayerData);
-      showSuccessFeedback((!enabled ? 'تم تفعيل' : 'تم إيقاف') + ' إشعار ' + prayer.name);
+      showSuccessFeedback((!enabled ? 'تم تفعيل' : 'تم إيقاف') + (window.mihrabLocale?.fragment(' إشعار ') ?? ' إشعار ') + prayer.name);
     } catch (error) {
       button.disabled = false;
       showOperationResultModal({
@@ -440,7 +457,7 @@ function initializePrayerPageControls() {
       const result = await window.mihrabApi.detectLocation();
       if (!result.success)
         throw Error(result.error || 'تعذر تحديد الموقع. جرّب اختيار المدينة يدوياً.');
-      detectedLocationCandidate = { ...result.location, autoDetect: false };
+      detectedLocationCandidate = { ...result.location, autoDetect: false, source: 'ip-confirmed', verified: true };
       errorNode.textContent = '';
       const host = document.getElementById('detected-location-details');
       host.replaceChildren();
@@ -485,6 +502,7 @@ function initializePrayerPageControls() {
       renderPrayerTimes(res.prayerData);
       renderQuranState(res.quranState);
       dialog.close();
+      updatePrayersLocationButtonState();
       showSuccessFeedback('تم اعتماد الموقع وتحديث المواقيت.');
     } catch (error) {
       errorNode.textContent = error.message;
@@ -494,6 +512,31 @@ function initializePrayerPageControls() {
       cancel.disabled = false;
     }
   });
+  const prayersLocBtn = document.getElementById('btn-prayers-location-sync');
+  if (prayersLocBtn) {
+    updatePrayersLocationButtonState();
+    prayersLocBtn.addEventListener('click', async () => {
+      prayersLocBtn.disabled = true;
+      try {
+        await refreshPhoneLocationControl();
+        if (phoneManagesLocation) {
+          // Path 1: Phone connected & sharing location with Desktop
+          if (typeof window.mihrabApi.syncNow === 'function') await window.mihrabApi.syncNow().catch(() => {});
+          const fresh = await window.mihrabApi.getPrayerTimes();
+          if (fresh) renderPrayerTimes(fresh);
+          updatePrayersLocationButtonState();
+          showSuccessFeedback('تمت مزامنة الموقع والمواقيت من الهاتف المتصل.');
+        } else {
+          // Path 2: No phone connected OR phone does not share location -> IP check + confirmation modal
+          document.getElementById('btn-auto-location')?.click();
+        }
+      } catch (error) {
+        showOperationResultModal({ success: false, title: 'تعذر مزامنة الموقع', summary: error.message });
+      } finally {
+        prayersLocBtn.disabled = false;
+      }
+    });
+  }
 }
 
 const settingsDraftBaselines = new Map();
@@ -679,8 +722,14 @@ const resourceCategoryNames = {
   hadith: 'الأحاديث وشروحها',
   prayer: 'مطابقة مواقيت الصلاة',
   location: 'اكتشاف الموقع عبر الإنترنت',
+  recitation: 'تحميل تلاوة القرآن',
+  assistant: 'محادثات المساعد عبر مزوّد خارجي',
   other: 'الاتصالات الأخرى',
 };
+function resourceCategoryLabel(key) {
+  const k = 'usage.category.' + key;
+  return window.mihrabLocale?.has?.(k) ? window.mihrabLocale.t(k) : (resourceCategoryNames[key] || key);
+}
 function formatResourceBytes(bytes) {
   const n = Math.max(0, Number(bytes) || 0);
   if (n < 1024) return n + ' B';
@@ -694,7 +743,7 @@ function resourcePolicyFromForm() {
     categories: Object.fromEntries(
       Object.keys(resourceCategoryNames).map((key) => [
         key,
-        document.getElementById('network-' + key).checked,
+        document.getElementById('network-' + key)?.checked ?? true,
       ]),
     ),
   };
@@ -703,8 +752,10 @@ function renderResourcePolicy(config) {
   const n = config.network || {};
   document.getElementById('network-enabled').checked = n.enabled !== false;
   restoreResourceView(config);
-  for (const key of Object.keys(resourceCategoryNames))
-    document.getElementById('network-' + key).checked = n.categories?.[key] !== false;
+  for (const key of Object.keys(resourceCategoryNames)) {
+    const el = document.getElementById('network-' + key);
+    if (el) el.checked = n.categories?.[key] !== false;
+  }
   syncResourceSettings();
 }
 function syncResourceSettings() {
@@ -737,17 +788,18 @@ function renderStorageComposition(disk) {
   for (const [key, title, color] of items) {
     const bytes = disk[key] || 0,
       text = title + ' — ' + resourceAmount(bytes),
-      segment = document.createElement('button');
-    segment.type = 'button';
+      segment = document.createElement('span');
+    segment.setAttribute('aria-hidden', 'true');
     segment.className = 'storage-segment';
     segment.style.width = (disk.total ? (bytes / disk.total) * 100 : 0) + '%';
     segment.style.background = color;
     segment.title = text;
-    segment.setAttribute('aria-label', text);
+
     segment.dataset.storageKey = key;
     const entry = document.createElement('button');
     entry.type = 'button';
     entry.className = 'storage-legend-entry';
+    entry.setAttribute('aria-label', text);
     const dot = document.createElement('span');
     dot.style.background = color;
     dot.className = 'storage-legend-dot';
@@ -946,7 +998,7 @@ function renderUsageChart() {
     tooltip.append(total);
     for (const key of Object.keys(resourceCategoryNames)) {
       const row = document.createElement('p');
-      row.textContent = window.mihrabLocale.t('usage.row', { label: window.mihrabLocale.t('usage.category.' + key), amount: p.known ? resourceAmount(p.values[key] || 0) : window.mihrabLocale.t('usage.missing') });
+      row.textContent = window.mihrabLocale.t('usage.row', { label: resourceCategoryLabel(key), amount: p.known ? resourceAmount(p.values[key] || 0) : window.mihrabLocale.t('usage.missing') });
       tooltip.append(row);
     }
     tooltip.hidden = false;
@@ -997,7 +1049,7 @@ function renderUsageChart() {
   for (const key of Object.keys(resourceCategoryNames)) {
     const row = document.createElement('p');
     row.textContent =
-      window.mihrabLocale.t('usage.row', { label: window.mihrabLocale.t('usage.category.' + key), amount: resourceAmount(samples.reduce((sum, p) => sum + (p.values[key] || 0), 0)) });
+      window.mihrabLocale.t('usage.row', { label: resourceCategoryLabel(key), amount: resourceAmount(samples.reduce((sum, p) => sum + (p.values[key] || 0), 0)) });
     host.append(row);
   }
 }
@@ -1047,29 +1099,44 @@ function initializeResourceHelp() {
   });
 }
 
-async function refreshResourceStats() {
-  if (resourceBusy) return;
+let resourceRefreshQueued = false;
+async function refreshResourceStats(silent = false) {
+  if (resourceBusy) {
+    resourceRefreshQueued = true;
+    return;
+  }
   resourceBusy = true;
   const status = document.getElementById('resource-action-status');
-  status.textContent = 'جارٍ حساب المساحة…';
+  if (!silent && !resourceStats && status) status.textContent = 'جارٍ حساب المساحة…';
   try {
     resourceStats = await window.mihrabApi.getResourceStats();
     renderStorageComposition(resourceStats.disk);
     document.getElementById('memory-used').textContent = formatResourceBytes(resourceStats.memory);
     renderUsageChart();
-    status.textContent = '';
+    if (!silent && status && status.textContent === 'جارٍ حساب المساحة…') status.textContent = '';
   } catch (error) {
-    status.textContent = error.message;
+    if (!silent && status) status.textContent = error.message;
   } finally {
     resourceBusy = false;
+    if (resourceRefreshQueued) {
+      resourceRefreshQueued = false;
+      setTimeout(() => refreshResourceStats(true), 150);
+    }
   }
+}
+function isResourcesPanelVisible() {
+  const el = document.getElementById('resource-general-settings');
+  return Boolean(el && !document.hidden && (typeof el.checkVisibility === 'function' ? el.checkVisibility() : el.offsetParent !== null));
 }
 function initializeResourceSettings() {
   initializeResourceHelp();
   document
     .querySelector('[data-settings-section=resources]')
-    .addEventListener('click', refreshResourceStats);
-  document.getElementById('btn-refresh-resources').addEventListener('click', refreshResourceStats);
+    .addEventListener('click', () => refreshResourceStats(false));
+  window.mihrabApi.onResourcesUpdated?.(() => refreshResourceStats(true));
+  setInterval(() => {
+    if (isResourcesPanelVisible()) refreshResourceStats(true);
+  }, 2500);
   document.getElementById('network-show-chart').addEventListener('change', () => {
     resourceViewPreferences.showChart = document.getElementById('network-show-chart').checked;
     saveResourceViewPreferences();

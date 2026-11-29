@@ -1,5 +1,5 @@
 let accessibilityState = {
-  zoom: 100,
+  zoom: 130,
   readingSize: 100,
   contrast: 'theme',
   clearFont: false,
@@ -11,6 +11,11 @@ let accessibilityState = {
 let accessibilitySaved = { ...accessibilityState },
   accessibilitySaveQueue = Promise.resolve(),
   accessibilityRevision = 0;
+function syncInterfaceZoom() {
+  const reading = document.getElementById('quran-reader-dialog')?.open === true;
+  window.mihrabApi.setInterfaceZoom(accessibilityState.zoom / 100, reading);
+}
+
 function applyAccessibility(value) {
   accessibilityState = { ...accessibilityState, ...value };
   const p = accessibilityState,
@@ -19,21 +24,21 @@ function applyAccessibility(value) {
   root.dataset.a11yFont = p.clearFont ? 'clear' : 'theme';
   root.dataset.a11yMotion = p.reduceMotion ? 'reduce' : 'system';
   root.style.setProperty('--a11y-reading-scale', p.readingSize / 100);
-  window.mihrabApi.setInterfaceZoom(p.zoom / 100);
+  syncInterfaceZoom();
   for (const input of document.querySelectorAll('[data-a11y-key]')) {
     const key = input.dataset.a11yKey;
     if (input.type === 'checkbox') input.checked = Boolean(p[key]);
     else input.value = p[key];
   }
   for (const out of document.querySelectorAll('[data-a11y-output]'))
-    out.textContent = p[out.dataset.a11yOutput] + '%';
+    out.textContent = (p[out.dataset.a11yOutput] - (out.dataset.a11yOutput === 'zoom' ? 30 : 0)) + '%';
   for (const input of document.querySelectorAll('[data-a11y-page]'))
     input.checked = p.pages.includes(input.dataset.a11yPage);
   for (const button of document.querySelectorAll('[data-a11y-step]')) {
     const [key, delta] = button.dataset.a11yStep.split(':');
     button.disabled =
       Number(delta) < 0
-        ? p[key] <= (key === 'zoom' ? 80 : 100)
+        ? p[key] <= (key === 'zoom' ? 100 : 100)
         : p[key] >= (key === 'zoom' ? 150 : 180);
   }
   if (p.reduceMotion)
@@ -97,6 +102,8 @@ function positionAccessibilityPanel() {
 }
 function initializeAccessibility(initial) {
   accessibilitySaved = { ...accessibilityState, ...initial };
+  const savedZoom = Number(initial?.zoom ?? 130);
+  accessibilitySaved.zoom = Number.isFinite(savedZoom) ? Math.max(100, Math.min(150, savedZoom)) : 130;
   applyAccessibility(accessibilitySaved);
   const button = document.getElementById('btn-accessibility'),
     panel = document.getElementById('accessibility-popover');
@@ -131,7 +138,7 @@ function initializeAccessibility(initial) {
       const [key, step] = button.dataset.a11yStep.split(':');
       saveAccessibility({
         [key]: Math.max(
-          key === 'zoom' ? 80 : 100,
+          key === 'zoom' ? 100 : 100,
           Math.min(key === 'zoom' ? 150 : 180, accessibilityState[key] + Number(step)),
         ),
       });
@@ -147,7 +154,7 @@ function initializeAccessibility(initial) {
   for (const button of document.querySelectorAll('[data-a11y-reset]'))
     button.addEventListener('click', () =>
       saveAccessibility({
-        zoom: 100,
+        zoom: 130,
         readingSize: 100,
         contrast: 'theme',
         clearFont: false,
@@ -164,7 +171,7 @@ function initializeAccessibility(initial) {
   });
   window.mihrabApi.onAccessibilityShortcut((action) =>
     saveAccessibility({
-      zoom: action === 0 ? 100 : Math.max(80, Math.min(150, accessibilityState.zoom + action)),
+      zoom: action === 0 ? 130 : Math.max(100, Math.min(150, accessibilityState.zoom + action)),
     }),
   );
   let lastZoomWheel = 0;
@@ -176,14 +183,25 @@ function initializeAccessibility(initial) {
       if (Date.now() - lastZoomWheel < 100) return;
       lastZoomWheel = Date.now();
       const zoom = Math.max(
-        80,
+        100,
         Math.min(150, accessibilityState.zoom + (event.deltaY < 0 ? 10 : -10)),
       );
       if (zoom !== accessibilityState.zoom) saveAccessibility({ zoom });
     },
     { passive: false },
   );
-  window.addEventListener('resize', positionAccessibilityPanel);
+  window.addEventListener('resize', () => {
+    syncInterfaceZoom();
+    positionAccessibilityPanel();
+  });
+  function watchDisplayScale() {
+    const resolution = matchMedia('(resolution: ' + devicePixelRatio + 'dppx)');
+    resolution.addEventListener('change', () => {
+      syncInterfaceZoom();
+      watchDisplayScale();
+    }, { once: true });
+  }
+  watchDisplayScale();
   const activeObserver = new MutationObserver(updateAccessibilityButton);
   document
     .querySelectorAll('.tab-section')

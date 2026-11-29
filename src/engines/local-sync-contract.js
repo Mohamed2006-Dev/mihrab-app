@@ -1,7 +1,8 @@
 'use strict';
 const Reminders = require('./custom-reminders');
 // Increment when the wire protocol becomes incompatible. Independent of the app version.
-const PROTOCOL_VERSION = 3;
+// v4: explicit precise-location payload and hardened synchronization handling.
+const PROTOCOL_VERSION = 4;
 // Stable envelope for pairing, authentication and link management.
 const LINK_VERSION = 1;
 const GROUPS = ['channels', 'reminders', 'wird', 'settings', 'location'];
@@ -15,6 +16,11 @@ const within = (v,min,max) => Number.isInteger(v)&&v>=min&&v<=max;
 const str = (v,len) => typeof v==='string'&&v.length<=len;
 const clock = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v||'');
 const assert = (ok) => { if(!ok) throw Error('بيانات المزامنة غير صالحة.'); };
+function cleanDeviceName(value) {
+  if (typeof value !== 'string') return undefined;
+  const cleaned = value.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 64);
+  return cleaned || undefined;
+}
 
 function block(row, hifz) {
   assert(row && units.includes(row.unit) && within(row.amount,1,650));
@@ -86,15 +92,49 @@ function sanitize(group, value) {
   if(group==='location'){
     if(value==null)return null;
     assert(str(value.city,160)&&value.city.trim()&&str(value.country,160)&&value.country.trim());
-    return {city:value.city.trim(),country:value.country.trim()};
+    const base={city:value.city.trim(),country:value.country.trim()};
+    if(value.precise===true){
+      assert(typeof value.lat==='number'&&Number.isFinite(value.lat)&&value.lat>=-90&&value.lat<=90);
+      assert(typeof value.lng==='number'&&Number.isFinite(value.lng)&&value.lng>=-180&&value.lng<=180);
+      base.lat=Math.round(value.lat*1e6)/1e6;
+      base.lng=Math.round(value.lng*1e6)/1e6;
+      base.precise=true;
+      if(value.countryCode!==undefined&&value.countryCode!==''){
+        assert(typeof value.countryCode==='string'&&/^[A-Z]{2}$/.test(value.countryCode));
+        base.countryCode=value.countryCode;
+      }
+      if(value.timeZone!==undefined&&value.timeZone!==''){
+        assert(str(value.timeZone,80)&&/^[A-Za-z0-9_+\-/]+$/.test(value.timeZone));
+        base.timeZone=value.timeZone;
+      }
+      if(value.accuracy!==undefined&&value.accuracy!==null){
+        assert(typeof value.accuracy==='number'&&Number.isFinite(value.accuracy)&&value.accuracy>=0&&value.accuracy<=500000);
+        base.accuracy=Math.round(value.accuracy);
+      }
+    }
+    return base;
   }
   throw Error('مجموعة مزامنة غير مدعومة.');
 }
-function phoneLocation(config, gpsAuthorized) {
+function phoneLocation(config, gpsAuthorized, preciseAuthorized=false) {
   const loc=config.location;
   if(!loc||(loc.source!=='manual' && !(loc.source==='device'&&gpsAuthorized)))return null;
+  if(loc.source==='device'&&preciseAuthorized&&typeof loc.lat==='number'&&Number.isFinite(loc.lat)&&typeof loc.lng==='number'&&Number.isFinite(loc.lng)){
+    const city=loc.city?.trim()||'موقعي الحالي';
+    const country=loc.country?.trim()||loc.countryCode||'Unknown';
+    return sanitize('location',{
+      city,
+      country,
+      lat:loc.lat,
+      lng:loc.lng,
+      precise:true,
+      ...(loc.countryCode&&/^[A-Z]{2}$/.test(loc.countryCode)?{countryCode:loc.countryCode}:{}),
+      ...(loc.timeZone&&typeof loc.timeZone==='string'?{timeZone:loc.timeZone}:{}),
+      ...(typeof loc.accuracy==='number'&&Number.isFinite(loc.accuracy)?{accuracy:loc.accuracy}:{}),
+    });
+  }
   if(!loc.country?.trim()||!loc.city?.trim()||loc.city==='موقعي الحالي')return null;
-  return sanitize('location',loc);
+  return sanitize('location',{city:loc.city,country:loc.country});
 }
 function project(config, group) {
   return sanitize(group,rawGroup(config,group));
@@ -223,4 +263,4 @@ function reconcile(group,base,desktop,phone,direction,first,choices={},desktopCl
   if(choices.all==='desktop'||choices.all==='phone')return {value:choices.all==='desktop'?desktop:phone};
   return {conflict:true,items:[{id:'all',desktop,phone}]};
 }
-module.exports={LINK_VERSION,PROTOCOL_VERSION,GROUPS,ID,sanitize,phoneLocation,project,patch,validateLink,locationAllowed,same,reconcile,recordEdits};
+module.exports={LINK_VERSION,PROTOCOL_VERSION,GROUPS,ID,cleanDeviceName,sanitize,phoneLocation,project,patch,validateLink,locationAllowed,same,reconcile,recordEdits};

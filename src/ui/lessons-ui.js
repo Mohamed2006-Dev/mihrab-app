@@ -50,12 +50,6 @@ const lessonChannelDirectory = [
     "avatar": "UCF3kYy_SVFZVj5-YbFriKpQ.jpg"
   },
   {
-    "name": "مشاري راشد العفاسي",
-    "input": "UCmMcOjsVehVlEOteyrhjI2Q",
-    "category": "تلاوات قرآنية",
-    "avatar": "UCmMcOjsVehVlEOteyrhjI2Q.jpg"
-  },
-  {
     "name": "Ahmad alnufais | أحمد النفيس",
     "input": "UCTY0UNILf_OBsWF2WEv0mLQ",
     "category": "تلاوات قرآنية",
@@ -108,89 +102,192 @@ function bindLessonExtras() {
   const query = document.getElementById('channel-directory-query');
   const category = document.getElementById('channel-directory-category');
   const status = document.getElementById('channel-directory-status');
+  const tabs = [...dialog.querySelectorAll('[data-channel-tab]')];
+  const panels = {
+    followed: document.getElementById('channel-directory-panel-followed'),
+    removed: document.getElementById('channel-directory-panel-removed'),
+    suggested: document.getElementById('channel-directory-panel-suggested'),
+  };
+  const directoryById = new Map(lessonChannelDirectory.map(row => [row.input, row]));
   const categories = [...new Set(lessonChannelDirectory.map(row => row.category))];
   for (const title of categories) category.add(new Option(title, title));
+  let activeTab = 'followed';
   let busy = false;
-  const fold = (value) => value.normalize('NFKC')
+  const fold = (value) => String(value || '').normalize('NFKC')
     .replace(/[ً-ٰٟـ]/g, '')
     .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').toLowerCase();
+  const tr = (key, fallback) => {
+    const loc = window.mihrabLocale;
+    if (loc?.has?.(key)) return loc.t(key);
+    return loc?.localize ? loc.localize(fallback) : fallback;
+  };
 
+  function setTab(nextTab) {
+    activeTab = panels[nextTab] ? nextTab : 'followed';
+    for (const tab of tabs) {
+      const selected = tab.dataset.channelTab === activeTab;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    }
+    for (const [id, panel] of Object.entries(panels)) {
+      if (panel) panel.hidden = id !== activeTab;
+    }
+  }
+
+  function buildAvatar(channelId, info) {
+    const fallback = document.createElement('span');
+    fallback.className = 'directory-avatar';
+    fallback.setAttribute('aria-hidden', 'true');
+    fallback.textContent = '▶';
+    const source = bundledChannelAvatars.get(channelId);
+    if (source) {
+      const avatar = document.createElement('img');
+      avatar.className = 'directory-avatar';
+      avatar.alt = '';
+      avatar.loading = 'lazy';
+      avatar.addEventListener('error', () => avatar.replaceWith(fallback), { once: true });
+      avatar.src = source;
+      info.append(avatar);
+      return;
+    }
+    info.append(fallback);
+    if (window.mihrabApi?.getChannelAvatar && /^[\w-]{24}$/.test(channelId)) {
+      window.mihrabApi.getChannelAvatar(channelId).then(url => {
+        if (!url || !fallback.isConnected) return;
+        const avatar = document.createElement('img');
+        avatar.className = 'directory-avatar';
+        avatar.alt = '';
+        avatar.loading = 'lazy';
+        avatar.addEventListener('error', () => avatar.replaceWith(fallback), { once: true });
+        avatar.src = url;
+        fallback.replaceWith(avatar);
+      }).catch(() => {});
+    }
+  }
 
   function render() {
-    const followed = new Set((state.youtubeState?.channels || []).map(row => row.channelId));
-    const removed = readChannelArchive().filter(row => !followed.has(row.input));
-    for (const [id, rows] of [['removed', removed], ['suggested', lessonChannelDirectory.filter(row => !followed.has(row.input))]]) {
+    const followedChannels = Array.isArray(state.youtubeState?.channels) ? state.youtubeState.channels : [];
+    const followedIds = new Set(followedChannels.map(row => row.channelId));
+    const followedRows = followedChannels.map(ch => ({
+      input: ch.channelId,
+      name: ch.name,
+      category: ch.category || directoryById.get(ch.channelId)?.category || '',
+      channel: ch,
+    }));
+    const removedRows = readChannelArchive().filter(row => !followedIds.has(row.input));
+    const suggestedRows = lessonChannelDirectory.filter(row => !followedIds.has(row.input));
+    const terms = fold(query.value.trim()).split(/\s+/).filter(Boolean);
+
+    const sections = [
+      ['followed', followedRows],
+      ['removed', removedRows],
+      ['suggested', suggestedRows],
+    ];
+
+    for (const [id, rows] of sections) {
       const host = document.getElementById('channel-directory-' + id);
+      const badge = document.getElementById('channel-count-' + id);
+      if (!host) continue;
       host.replaceChildren();
+      let matched = 0;
       for (const entry of rows) {
         const haystack = fold(entry.name + ' ' + entry.category + ' ' + entry.input);
-        if (!fold(query.value.trim()).split(/\s+/).every(term => haystack.includes(term))) continue;
+        if (terms.length && !terms.every(term => haystack.includes(term))) continue;
         if (id === 'suggested' && category.value && category.value !== entry.category) continue;
+        matched += 1;
         const row = document.createElement('div');
         row.className = 'directory-row';
         const label = document.createElement('strong');
         label.setAttribute('data-no-ui-translation', '');
         label.dir = 'auto';
         label.textContent = entry.name;
-        const add = document.createElement('button');
-        add.className = 'btn btn-secondary';
-        add.type = 'button';
-        add.textContent = id === 'removed' ? 'استعادة' : 'إضافة';
-        add.addEventListener('click', async () => {
-          if (busy) return;
-          busy = true;
-          add.disabled = true;
-          status.textContent = 'جارٍ إضافة القناة…';
-          try {
-            const result = await window.mihrabApi.addYoutubeChannel({ channelId: entry.input, category: entry.category });
-            if (!result.channel) throw new Error('تعذرت إضافة القناة.');
-            renderYoutubeState(result.feeds);
-            status.textContent = 'القناة ضمن متابعاتك.';
-            render();
-          } catch (error) {
-            status.textContent = String(error.message).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
-          } finally {
-            busy = false;
-            if (add.isConnected) add.disabled = false;
-          }
-        });
+        const actionBtn = document.createElement('button');
+        actionBtn.type = 'button';
+        if (id === 'followed') {
+          actionBtn.className = 'btn btn-danger';
+          actionBtn.textContent = tr('action.delete', 'حذف');
+          actionBtn.addEventListener('click', async () => {
+            if (busy) return;
+            busy = true;
+            actionBtn.disabled = true;
+            try {
+              const res = await window.mihrabApi.removeYoutubeChannel(entry.input);
+              rememberRemovedChannel(entry.channel || { channelId: entry.input, name: entry.name, category: entry.category });
+              renderYoutubeState(res.feeds);
+              status.textContent = tr('lessons.channelRemovedStatus', 'تم نقل القناة إلى القنوات المحذوفة.');
+              render();
+            } catch (error) {
+              status.textContent = String(error.message).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+            } finally {
+              busy = false;
+              if (actionBtn.isConnected) actionBtn.disabled = false;
+            }
+          });
+        } else {
+          actionBtn.className = 'btn btn-secondary';
+          actionBtn.textContent = id === 'removed' ? tr('action.restore', 'استعادة') : tr('action.add', 'إضافة');
+          actionBtn.addEventListener('click', async () => {
+            if (busy) return;
+            busy = true;
+            actionBtn.disabled = true;
+            status.textContent = tr('lessons.addingChannel', 'جارٍ إضافة القناة…');
+            try {
+              const result = await window.mihrabApi.addYoutubeChannel({ channelId: entry.input, category: entry.category });
+              if (!result.channel) throw new Error('تعذرت إضافة القناة.');
+              renderYoutubeState(result.feeds);
+              status.textContent = tr('lessons.channelFollowed', 'القناة ضمن متابعاتك.');
+              render();
+            } catch (error) {
+              status.textContent = String(error.message).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+            } finally {
+              busy = false;
+              if (actionBtn.isConnected) actionBtn.disabled = false;
+            }
+          });
+        }
         const info = document.createElement('div');
         info.className = 'directory-channel';
-        const fallback = document.createElement('span');
-        fallback.className = 'directory-avatar';
-        fallback.setAttribute('aria-hidden', 'true');
-        fallback.textContent = '▶';
-        const source = bundledChannelAvatars.get(entry.input);
-        if (source) {
-          const avatar = document.createElement('img');
-          avatar.className = 'directory-avatar';
-          avatar.alt = '';
-          avatar.loading = 'lazy';
-          avatar.addEventListener('error', () => avatar.replaceWith(fallback), { once: true });
-          avatar.src = source;
-          info.append(avatar);
-        } else {
-          info.append(fallback);
-        }
+        buildAvatar(entry.input, info);
         const copy = document.createElement('div');
         copy.className = 'directory-channel-copy';
-        const specialty = document.createElement('small');
-        specialty.textContent = entry.category;
-        copy.append(label, specialty);
+        copy.append(label);
+        if (entry.category) {
+          const specialty = document.createElement('small');
+          specialty.textContent = tr('', entry.category);
+          copy.append(specialty);
+        }
         info.append(copy);
-        row.append(info, add);
+        row.append(info, actionBtn);
         host.append(row);
       }
-      if (!host.children.length) host.textContent = id === 'removed' ? 'لا توجد قنوات محذوفة مطابقة.' : 'لا توجد قنوات مطابقة.';
+      if (badge) badge.textContent = String(matched);
+      if (!host.children.length) {
+        const empty = document.createElement('p');
+        empty.className = 'directory-empty';
+        empty.textContent = id === 'followed'
+          ? tr('lessons.noFollowedChannels', 'لا توجد قنوات متابعة مطابقة.')
+          : id === 'removed'
+            ? tr('lessons.noRemovedChannels', 'لا توجد قنوات محذوفة مطابقة.')
+            : tr('lessons.noMatchingChannels', 'لا توجد قنوات مطابقة.');
+        host.append(empty);
+      }
     }
+  }
+
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => setTab(tab.dataset.channelTab));
   }
   document.getElementById('btn-channel-directory').addEventListener('click', () => {
     status.textContent = '';
+    setTab('followed');
     render();
     dialog.showModal();
   });
   query.addEventListener('input', render);
   category.addEventListener('change', render);
+  window.addEventListener('mihrab:interface-language-changed', () => {
+    if (dialog.open) render();
+  });
 }
 
 let currentLesson = null;

@@ -24,17 +24,22 @@ function updateQuranSettingsSection() {
 }
 function positionProjectInfoButton() {
   const settings = document.getElementById('btn-floating-settings'),
-    info = document.getElementById('btn-project-info');
-  if (!settings || !info) return;
+    info = document.getElementById('btn-project-info'),
+    language = document.getElementById('btn-floating-language');
+  if (!settings || !info || !language) return;
   const rect = settings.getBoundingClientRect();
-  Object.assign(info.style, {
+  const position = {
     left: rect.left + 'px',
     top: rect.bottom + 10 + 'px',
     right: 'auto',
     bottom: 'auto',
     width: rect.width + 'px',
     height: rect.height + 'px',
-  });
+  };
+  Object.assign(language.style, position);
+  const infoTop = rect.bottom + rect.height + 20;
+  Object.assign(info.style, position, { top: infoTop + 'px' });
+  document.documentElement.style.setProperty('--language-stack-bottom', infoTop + rect.height + 10 + 'px');
 }
 function initializeProjectInfo() {
   positionProjectInfoButton();
@@ -144,7 +149,7 @@ function initializeProjectInfo() {
     const button = event.currentTarget;
     button.disabled = true;
     try {
-      await window.mihrabApi.openProjectContact('paypal');
+      await window.mihrabApi.openExternalUrl('https://www.paypal.com/paypalme/medr19');
       document.getElementById('paypal-redirect-dialog').close();
     } catch (error) {
       document.getElementById('paypal-redirect-error').textContent = error.message;
@@ -154,4 +159,13 @@ function initializeProjectInfo() {
   });
 }
 
-document.querySelectorAll("[data-project-repository]").forEach(link=>link.addEventListener("click",event=>{event.preventDefault();window.mihrabApi.openExternalUrl(link.href).catch(error=>showOperationResultModal({success:false,title:"تعذر فتح المستودع",summary:error.message}));}));
+document.addEventListener('click', (event) => {
+  const link = event.target?.closest?.('[data-project-repository], [data-about-source-link], [data-quran-translation-source]');
+  if (!link || !link.href) return;
+  event.preventDefault();
+  window.mihrabApi.openExternalUrl(link.href).catch((error) => {
+    if (link.hasAttribute('data-project-repository')) {
+      showOperationResultModal({ success: false, title: 'تعذر فتح المستودع', summary: error.message });
+    }
+  });
+});

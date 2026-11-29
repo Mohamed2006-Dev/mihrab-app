@@ -3,6 +3,14 @@ const path = require('path');
 const fs = require('fs');
 
 /** Fetch and cache HadeethEnc content; SHA-256 fingerprints prevent repeat selections. */
+// Count words on a plain copy; the published hadith retains its diacritics.
+function isDisplayLength(text) {
+  const words = String(text ?? '')
+    .replace(/[ً-ٰٟۖ-ۭـ]/gu, '')
+    .match(/[\p{L}\p{N}]+/gu);
+  return Boolean(words?.length && words.length < 200);
+}
+
 class HadithEngine {
   constructor(storageEngine, baseDir, fetchFn = null) {
     this.storage = storageEngine;
@@ -227,31 +235,31 @@ class HadithEngine {
     return this.buildState(db);
   }
 
-  formatHadithMarkdown(key, includeSharh = true) {
+  formatHadithMarkdown(key, includeSharh = true, localize = value => value) {
     const hadith = this.getExportHadith(key);
     const sharh = includeSharh ? this.resolveHadithSharh(hadith) : null;
     const lines = [
-      '# حديث نبوي',
+      localize('# حديث نبوي'),
       '',
       hadith.text,
       '',
-      '- الراوي: ' + (hadith.rawi || 'غير مسجل'),
-      '- الدرجة: ' + (hadith.grade || 'غير مسجلة'),
-      '- المصدر: ' + (hadith.book || 'غير مسجل'),
-      '- المحدث: ' + (hadith.mohdith || 'غير مسجل'),
+      localize('- الراوي: ') + (hadith.rawi || localize('غير مسجل')),
+      localize('- الدرجة: ') + (hadith.grade || localize('غير مسجلة')),
+      localize('- المصدر: ') + (hadith.book || localize('غير مسجل')),
+      localize('- المحدث: ') + (hadith.mohdith || localize('غير مسجل')),
       '',
-      'الناشر والمصدر: موسوعة الأحاديث النبوية — HadeethEnc.com',
+      localize('الناشر والمصدر: موسوعة الأحاديث النبوية — HadeethEnc.com'),
       this.getHadithSourceUrl(hadith.id),
     ];
     if (sharh) {
       if (sharh.vocabulary.length) {
-        lines.push('', '## معاني الكلمات', '');
+        lines.push('', localize('## معاني الكلمات'), '');
         for (const item of sharh.vocabulary) lines.push('- ' + item.word + ': ' + item.meaning);
       }
-      if (sharh.explanation) lines.push('', '## الشرح والمعنى الإجمالي', '', sharh.explanation);
+      if (sharh.explanation) lines.push('', localize('## الشرح والمعنى الإجمالي'), '', sharh.explanation);
       if (sharh.benefits.length)
-        lines.push('', '## الفوائد', '', ...sharh.benefits.map((item) => '- ' + item));
-      lines.push('', 'مصدر الشرح: ' + sharh.source, ...(sharh.sourceUrl ? [sharh.sourceUrl] : []));
+        lines.push('', localize('## الفوائد'), '', ...sharh.benefits.map((item) => '- ' + item));
+      lines.push('', localize('مصدر الشرح: ') + sharh.source, ...(sharh.sourceUrl ? [sharh.sourceUrl] : []));
     }
     return lines.join('\n') + '\n';
   }
@@ -398,7 +406,7 @@ class HadithEngine {
 
   fromHadeethEnc(row) {
     const text = String(row.hadeeth || row.hadith_text || '').trim();
-    if (!row.id || !text || !row.grade || !row.explanation) return null;
+    if (!row.id || !isDisplayLength(text) || !row.grade || !row.explanation) return null;
     const plain = text.replace(/[\u064b-\u065f\u0670]/g, '');
     const rawi =
       plain.match(/^عن\s+(.{2,100}?)(?=\s+رضي الله|\s+قال[:\s]|\s+قالت[:\s])/u)?.[1] ||
@@ -436,12 +444,25 @@ class HadithEngine {
 
   initializeLocalDatabase() {
     const seedHadiths = this.storage.readJsonSafe(this.seedPath, []);
+    const eligibleSeeds = seedHadiths.filter(row => isDisplayLength(row.text));
     let cached = this.storage.readJsonSafe(this.cachePath, null);
+    if (Array.isArray(cached?.hadiths)) {
+      const hadiths = cached.hadiths.filter(row => isDisplayLength(row.text));
+      const currentIsLong = cached.currentHadith && !isDisplayLength(cached.currentHadith.text);
+      if (hadiths.length !== cached.hadiths.length || currentIsLong) {
+        cached.hadiths = hadiths;
+        if (currentIsLong) {
+          cached.currentHadith = null;
+          cached.lastPrayerKey = null;
+        }
+        this.saveDatabase(cached);
+      }
+    }
     if (cached?.hadiths?.some((row) => row.sourceType !== 'hadeethenc')) {
       cached = {
-        hadiths: seedHadiths,
+        hadiths: eligibleSeeds,
         shownFingerprints: [],
-        currentHadith: seedHadiths[0] || null,
+        currentHadith: eligibleSeeds[0] || null,
         lastPrayerKey: null,
         lastSyncedAt: null,
       };
@@ -450,7 +471,7 @@ class HadithEngine {
     }
 
     if (!cached || !Array.isArray(cached.hadiths) || cached.hadiths.length === 0) {
-      const enrichedSeed = seedHadiths.map((h) => ({
+      const enrichedSeed = eligibleSeeds.map((h) => ({
         ...h,
         fingerprint: this.computeFingerprint(h.text),
         sourceType: 'seed_bundled',

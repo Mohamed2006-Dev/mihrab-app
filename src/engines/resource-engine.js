@@ -1,6 +1,6 @@
 const fs = require('fs'),
   path = require('path');
-const CATEGORIES = ['youtube', 'hadith', 'prayer', 'location', 'other'];
+const CATEGORIES = ['youtube', 'hadith', 'prayer', 'location', 'recitation', 'assistant', 'other'];
 function policy(config) {
   const n = config.network || {};
   return {
@@ -11,11 +11,14 @@ function policy(config) {
 }
 function allowed(config, category) {
   const n = policy(config);
-  return n.enabled && n.categories[category] !== false;
+  const effective = category === 'recitation' ? 'other' : category;
+  return n.enabled && n.categories[effective] !== false;
 }
 function categoryFor(url) {
   try {
-    const h = new URL(url).hostname.toLowerCase();
+    const parsed = new URL(url);
+    const h = parsed.hostname.toLowerCase();
+    const p = parsed.pathname.toLowerCase();
     if (
       /(^|\.)(youtube\.com|youtu\.be|ytimg\.com|googlevideo\.com|youtube-nocookie\.com|ggpht\.com)$/.test(
         h,
@@ -26,6 +29,15 @@ function categoryFor(url) {
     if (h === 'habous.gov.ma' || h.endsWith('.habous.gov.ma') || h === 'api.aladhan.com')
       return 'prayer';
     if (['ipwho.is', 'ip-api.com', 'freeipapi.com', 'ipapi.co'].includes(h)) return 'location';
+    if (
+      (h === 'github.com' && p.includes('/mihrab-app/releases/download/') && (p.endsWith('.opus') || p.endsWith('fatiha.json'))) ||
+      ((h === 'objects.githubusercontent.com' || h === 'release-assets.githubusercontent.com') && p.endsWith('.opus'))
+    )
+      return 'recitation';
+    if (
+      ['api.openai.com', 'openrouter.ai', 'generativelanguage.googleapis.com', 'api.groq.com', 'api.deepseek.com', 'api.anthropic.com'].includes(h)
+    )
+      return 'assistant';
     return 'other';
   } catch {
     return 'other';
@@ -47,6 +59,12 @@ class ResourceEngine {
     this.timer = null;
     this.pending = Promise.resolve();
     this.controllers = new Map();
+    this.onChange = null;
+  }
+  notifyChange(reason = 'usage') {
+    try {
+      if (typeof this.onChange === 'function') this.onChange(reason);
+    } catch {}
   }
   ensure(category) {
     if (!allowed(this.storage.getConfig(), category)) {
@@ -67,6 +85,7 @@ class ResourceEngine {
     for (const key of Object.keys(this.usage.days)) if (key < cutoff) delete this.usage.days[key];
     for (const key of Object.keys(this.usage.hours))
       if (key.slice(0, 10) < cutoff) delete this.usage.hours[key];
+    this.notifyChange('network');
     if (!this.timer)
       this.timer = setTimeout(() => {
         this.timer = null;
@@ -83,8 +102,8 @@ class ResourceEngine {
       });
     return this.pending;
   }
-  async fetch(fetcher, url, options = {}) {
-    const category = categoryFor(String(url));
+  async fetch(fetcher, url, options = {}, categoryOverride = null) {
+    const category = categoryOverride || categoryFor(String(url));
     this.ensure(category);
     const key = String(url),
       controller = new AbortController();
@@ -93,10 +112,16 @@ class ResourceEngine {
     const signal = options.signal
       ? AbortSignal.any([options.signal, controller.signal])
       : controller.signal;
+    const reqBytes =
+      typeof options.body === 'string'
+        ? Buffer.byteLength(options.body, 'utf8')
+        : options.body && Number.isFinite(options.body.byteLength)
+          ? options.body.byteLength
+          : 0;
     try {
       const response = await fetcher(url, { ...options, signal });
       const bytes = await response.arrayBuffer();
-      this.record(category, bytes.byteLength);
+      this.record(category, reqBytes + bytes.byteLength);
       this.ensure(category);
       const result = new Response([204, 205, 304].includes(response.status) ? null : bytes, {
         status: response.status,
@@ -106,7 +131,7 @@ class ResourceEngine {
       Object.defineProperty(result, 'url', { value: response.url });
       return result;
     } catch (error) {
-      this.record(category, 0, true);
+      this.record(category, reqBytes, true);
       throw error;
     } finally {
       this.controllers.delete(controller);

@@ -24,16 +24,19 @@ const state = {
   pendingNavigationTarget: null,
 };
 
-// A single observer for dynamic cards; no scroll handlers or polling timers.
+// A single observer for dynamic cards; batched per animation frame and bypassed in eco mode.
 const uiMotion = (() => {
   const selector =
     '.hadith-library-card,.quran-boundary,.hadith-vocabulary-item,.lesson-card,.video-card,.prayer-item-card';
   const pending = new Set(),
+    queuedRoots = new Set(),
     preference = matchMedia('(prefers-reduced-motion: reduce)');
-  let observer, mutations;
+  let observer, mutations, flushFrame = 0;
+  const isEco = () => document.documentElement.dataset.performance === 'eco';
   const register = (node, initial = false) => {
     if (!(node instanceof Element)) return;
     const cards = [...(node.matches(selector) ? [node] : []), ...node.querySelectorAll(selector)];
+    const instant = preference.matches || !observer || isEco();
     for (const card of cards) {
       if (!card.isConnected || !card.parentElement) continue;
       if (card.closest('.quran-book-spread')) continue;
@@ -47,7 +50,7 @@ const uiMotion = (() => {
         '--item-index',
         String(Array.prototype.indexOf.call(card.parentElement.children, card) % 6),
       );
-      if (preference.matches || !observer) card.classList.add('is-visible');
+      if (instant) card.classList.add('is-visible');
       else {
         pending.add(card);
         observer.observe(card);
@@ -56,13 +59,24 @@ const uiMotion = (() => {
     if (initial)
       node.querySelectorAll('.prayer-card').forEach((card) => card.classList.add('scroll-view'));
   };
+  const flushQueued = () => {
+    flushFrame = 0;
+    for (const node of queuedRoots) register(node);
+    queuedRoots.clear();
+    for (const card of pending)
+      if (!card.isConnected) {
+        observer?.unobserve(card);
+        pending.delete(card);
+      }
+  };
   const revealAll = () => {
-    if (preference.matches)
+    if (preference.matches || isEco()) {
       for (const card of pending) {
         card.classList.add('is-visible');
-        observer.unobserve(card);
+        observer?.unobserve(card);
       }
-    if (preference.matches) pending.clear();
+      pending.clear();
+    }
   };
   return {
     init() {
@@ -79,26 +93,33 @@ const uiMotion = (() => {
           { threshold: 0.15, rootMargin: '0px 0px -40px 0px' },
         );
       document.documentElement.dataset.motion = 'enabled';
-      register(document.querySelector('.main-content'), true);
+      const main = document.querySelector('.main-content');
+      register(main, true);
       mutations = new MutationObserver((records) => {
-        for (const record of records) for (const node of record.addedNodes) register(node);
-        for (const card of pending)
-          if (!card.isConnected) {
-            observer.unobserve(card);
-            pending.delete(card);
+        if (isEco()) return;
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (node instanceof Element) queuedRoots.add(node);
           }
+        }
+        if (queuedRoots.size && !flushFrame) flushFrame = requestAnimationFrame(flushQueued);
       });
-      mutations.observe(document.querySelector('.main-content'), {
+      mutations.observe(main, {
         childList: true,
         subtree: true,
       });
       preference.addEventListener('change', revealAll);
+      window.addEventListener('mihrab:performance-profile', revealAll);
     },
     dispose() {
+      cancelAnimationFrame(flushFrame);
+      flushFrame = 0;
+      queuedRoots.clear();
       observer?.disconnect();
       mutations?.disconnect();
       pending.clear();
       preference.removeEventListener('change', revealAll);
+      window.removeEventListener('mihrab:performance-profile', revealAll);
     },
     get pendingCount() {
       return pending.size;
@@ -220,6 +241,18 @@ window.addEventListener('mihrab-ready', () => setTimeout(() => {
 }, 500), { once: true });
 
 function activateTabById(tabId) {
+  const settings = document.getElementById('tab-settings');
+  if (tabId === 'tab-settings') {
+    initializeDesktopSettingsWindow();
+    closeInlineSettings();
+    const dialog = document.getElementById('desktop-settings-window');
+    if (!dialog.open) {
+      settings.classList.add('active');
+      dialog.showModal();
+      recordShortcutTab(tabId);
+    }
+    return;
+  }
   if (
     tabId !== 'tab-settings' &&
     document.getElementById('tab-settings').classList.contains('active') &&
@@ -230,7 +263,17 @@ function activateTabById(tabId) {
     return;
   }
   closeInlineSettings();
-  if (!document.getElementById(tabId)?.classList.contains('tab-section')) return;
+  const destination = document.getElementById(tabId);
+  if (!destination?.classList.contains('tab-section')) return;
+  const dialog = document.getElementById('desktop-settings-window');
+  if (dialog?.open) {
+    dialog.close();
+    settings.classList.remove('active');
+    if (destination.classList.contains('active')) {
+      recordShortcutTab(tabId);
+      return;
+    }
+  }
   document.querySelectorAll('[data-tab]').forEach((button) => {
     const active = button.dataset.tab === tabId;
     button.classList.toggle('active', active);
@@ -240,6 +283,8 @@ function activateTabById(tabId) {
   document
     .querySelectorAll('.tab-section')
     .forEach((section) => section.classList.toggle('active', section.id === tabId));
+  document.body.dataset.activeTab = tabId;
+  if (tabId === 'tab-prayers') updateLiveClockAndCountdown();
   recordShortcutTab(tabId);
   const section = document.getElementById(tabId);
   requestAnimationFrame(() => {
@@ -353,6 +398,8 @@ function setNavigationMode(mode, persist = true) {
 }
 
 function initializeNavigation() {
+  document.body.dataset.activeTab = document.querySelector('.tab-section.active')?.id || 'tab-prayers';
+  document.getElementById('quran-reader-dialog')?.addEventListener('close', () => updateLiveClockAndCountdown());
   let saved = 'dock';
   try {
     saved = localStorage.getItem('mihrab-navigation-mode') || 'dock';
@@ -407,13 +454,18 @@ function renderThemePicker(selector, themes, activeTheme, mode) {
     button.title = name === key ? theme.name : name;
     button.setAttribute('aria-label', button.title);
     button.setAttribute('aria-pressed', String(theme.id === activeTheme));
-    for (const colorMode of ['light', 'dark']) {
-      const half = document.createElement('span');
-      half.className = 'theme-color-half';
-      const palette = theme.preview?.[colorMode] || {};
-      half.style.backgroundImage = `linear-gradient(145deg, ${palette['--bg-primary'] || '#555'}, ${palette['--accent-primary'] || '#888'})`;
-      button.append(half);
-    }
+    const activeMode = mode === 'light' ? 'light' : 'dark';
+    const palette = theme.preview?.[activeMode] || {};
+    const swatch = document.createElement('span');
+    swatch.className = 'theme-color-swatch';
+    const bg1 = palette['--bg-primary'] || '#555';
+    const bg2 = palette['--bg-secondary'] || bg1;
+    const accent = palette['--accent-primary'] || '#888';
+    const accent2 = palette['--accent-secondary'] || accent;
+    swatch.style.backgroundImage = activeMode === 'light'
+      ? `linear-gradient(135deg, ${bg1} 0%, ${bg2} 38%, ${accent2} 76%, ${accent} 100%)`
+      : `linear-gradient(135deg, ${bg1} 0%, ${bg2} 42%, ${accent} 82%, ${accent2} 100%)`;
+    button.append(swatch);
     const preview = () => {
       clearThemePreview();
       if (theme.id === activeTheme || !theme.preview?.[mode]) return;
@@ -549,6 +601,7 @@ function regionNameValue(id) {
 function renderPrayerTimes(prayerData) {
   if (!prayerData) return;
   state.prayerData = prayerData;
+  lastActivePrayerCardId = null;
   renderVerificationStatus(prayerData.verification);
   renderLastPrayerUpdate(prayerData.lastTimingUpdate);
   renderPrayerLocation(prayerData.location);
@@ -581,26 +634,46 @@ function renderPrayerTimes(prayerData) {
   updateLiveClockAndCountdown();
 }
 
+let prayerHeroCache = null;
+let lastActivePrayerCardId = null;
+function getPrayerHeroNodes() {
+  if (!prayerHeroCache) {
+    prayerHeroCache = {
+      nextLabel: document.getElementById('hero-next-label'),
+      nextName: document.getElementById('hero-next-name'),
+      countdown: document.getElementById('hero-countdown'),
+      preAlert: document.getElementById('hero-pre-alert-info'),
+      sunArt: document.getElementById('hero-sun-art'),
+      liveClock: document.getElementById('live-clock'),
+      prayersTab: document.getElementById('tab-prayers'),
+      readerDialog: document.getElementById('quran-reader-dialog'),
+    };
+  }
+  return prayerHeroCache;
+}
+
 function renderPrayerHero(display) {
-  const text = (id, value) => {
-    const node = document.getElementById(id);
+  const nodes = getPrayerHeroNodes();
+  const text = (node, value) => {
     if (node && node.textContent !== value) node.textContent = value;
   };
   if (!display) {
-    text('hero-next-label', 'مواقيت الصلاة');
-    text('hero-next-name', 'الموعد غير متاح');
-    text('hero-countdown', '--:--:--');
-    text('hero-pre-alert-info', 'راجع إعدادات المنطقة وطريقة الحساب.');
+    text(nodes.nextLabel, 'مواقيت الصلاة');
+    text(nodes.nextName, 'الموعد غير متاح');
+    text(nodes.countdown, '--:--:--');
+    text(nodes.preAlert, 'راجع إعدادات المنطقة وطريقة الحساب.');
     return;
   }
   const prayer = display.prayer,
     elapsed = display.mode === 'elapsed',
     data = state.prayerData;
-  text('hero-next-label', elapsed ? 'مضى على الأذان' : 'الصلاة القادمة');
-  text('hero-next-name', prayerLabel(prayer));
-  text('hero-countdown', (elapsed ? '+' : '−') + MihrabPrayerDisplay.clock(display.seconds));
-  document.getElementById('hero-countdown').dataset.mode = display.mode;
-  if (elapsed) text('hero-pre-alert-info', 'يُعرض الموعد التالي بعد مرور 20 دقيقة على الأذان.');
+  text(nodes.nextLabel, elapsed ? 'مضى على الأذان' : 'الصلاة القادمة');
+  text(nodes.nextName, prayerLabel(prayer));
+  text(nodes.countdown, (elapsed ? '+' : '−') + MihrabPrayerDisplay.clock(display.seconds));
+  if (nodes.countdown && nodes.countdown.dataset.mode !== display.mode) {
+    nodes.countdown.dataset.mode = display.mode;
+  }
+  if (elapsed) text(nodes.preAlert, 'يُعرض الموعد التالي بعد مرور 20 دقيقة على الأذان.');
   else {
     const friday = data.isFriday && prayer.id === 'dhuhr';
     const notice = state.config?.notifications || {},
@@ -612,7 +685,7 @@ function renderPrayerHero(display) {
       notice.prePrayerEnabled !== false &&
       (friday ? notice.fridayPrePrayerEnabled !== false : override?.enabled !== false);
     text(
-      'hero-pre-alert-info',
+      nodes.preAlert,
       state.config?.screenLock?.enabled
         ? window.mihrabLocale.t('prayer.preparationIn', { count: state.config.screenLock.minutesBeforeAdhan })
         : enabled
@@ -620,7 +693,7 @@ function renderPrayerHero(display) {
           : 'التنبيه القبلي لهذه الصلاة متوقف',
     );
   }
-  const art = document.getElementById('hero-sun-art');
+  const art = nodes.sunArt;
   if (art && window.mihrabPerformance.profile.id === 'eco') {
     if (art.dataset.prayer) {
       art.style.removeProperty('background-image');
@@ -630,8 +703,11 @@ function renderPrayerHero(display) {
     art.dataset.prayer = prayer.id;
     art.style.backgroundImage = `url('./assets/sun/${['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(prayer.id) ? prayer.id : 'fajr'}.png')`;
   }
-  for (const card of document.querySelectorAll('#prayers-grid-container .prayer-item-card'))
-    card.classList.toggle('next-active', card.dataset.prayerId === prayer.id);
+  if (lastActivePrayerCardId !== prayer.id) {
+    lastActivePrayerCardId = prayer.id;
+    for (const card of document.querySelectorAll('#prayers-grid-container .prayer-item-card'))
+      card.classList.toggle('next-active', card.dataset.prayerId === prayer.id);
+  }
 }
 
 function resumeVisibleClock() {
@@ -646,8 +722,9 @@ document.addEventListener('visibilitychange', resumeVisibleClock);
 
 let liveClockFormat, liveClockZone;
 function updateLiveClockAndCountdown(now = new Date()) {
-  checkAdhkarCycle(now);
-  const clockEl = document.getElementById('live-clock');
+  const nodes = getPrayerHeroNodes();
+  if (nodes.readerDialog?.open) return;
+  const clockEl = nodes.liveClock;
   if (clockEl) {
     const zone = state.prayerData?.location?.effectiveTimeZone || state.prayerData?.location?.timeZone;
     if (!liveClockFormat || liveClockZone !== zone) {
@@ -656,9 +733,10 @@ function updateLiveClockAndCountdown(now = new Date()) {
         timeZone: zone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
       });
     }
-    clockEl.textContent = liveClockFormat.format(now);
+    const formatted = liveClockFormat.format(now);
+    if (clockEl.textContent !== formatted) clockEl.textContent = formatted;
   }
-
+  if (nodes.prayersTab && !nodes.prayersTab.classList.contains('active')) return;
   renderPrayerHero(MihrabPrayerDisplay.select(state.prayerData, now));
 }
 
@@ -680,7 +758,7 @@ function createHadithSourceLink(hadith, label = 'عرض الحديث في الم
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   link.dataset.sourceKey = hadith.fingerprint || hadith.id;
-  link.setAttribute('aria-label', label + ' — HadeethEnc.com، يفتح في المتصفح');
+  link.setAttribute('aria-label', label + (window.mihrabLocale?.fragment(' — HadeethEnc.com، يفتح في المتصفح') ?? ' — HadeethEnc.com، يفتح في المتصفح'));
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   for (const [name, value] of Object.entries({
     viewBox: '0 0 24 24',
@@ -714,20 +792,32 @@ function renderHadithSharh(sharh, changed) {
   document.getElementById('hadith-vocabulary-section').hidden = !vocab.length;
   document.getElementById('hadith-explanation-section').hidden = !sharh?.explanation;
   document.getElementById('hadith-benefits-section').hidden = !benefits.length;
+  const vocabHost = document.getElementById('hadith-vocabulary');
+  const benefitsHost = document.getElementById('hadith-benefits');
+  vocabHost.dir = 'rtl';
+  vocabHost.lang = 'ar';
+  benefitsHost.dir = 'rtl';
+  benefitsHost.lang = 'ar';
   for (const item of vocab) {
     const pill = document.createElement('div');
     pill.className = 'hadith-vocabulary-item';
+    pill.dir = 'rtl';
+    pill.lang = 'ar';
+    pill.setAttribute('data-no-ui-translation', '');
     const term = document.createElement('strong'),
       meaning = document.createElement('span');
     term.textContent = item.word;
     meaning.textContent = item.meaning;
     pill.append(term, meaning);
-    document.getElementById('hadith-vocabulary').append(pill);
+    vocabHost.append(pill);
   }
   for (const benefit of benefits) {
     const li = document.createElement('li');
+    li.dir = 'rtl';
+    li.lang = 'ar';
+    li.setAttribute('data-no-ui-translation', '');
     li.textContent = benefit;
-    document.getElementById('hadith-benefits').append(li);
+    benefitsHost.append(li);
   }
   const source = document.getElementById('hadith-sharh-source');
   source.replaceChildren();
@@ -804,7 +894,7 @@ async function loadHadithLibrary(offset = 0) {
     document.getElementById('hadith-library-scroll').scrollTop = 0;
   } catch (error) {
     if (request === hadithLibraryRequest)
-      status.textContent = 'تعذر تحميل المكتبة: ' + error.message;
+      status.textContent = (window.mihrabLocale?.fragment('تعذر تحميل المكتبة: ') ?? 'تعذر تحميل المكتبة: ') + error.message;
   }
 }
 function bindHadithLibraryEvents() {
@@ -890,7 +980,7 @@ function bindHadithLibraryEvents() {
         console.error(error);
         status.textContent = /ENOENT/.test(error.message)
           ? 'تعذر الحفظ. اختر مجلداً موجوداً ثم أعد المحاولة.'
-          : 'تعذرت العملية: ' + conciseFeedback(error.message);
+          : (window.mihrabLocale?.fragment('تعذرت العملية: ') ?? 'تعذرت العملية: ') + conciseFeedback(error.message);
       } finally {
         button.disabled = false;
       }
@@ -919,7 +1009,7 @@ async function loadHadithDetails(force = false) {
     renderHadithState(updated, { skipDetails: true });
   } catch (error) {
     if (request === hadithDetailsRequest)
-      status.textContent = 'تعذر تحديث بيانات الحديث: ' + error.message;
+      status.textContent = (window.mihrabLocale?.fragment('تعذر تحديث بيانات الحديث: ') ?? 'تعذر تحديث بيانات الحديث: ') + error.message;
   } finally {
     if (request === hadithDetailsRequest) button.disabled = false;
   }
@@ -962,7 +1052,7 @@ function renderHadithState(hadithState, { skipDetails = false } = {}) {
         ? 'غير مذكور في المصدر'
         : h[field];
     document.getElementById('main-hadith-page').textContent = h.pageNumber
-      ? 'الصفحة أو الرقم: ' + h.pageNumber
+      ? (window.mihrabLocale?.fragment('الصفحة أو الرقم: ') ?? 'الصفحة أو الرقم: ') + h.pageNumber
       : '';
     document.querySelector('.hadith-grade-detail').dataset.verdict = missing(h.grade)
       ? 'unknown'
@@ -1153,7 +1243,7 @@ function getLessonFeed() {
     onCount: (shown, total) => {
       if (lessonFeed?.isPaged) {
         progress.textContent = total
-          ? `الدروس ${lessonFeed.offset + 1}–${lessonFeed.offset + shown} من ${total} — مرّر أو استخدم السابق والتالي.`
+          ? `الدروس ${lessonFeed.offset + 1}–${lessonFeed.offset + shown} من ${total} — استخدم أزرار التالي والسابق بالأسفل.`
           : 'لا توجد دروس مطابقة.';
         return;
       }
@@ -1587,7 +1677,7 @@ function bindWirdPositionEditors() {
         const summary = state.quranState?.[kind + 'Summary'];
         if (!summary) return;
         if (!Number.isInteger(entered)) {
-          throw Error('أدخل رقمًا صحيحًا بين ' + summary.progress.min + ' و' + summary.progress.max + '.');
+          throw Error((window.mihrabLocale?.fragment('أدخل رقمًا صحيحًا بين ') ?? 'أدخل رقمًا صحيحًا بين ') + summary.progress.min + (window.mihrabLocale?.fragment(' و') ?? ' و') + summary.progress.max + '.');
         }
         const value = entered;
         if (value === summary.startNumber) {
@@ -1615,7 +1705,14 @@ function bindWirdPositionEditors() {
       input.blur();
     });
   }
-  window.addEventListener('mihrab:quran-state', event => renderQuranState(event.detail));
+  window.addEventListener('mihrab:quran-state', event => {
+    const detail = event.detail;
+    if (!detail) return;
+    if (state.config && detail.settings) {
+      state.config = { ...state.config, quranWird: { ...(state.config.quranWird || {}), ...detail.settings } };
+    }
+    renderQuranState(detail);
+  });
 }
 
 function localizedWirdSchedule(schedules, kind) {
@@ -1662,9 +1759,9 @@ function renderQuranSummaries(data) {
         Number(point.ayah) < 1
       )
         throw Error(
-          'بيانات ' +
+          (window.mihrabLocale?.fragment('بيانات ') ?? 'بيانات ') +
             (side === 'start' ? 'بداية' : 'نهاية') +
-            ' الورد غير مكتملة؛ أُبقي العرض السابق.',
+            (window.mihrabLocale?.fragment(' الورد غير مكتملة؛ أُبقي العرض السابق.') ?? ' الورد غير مكتملة؛ أُبقي العرض السابق.'),
         );
       const words = point.text.trim().split(/\s+/);
       return {
@@ -1834,13 +1931,13 @@ async function autoSaveQuranSettings() {
     const amount = field.valueAsNumber;
     if (!Number.isInteger(amount) || amount < 1) {
       field.value = state.quranState?.[kind + 'Summary']?.amount ?? 1;
-      showSuccessFeedback('أدخل مقدارًا صحيحًا بين 1 و' + limit + '.');
+      showSuccessFeedback((window.mihrabLocale?.fragment('أدخل مقدارًا صحيحًا بين 1 و') ?? 'أدخل مقدارًا صحيحًا بين 1 و') + limit + '.');
       return false;
     }
     amounts[kind] = Math.min(amount, limit);
     if (amount > limit) {
       field.value = limit;
-      showSuccessFeedback('الحد الأعلى لمقدار الورد في النطاق المختار هو ' + limit + '.');
+      showSuccessFeedback((window.mihrabLocale?.fragment('الحد الأعلى لمقدار الورد في النطاق المختار هو ') ?? 'الحد الأعلى لمقدار الورد في النطاق المختار هو ') + limit + '.');
     }
   }
   const readingUnit = document.getElementById('reading-unit')?.value || 'hizb';
@@ -1879,7 +1976,9 @@ function renderQuranState(quranState) {
   window.migrateQuranBookmarks?.(quranState).catch(() => {});
   renderQuranNotificationShortcuts();
   const qw = quranState.settings;
-  document.getElementById('quran-riwaya').value = qw.riwaya || 'hafs';
+  const edition = document.getElementById('quran-riwaya');
+  edition.value = qw.riwaya || 'hafs';
+  customSelects.get(edition)?.sync();
   if (qw) {
     document.getElementById('quran-notif-mode').value = qw.notificationMode || 'both';
 
@@ -2045,9 +2144,9 @@ function populateCitiesDropdown(countryValue, targetCityName = '', filterQuery =
     count.textContent = !country
       ? ''
       : matches.length > 200
-        ? 'عرض أول 200 مدينة من ' + matches.length + '؛ اكتب اسم المدينة لتضييق النتائج.'
+        ? (window.mihrabLocale?.fragment('عرض أول 200 مدينة من ') ?? 'عرض أول 200 مدينة من ') + matches.length + (window.mihrabLocale?.fragment('؛ اكتب اسم المدينة لتضييق النتائج.') ?? '؛ اكتب اسم المدينة لتضييق النتائج.')
         : matches.length +
-          ' مدينة متاحة.' +
+          (window.mihrabLocale?.fragment(' مدينة متاحة.') ?? ' مدينة متاحة.') +
           (!all.length ? ' أدخل موقعك من الخيارات اليدوية أدناه.' : '');
 }
 async function loadCountryCities(country) {
@@ -2266,10 +2365,10 @@ function bindEvents() {
           names[key] +
           ': ' +
           (report.officialTimings?.[key] || '--:--') +
-          ' | التعديل: ' +
+          (window.mihrabLocale?.fragment(' | التعديل: ') ?? ' | التعديل: ') +
           (minutes > 0 ? '+' : '') +
           minutes +
-          ' دقيقة'
+          (window.mihrabLocale?.fragment(' دقيقة') ?? ' دقيقة')
         );
       });
       showOperationResultModal({
@@ -2286,7 +2385,7 @@ function bindEvents() {
             : report.autoApplied
               ? 'تم تطبيق التحديث على المواقيت المعروضة.'
               : 'بقيت مواقيتك السابقة دون تغيير.',
-          report.officialError ? 'تعذر المصدر الرسمي: ' + report.officialError : '',
+          report.officialError ? (window.mihrabLocale?.fragment('تعذر المصدر الرسمي: ') ?? 'تعذر المصدر الرسمي: ') + report.officialError : '',
           report.error,
           report.warning,
         ]
@@ -2335,7 +2434,7 @@ function bindEvents() {
     try {
       const { syncResult, hadithState } = await window.mihrabApi.syncHadeethEncHadiths(topic);
       const message = syncResult.addedCount
-        ? 'أُضيف ' + syncResult.addedCount + ' حديثاً إلى المكتبة.'
+        ? (window.mihrabLocale?.fragment('أُضيف ') ?? 'أُضيف ') + syncResult.addedCount + (window.mihrabLocale?.fragment(' حديثاً إلى المكتبة.') ?? ' حديثاً إلى المكتبة.')
         : 'مكتبتك محدّثة؛ لا توجد أحاديث جديدة.';
       briefInlineFeedback(statusEl, message);
       renderHadithState(hadithState);
@@ -2487,7 +2586,11 @@ function bindEvents() {
   document.getElementById('quran-riwaya').addEventListener('change', async () => {
     const res = await autoSaveQuranSettings();
     if (res) renderQuranState(res.quranState);
-    else document.getElementById('quran-riwaya').value = state.quranState.riwaya;
+    else {
+      const edition = document.getElementById('quran-riwaya');
+      edition.value = state.quranState.riwaya;
+      customSelects.get(edition)?.sync();
+    }
   });
   for (const kind of ['reading', 'hifz'])
     document.getElementById(kind + '-prayer-enabled').addEventListener('change', () => {

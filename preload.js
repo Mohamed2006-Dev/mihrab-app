@@ -1,6 +1,21 @@
 const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 contextBridge.exposeInMainWorld('mihrabApi', {
+  clearAssistantKey: value => ipcRenderer.invoke('assistant:clear-key', value),
+  getAssistantAppGuide: () => ipcRenderer.invoke('assistant:app-guide'),
+  getAssistantSettings: () => ipcRenderer.invoke('assistant:settings'),
+  saveAssistantSettings: value => ipcRenderer.invoke('assistant:save-settings', value),
+  testAssistantProvider: value => ipcRenderer.invoke('assistant:test-provider', value),
+  chooseAssistantFile: kind => ipcRenderer.invoke('assistant:choose-file', kind),
+  getNabraStatus: () => ipcRenderer.invoke('nabra:status'),
+  exportNabraConversation: payload => ipcRenderer.invoke('nabra:export-conversation', payload),
+  chatWithNabra: payload => ipcRenderer.invoke('nabra:chat', payload),
+  cancelNabra: () => ipcRenderer.invoke('nabra:cancel'),
+  getSpeechRecognitionStatus: () => ipcRenderer.invoke('speech:status'),
+  startSpeechRecognition: () => ipcRenderer.invoke('speech:start'),
+  recitationCache: (action, ...args) => ipcRenderer.invoke('recitation:cache', action, ...args),
+  readBundledRecitationAsset: asset => ipcRenderer.invoke('recitation:read-bundled-asset', asset),
+  readRecitationAsset: asset => ipcRenderer.invoke('recitation:read-release-asset', asset),
   getInterfaceLanguage: () => ipcRenderer.invoke('interface-language:get'),
   setInterfaceLanguage: (code) => ipcRenderer.invoke('interface-language:set', code),
   getInterfaceCatalog: (code) => ipcRenderer.invoke('interface-language:catalog', code),
@@ -10,11 +25,18 @@ contextBridge.exposeInMainWorld('mihrabApi', {
   setPerformanceLevel: (level) => ipcRenderer.invoke('performance:set', level),
   getYoutubePage: (options) => ipcRenderer.invoke('youtube:get-page', options),
   saveAccessibility: (value) => ipcRenderer.invoke('accessibility:set', value),
-  setInterfaceZoom: (factor) =>
-    webFrame.setZoomFactor(Math.max(0.8, Math.min(1.5, Number(factor) || 1))),
+  flushReaderPreferences: () => ipcRenderer.send('quran:flush-preferences'),
+  setInterfaceZoom: (factor, reading = false) => {
+    const current = webFrame.getZoomFactor();
+    const displayScale = Math.max(1, (window.devicePixelRatio || current) / current);
+    const requested = Math.max(1, Math.min(1.5, Number(factor) || 1.3));
+    const next = Math.max(0.25, (reading ? 1 : requested) / displayScale);
+    if (Math.abs(next - current) > 0.001) webFrame.setZoomFactor(next);
+  },
   onAccessibilityShortcut: (callback) =>
     ipcRenderer.on('accessibility:shortcut', (_, action) => callback(action)),
   getResourceStats: () => ipcRenderer.invoke('resources:stats'),
+  onResourcesUpdated: (cb) => ipcRenderer.on('resources:updated', (_, data) => cb(data)),
   clearResourceCache: () => ipcRenderer.invoke('resources:clear-cache'),
   deleteResourceData: (kind) => ipcRenderer.invoke('resources:delete-data', kind),
   getBootstrapData: () => ipcRenderer.invoke('app:get-bootstrap-data'),

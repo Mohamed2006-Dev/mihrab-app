@@ -17,6 +17,8 @@ const {
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const uiLocalize = require('./src/engines/ui-localization.cjs').create(
+  path.join(__dirname, 'src/ui/locales'), () => readInterfaceLanguage());
 
 // ============================================================================
 // 1. Single-instance lock.
@@ -46,7 +48,12 @@ try {
   if (!app.commandLine.hasSwitch('user-data-dir'))
     app.setPath('userData', path.join(app.getPath('appData'), 'mihrab-desktop'));
 } catch (_) {}
-if (process.argv.includes('--mihrab-software-rendering')) app.disableHardwareAcceleration();
+if (process.argv.includes('--mihrab-software-rendering')) {
+  app.disableHardwareAcceleration();
+} else {
+  app.commandLine.appendSwitch('enable-gpu-rasterization');
+  app.commandLine.appendSwitch('enable-zero-copy');
+}
 
 const StorageEngine = require('./src/engines/storage-engine');
 const ThemeEngine = require('./src/engines/theme-engine');
@@ -76,7 +83,19 @@ const projectInfoEngine = new ProjectInfoEngine(resourcesDir, writableDir, isPac
 // Use Electron's Chromium network stack for provider requests.
 const { ResourceEngine, allowed: networkAllowed } = require('./src/engines/resource-engine');
 const resources = new ResourceEngine(storage);
-const netFetch = (url, options) => resources.fetch((u, o) => net.fetch(u, o), url, options);
+let resourcesNotifyTimer = null;
+function emitResourcesUpdated(reason = 'change') {
+  if (resourcesNotifyTimer) return;
+  resourcesNotifyTimer = setTimeout(() => {
+    resourcesNotifyTimer = null;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('resources:updated', { reason, at: Date.now() });
+    }
+  }, 250);
+}
+resources.onChange = emitResourcesUpdated;
+const netFetch = (url, options, categoryOverride = null) =>
+  resources.fetch((u, o) => net.fetch(u, o), url, options, categoryOverride);
 
 const prayerEngine = new PrayerEngine(storage, netFetch);
 const hadithEngine = new HadithEngine(storage, resourcesDir, netFetch);
@@ -139,13 +158,13 @@ const notificationCenter = new NotificationCenter({
           Math.max(new Date(data.lockAt).getTime(), getAppNow().getTime()) +
             data.snoozeMinutes * 60000,
         ).toISOString();
-        if (!data.snoozeMinutes) throw new Error('استُخدم التمديد لهذه المعاينة.');
-        return { lockAt, snoozeMinutes: 0, message: 'تأجّل موعد الظهور في المعاينة.' };
+        if (!data.snoozeMinutes) throw new Error(uiLocalize('استُخدم التمديد لهذه المعاينة.'));
+        return { lockAt, snoozeMinutes: 0, message: uiLocalize('تأجّل موعد الظهور في المعاينة.') };
       }
       return scheduler.snoozeScreenLock(data.snoozeMinutes, data.scheduleId, getAppNow());
     }
     if (preparationSession && !preparationSession.preview)
-      throw new Error('يمكن فتح محراب بعد انتهاء شاشة التهيئة.');
+      throw new Error(uiLocalize('يمكن فتح محراب بعد انتهاء شاشة التهيئة.'));
     if (!mainWindow || mainWindow.isDestroyed()) createMainWindow();
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
@@ -251,7 +270,7 @@ function createSystemTray() {
   }
 
   tray = new Tray(icon);
-  tray.setToolTip('محراب — مواقيت الصلاة والأوراد اليومية');
+  tray.setToolTip(uiLocalize('محراب — مواقيت الصلاة والأوراد اليومية'));
 
   updateTrayContextMenu();
 
@@ -275,7 +294,7 @@ function updateTrayContextMenu() {
 
   const contextMenu = Menu.buildFromTemplate([
     {
-      label: '🕌 فتح واجهة محراب الرئيسية',
+      label: uiLocalize('🕌 فتح واجهة محراب الرئيسية'),
       enabled: !preparationSession || preparationSession.preview,
       click: () => {
         if (preparationSession && !preparationSession.preview) return;
@@ -287,7 +306,7 @@ function updateTrayContextMenu() {
     },
     {
       id: 'menu-adhan-audio',
-      label: isAudioOn ? 'كتم صوت الأذان والتنبيهات 🔇' : 'تفعيل صوت الأذان والتنبيهات 🔊',
+      label: isAudioOn ? uiLocalize('كتم صوت الأذان والتنبيهات 🔇') : uiLocalize('تفعيل صوت الأذان والتنبيهات 🔊'),
       click: () => {
         const updated = !isAudioOn;
         storage.saveConfig({
@@ -304,7 +323,7 @@ function updateTrayContextMenu() {
     },
     { type: 'separator' },
     {
-      label: '❌ إغلاق التطبيق نهائياً',
+      label: uiLocalize('❌ إغلاق التطبيق نهائياً'),
       enabled: !preparationSession || preparationSession.preview,
       click: () => {
         if (preparationSession && !preparationSession.preview) return;
@@ -383,9 +402,9 @@ async function finishPrayerPreparation() {
   if (streak !== null && !app.isQuitting) {
     showCustomNotificationPopup({
       type: 'preparation_streak',
-      title: 'أحسنت، أبقيت شاشة التهيئة حتى الأذان',
-      body: 'عدد جلساتك المتتالية: ' + new Intl.NumberFormat('ar', { numberingSystem: 'arab' }).format(streak) +
-        '. استغل وقت شاشة التهيئة في القيام والاستعداد للصلاة.',
+      title: uiLocalize('أحسنت، أبقيت شاشة التهيئة حتى الأذان'),
+      body: uiLocalize('عدد جلساتك المتتالية: ') + new Intl.NumberFormat('ar', { numberingSystem: 'arab' }).format(streak) +
+        uiLocalize('. استغل وقت شاشة التهيئة في القيام والاستعداد للصلاة.'),
       playAudio: false,
     });
   }
@@ -524,10 +543,10 @@ const scheduler = new SchedulerEngine({
   callbacks: {
     onAutomationError: (error) => {
       console.warn('[Prayer verification]',error.message);
-      if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('app:automation-status',{error:true,message:'تعذر التحقق التلقائي من المواقيت: '+error.message});
+      if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('app:automation-status',{error:true,message:uiLocalize('تعذر التحقق التلقائي من المواقيت: ')+error.message});
     },
     onOfficialSyncCompleted: () => {
-      if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('app:automation-status',{message:'تم تحديث مواقيت اليوم وحفظها لمنطقتك.'});
+      if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('app:automation-status',{message:uiLocalize('تم تحديث مواقيت اليوم وحفظها لمنطقتك.')});
       if (mainWindow && !mainWindow.isDestroyed())
         mainWindow.webContents.send(
           'app:prayer-schedule',
@@ -561,10 +580,10 @@ const scheduler = new SchedulerEngine({
         type: 'lock_warning',
         persistent: true,
         playAudio: false,
-        title: `التهيؤ لـ${warning.prayerName}: قفل الشاشة قريباً`,
+        title: uiLocalize(`التهيؤ لـ${warning.prayerName}: قفل الشاشة قريباً`),
         body: warning.snoozeMinutes
-          ? 'احفظ عملك الآن. يمكنك تأجيل ظهور الشاشة مرة واحدة من هذا التنبيه.'
-          : 'احفظ عملك الآن استعدادًا لظهور شاشة التهيئة.',
+          ? uiLocalize('احفظ عملك الآن. يمكنك تأجيل ظهور الشاشة مرة واحدة من هذا التنبيه.')
+          : uiLocalize('احفظ عملك الآن استعدادًا لظهور شاشة التهيئة.'),
       });
     },
     onActivateScreenLock: (payload) => {
@@ -589,8 +608,8 @@ const scheduler = new SchedulerEngine({
           type: 'prayer_time',
           prayerId: prayer.id,
           prayerName: prayer.name,
-          title: `حان الآن موعد أذان ${prayer.name}`,
-          body: `الله أكبر — حان موعد ${prayer.name} عند ${prayer.time12 || prayer.time24} بتوقيت ${storage.getConfig().location?.city || 'مدينتك'}.`,
+          title: uiLocalize(`حان الآن موعد أذان ${prayer.name}`),
+          body: uiLocalize(`الله أكبر — حان موعد ${prayer.name} عند ${prayer.time12 || prayer.time24} بتوقيت ${storage.getConfig().location?.city || 'مدينتك'}.`),
           playAudio: true,
         });
       if (mainWindow && !mainWindow.isDestroyed())
@@ -608,7 +627,7 @@ function createMainWindow() {
     height: 880,
     minWidth: 1060,
     minHeight: 720,
-    title: 'محراب — مواقيت الصلاة والأوراد اليومية',
+    title: uiLocalize('محراب — مواقيت الصلاة والأوراد اليومية'),
     icon: fs.existsSync(appIconPath) ? appIconPath : undefined,
     backgroundColor: '#071310',
     autoHideMenuBar: true,
@@ -617,9 +636,11 @@ function createMainWindow() {
       preload: path.join(appDir, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      backgroundThrottling: true,
+      v8CacheOptions: 'bypassHeatCheck',
       zoomFactor:
         require('./src/engines/accessibility-engine').normalize(storage.getConfig().accessibility)
-          .zoom / 100,
+          .zoom / (100 * Math.max(1, screen.getPrimaryDisplay().scaleFactor)),
     },
   });
 
@@ -675,6 +696,91 @@ function readInterfaceLanguage() {
     return 'ar';
   }
 }
+const nabraLocal = require('./src/nabra-local.cjs').create({
+  configPath: path.join(app.getPath('userData'), 'nabra-local.json'),
+  runtime: path.join(__dirname, 'src', 'nabra-runtime.py'),
+});
+const assistantGguf = require('./src/assistant-gguf.cjs').create();
+const assistantProviderRouter = require('./src/assistant-providers.cjs').create({
+  file: path.join(process.env.LOCALAPPDATA || path.join(app.getPath('home'),'AppData','Local'),'Mihrab','assistant-providers.json'),
+  safeStorage,nabra:nabraLocal,gguf:assistantGguf,systemPath:path.join(__dirname,'src','nabra-system.txt'),
+  fetchImpl: (url, options) => {
+    const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::|\/|$)/i.test(String(url));
+    return isLocal ? fetch(url, options) : resources.fetch(fetch, url, options, 'assistant');
+  },
+  defaultServer:(()=>{try{return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'),'nabra-local.json'),'utf8')).llamaServer||'';}catch{return '';}})(),
+});
+function trustedNabraSender(event) {
+  if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame)
+    throw new Error('Untrusted assistant caller');
+}
+const personalNabraExportEnabled = () => {
+  try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'),'nabra-local.json'),'utf8')).personalConversationExport === true; }
+  catch { return false; }
+};
+// Intentionally outside Documents, Drive and the app's synchronized/roaming state.
+const nabraConversations = require('./src/nabra-conversations.cjs').create(
+  path.join(process.env.LOCALAPPDATA || path.join(app.getPath('home'),'AppData','Local'), 'Mihrab','NabraConversations'));
+ipcMain.handle('nabra:export-conversation', async (event,payload) => {
+  trustedNabraSender(event);
+  if(!personalNabraExportEnabled())throw new Error('Personal export is disabled');
+  return nabraConversations.save(payload);
+});
+ipcMain.handle('nabra:status', event => { trustedNabraSender(event);return {...assistantProviderRouter.status(),exportAvailable:personalNabraExportEnabled()}; });
+ipcMain.handle('nabra:chat', async (event,payload) => { trustedNabraSender(event);return assistantProviderRouter.chat(payload); });
+ipcMain.handle('nabra:cancel', event => { trustedNabraSender(event);assistantProviderRouter.cancel();return {cancelled:true}; });
+app.on('will-quit', () => assistantProviderRouter.cancel());
+ipcMain.handle('assistant:settings', event=>{trustedNabraSender(event);return assistantProviderRouter.get();});
+ipcMain.handle('assistant:app-guide', event=>{trustedNabraSender(event);return require('./src/ui/assistant-app-map.json');});
+ipcMain.handle('assistant:clear-key', (event,value)=>{trustedNabraSender(event);return assistantProviderRouter.clearStoredKey(value);});
+ipcMain.handle('assistant:save-settings', (event,value)=>{trustedNabraSender(event);return assistantProviderRouter.save(value);});
+ipcMain.handle('assistant:test-provider', (event,value)=>{trustedNabraSender(event);return assistantProviderRouter.test(value);});
+ipcMain.handle('assistant:choose-file', async (event,kind)=>{
+  trustedNabraSender(event);if(!['model','engine'].includes(kind))throw new Error('Invalid file type');
+  const result=await dialog.showOpenDialog(mainWindow,{properties:['openFile'],filters:kind==='model'?[{name:'GGUF',extensions:['gguf']}]:[{name:'llama-server.exe',extensions:['exe']}]});
+  return result.canceled?null:result.filePaths[0];
+});
+const recitationCache = require('./src/recitation-cache.cjs').createRecitationCache(
+  path.join(app.getPath('userData'), 'recitations-v2'));
+ipcMain.handle('recitation:cache', async (_, action, ...parameters) => {
+  let res;
+  switch (action) {
+    case 'list': return recitationCache.list();
+    case 'get': return recitationCache.get(...parameters);
+    case 'touch': return recitationCache.touch(...parameters);
+    case 'put': res = await recitationCache.put(...parameters); emitResourcesUpdated('storage'); return res;
+    case 'delete': res = await recitationCache.delete(...parameters); emitResourcesUpdated('storage'); return res;
+    default: throw new Error('Unknown recitation cache action');
+  }
+});
+ipcMain.handle('recitation:read-bundled-asset', async (_, asset) => {
+  if (typeof asset !== 'string' || !/^(?:hafs|warsh)-(?:07[89]|0[89]\d|1[01]\d)\.opus$/.test(asset)) {
+    throw new Error('Unknown bundled recitation asset');
+  }
+  const bytes = await fs.promises.readFile(path.join(__dirname, 'src', 'ui', 'recitation-assets', asset));
+  return new Uint8Array(bytes);
+});
+ipcMain.handle('recitation:read-release-asset', async (_, asset) => {
+  if (typeof asset !== 'string' || !/^(?:fatiha\.json|(?:hafs(?:-husary)?|warsh)-(?:00[1-9]|0[1-9]\d|10\d|11[0-4])\.opus)$/.test(asset)) {
+    throw new Error('Unknown recitation asset');
+  }
+  const tag = asset.startsWith('hafs-husary-') ? 'husary-hafs-opus-v1' : 'recitations-opus-v1';
+  const base = 'https://github.com/Mohamed2006-Dev/mihrab-app/releases/download/';
+  const response = await netFetch(base + tag + '/' + asset, { signal: AbortSignal.timeout(30000) }, 'recitation');
+  if (!response.ok) throw new Error('Recitation asset download failed');
+  return response.arrayBuffer();
+});
+const voiceInput = require('./src/windows-voice-input.cjs');
+ipcMain.handle('speech:status', event => {
+  if (event.sender !== mainWindow?.webContents) return { available:false };
+  return voiceInput.status();
+});
+ipcMain.handle('speech:start', event => {
+  if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame || !mainWindow?.isFocused()) {
+    throw new Error('Voice input requires the focused main window');
+  }
+  return voiceInput.start();
+});
 ipcMain.handle('interface-language:get', readInterfaceLanguage);
 function writeInterfaceLanguage(code) {
   const file = interfaceLanguageFile();
@@ -789,7 +895,7 @@ ipcMain.handle('hadith:open-source', async (_, { key }) => {
   return { opened: true };
 });
 ipcMain.handle('hadith:copy', (_, { key }) => {
-  clipboard.writeText(hadithEngine.formatHadithMarkdown(key, false));
+  clipboard.writeText(hadithEngine.formatHadithMarkdown(key, false, uiLocalize));
   return { copied: true };
 });
 ipcMain.handle('hadith:details', (_, { key, force }) =>
@@ -801,7 +907,7 @@ ipcMain.handle('hadith:export-image', async (_, { key }) => {
     .replace(/[^a-zA-Z0-9_-]/g, '')
     .slice(0, 32);
   const choice = await dialog.showSaveDialog(mainWindow, {
-    title: 'تحميل صورة الحديث',
+    title: uiLocalize('تحميل صورة الحديث'),
     defaultPath: 'hadith-' + safeName + '.png',
     filters: [{ name: 'PNG Image', extensions: ['png'] }],
   });
@@ -830,7 +936,7 @@ ipcMain.handle('performance:signals', (event, signals) => {
   return result;
 });
 ipcMain.handle('performance:set', (_, level) => {
-  if (!['auto', 'full', 'balanced', 'eco'].includes(level)) throw Error('مستوى الأداء غير صالح.');
+  if (!['auto', 'full', 'balanced', 'eco'].includes(level)) throw Error(uiLocalize('مستوى الأداء غير صالح.'));
   storage.saveConfig({ performance: { level } });
   const result = currentPerformance();
   youtubeEngine.maxAttempts = result.profile.requestAttempts;
@@ -842,7 +948,7 @@ ipcMain.handle('youtube:get-page', async (event, options = {}) => {
   const profile = currentPerformance().profile;
   const previous = pageWorkers.get(event.sender.id);
   if (previous) {
-    previous.reject(Error('استُبدل طلب الصفحة بطلب أحدث.'));
+    previous.reject(Error(uiLocalize('استُبدل طلب الصفحة بطلب أحدث.')));
     await previous.worker.terminate();
   }
   const limit = profile.paged ? profile.batchSize : 8,
@@ -869,7 +975,7 @@ ipcMain.handle('youtube:get-page', async (event, options = {}) => {
     pageWorkers.set(key, { worker, reject });
     let replied = false;
     const timer = setTimeout(() => {
-      reject(Error('انتهت مهلة قراءة الدروس المحفوظة.'));
+      reject(Error(uiLocalize('انتهت مهلة قراءة الدروس المحفوظة.')));
       worker.terminate();
     }, 15000);
     worker.once('message', (message) => {
@@ -881,7 +987,7 @@ ipcMain.handle('youtube:get-page', async (event, options = {}) => {
     worker.once('exit', (code) => {
       clearTimeout(timer);
       if (pageWorkers.get(key)?.worker === worker) pageWorkers.delete(key);
-      if (!replied) reject(Error('تعذر قراءة دفعة الدروس.'));
+      if (!replied) reject(Error(uiLocalize('تعذر قراءة دفعة الدروس.')));
     });
   });
 });
@@ -912,15 +1018,15 @@ ipcMain.handle('youtube:lesson-by-id', (_, id) => youtubeEngine.getLessonById(id
 ipcMain.handle('youtube:lesson-another', (_, excluded) => youtubeEngine.getAnotherLesson(excluded));
 let lessonSnoozeTimer;
 ipcMain.handle('youtube:lesson-snooze', (_, id) => {
-  if (!youtubeEngine.getLessonById(id)) throw new Error('هذا الدرس غير متاح.');
+  if (!youtubeEngine.getLessonById(id)) throw new Error(uiLocalize('هذا الدرس غير متاح.'));
   if (storage.getConfig().notifications?.lessons?.enabled === false)
-    throw new Error('تنبيهات الدروس متوقفة.');
+    throw new Error(uiLocalize('تنبيهات الدروس متوقفة.'));
   clearTimeout(lessonSnoozeTimer);
   lessonSnoozeTimer = setTimeout(() => {
     const video = youtubeEngine.getLessonById(id);
     if (video && storage.getConfig().notifications?.lessons?.enabled !== false) {
       Promise.resolve(showCustomNotificationPopup({
-        type: 'daily_video', title: 'تذكير بالدرس', body: video.title,
+        type: 'daily_video', title: uiLocalize('تذكير بالدرس'), body: video.title,
         video, action: 'open_lessons', playAudio: false,
       })).catch(reportNotificationError);
     }
@@ -1001,7 +1107,7 @@ ipcMain.handle('project:open-contact', async (_, kind) => {
   return { success: true };
 });
 ipcMain.handle('quran:toggle-notification', (_, kind) => {
-  if (!['reading', 'hifz'].includes(kind)) throw Error('نوع ورد غير صالح.');
+  if (!['reading', 'hifz'].includes(kind)) throw Error(uiLocalize('نوع ورد غير صالح.'));
   const current = storage.getConfig().quranWird?.notificationMode || 'both';
   let reading = ['both', 'reading_only'].includes(current),
     hifz = ['both', 'hifz_only'].includes(current);
@@ -1050,21 +1156,41 @@ const localSync = new LocalSync({
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('app:sync-link-changed', status);
   },
   getConfig: () => ({...storage.getConfig(),sharedSettings:sharedSettings()}),
-  resolveLocation: ({ country, city }) => {
+  resolveLocation: ({ country, city, countryCode, lat, lng, timeZone, accuracy, precise }) => {
     const geography = prayerEngine.geography;
-    const entry = geography.country(country);
+    const entry = (countryCode ? geography.country(countryCode) : null) || geography.country(country);
+    const previous = storage.getConfig().location;
+    const manual = previous?.calculationMethodSelection === 'manual';
+    if (precise === true && Number.isFinite(lat) && Number.isFinite(lng)) {
+      const candidates = entry ? geography.cities(entry.code).filter((row) => row.city === city) : [];
+      const match = candidates.length === 1 ? candidates[0] : null;
+      return {
+        city: match?.city || city,
+        country: entry?.name || country,
+        countryCode: entry?.code || countryCode || '',
+        lat,
+        lng,
+        timeZone: timeZone || match?.timeZone || undefined,
+        ...(Number.isFinite(accuracy) ? { accuracy } : {}),
+        calculationMethod: manual ? previous.calculationMethod : (entry?.method || geography.methodForCountry(entry?.code || countryCode)),
+        calculationMethodSelection: manual ? 'manual' : 'auto',
+        source: 'device',
+        precise: true,
+        verified: true,
+        autoUpdate: false,
+        autoDetect: false,
+      };
+    }
     if (!entry) return null;
     const candidates = geography.cities(entry.code).filter((row) => row.city === city);
     const match = candidates.length === 1 ? candidates[0] : null;
     if (!match) return null;
-    const previous = storage.getConfig().location;
-    const manual = previous?.calculationMethodSelection === 'manual';
     return {
       city: match.city, country: entry.name, countryCode: entry.code,
       lat: match.lat, lng: match.lng, timeZone: match.timeZone,
       calculationMethod: manual ? previous.calculationMethod : entry.method,
       calculationMethodSelection: manual ? 'manual' : 'auto',
-      source: 'manual', autoUpdate: false, autoDetect: false,
+      source: 'phone', verified: true, autoUpdate: false, autoDetect: false,
     };
   },
   applyPatch: async patch => {
@@ -1091,7 +1217,7 @@ const localSync = new LocalSync({
 function syncHandler(method) {
   return (event, ...args) => {
     if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame)
-      throw Error('نافذة الربط غير مصرح بها.');
+      throw Error(uiLocalize('نافذة الربط غير مصرح بها.'));
     return localSync[method](...args);
   };
 }
@@ -1102,9 +1228,9 @@ ipcMain.handle('sync:unlink', syncHandler('unlink'));
 
 async function saveApplicationSettings(newConfig, fromSync = false) {
   if (preparationSession && !preparationSession.preview && newConfig.screenLock?.enabled === false)
-    throw new Error('يمكن إيقاف شاشة التهيئة من الإعدادات بعد انتهاء الجلسة.');
+    throw new Error(uiLocalize('يمكن إيقاف شاشة التهيئة من الإعدادات بعد انتهاء الجلسة.'));
   if (newConfig.location && localSync.ownsLocation() && !fromSync)
-    throw Error('الموقع يُدار من الهاتف المرتبط. افصل الربط لتعديله هنا.');
+    throw Error(uiLocalize('الموقع يُدار من الهاتف المرتبط. افصل الربط لتعديله هنا.'));
   const previous = storage.getConfig();
   let patch = newConfig;
   if (newConfig.location) {
@@ -1112,7 +1238,7 @@ async function saveApplicationSettings(newConfig, fromSync = false) {
       ...previous.location,
       ...newConfig.location,
     });
-    if (!String(location.city || '').trim()) throw new Error('يرجى إدخال اسم المدينة.');
+    if (!String(location.city || '').trim()) throw new Error(uiLocalize('يرجى إدخال اسم المدينة.'));
     const changed = ['lat', 'lng', 'timeZone', 'calculationMethod'].some(
       (key) => location[key] !== prayerEngine.getLocation()[key],
     );
@@ -1156,9 +1282,9 @@ async function saveApplicationSettings(newConfig, fromSync = false) {
     newConfig.performance &&
     !['auto', 'eco', 'balanced', 'full'].includes(newConfig.performance.level)
   )
-    throw Error('مستوى الأداء غير صالح.');
+    throw Error(uiLocalize('مستوى الأداء غير صالح.'));
   if (newConfig.updates && (getUpdateEngine().downloading || getUpdateEngine().ready))
-    throw Error('لا يمكن تغيير خيارات التحديث أثناء التنزيل أو بعد تجهيز حزمة للتثبيت.');
+    throw Error(uiLocalize('لا يمكن تغيير خيارات التحديث أثناء التنزيل أو بعد تجهيز حزمة للتثبيت.'));
   if (patch.notifications?.customReminders !== undefined)
     require('./src/engines/custom-reminders').validate(patch.notifications.customReminders);
   const saved = storage.saveConfig(patch, fromSync);
@@ -1233,6 +1359,7 @@ ipcMain.handle('resources:stats', async () =>
 );
 ipcMain.handle('resources:clear-cache', async () => {
   await resources.clearCache();
+  emitResourcesUpdated('cache');
   return { success: true };
 });
 ipcMain.handle('resources:delete-data', async (_, kind) => {
@@ -1244,6 +1371,7 @@ ipcMain.handle('resources:delete-data', async (_, kind) => {
     youtubeEngine.persistedRevision = 0;
   }
   await resources.deleteData(kind);
+  emitResourcesUpdated('storage');
   if (kind === 'hadith') hadithEngine.initializeLocalDatabase();
   return {
     success: true,
@@ -1264,11 +1392,11 @@ ipcMain.handle('lockscreen:preview-warning', () => {
 
 ipcMain.handle('lockscreen:preview-lock', (event, { durationSeconds }) => {
   if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame)
-    throw new Error('المعاينة متاحة من نافذة الإعدادات.');
+    throw new Error(uiLocalize('المعاينة متاحة من نافذة الإعدادات.'));
   const prayerData = prayerEngine.calculateLocalPrayerTimes(getAppNow());
   const hadithState = hadithEngine.getHadithForPrayer(`preview_${Date.now()}`, true);
   return createPrayerLockWindow({
-    prayerName: prayerData.nextPrayer?.name || 'صلاة الجماعة',
+    prayerName: prayerData.nextPrayer?.name || uiLocalize('صلاة الجماعة'),
     prayerTime12: prayerData.nextPrayer?.time12 || '',
     hadith: hadithState.hadith,
     motivationalQuote: scheduler.getRandomMotivationalQuote(),
@@ -1286,7 +1414,7 @@ function isPreparationSender(event) {
 
 ipcMain.handle('lockscreen:force-close', async (event) => {
   if (!preparationSession?.preview || !preparationSession.bypassRevealed || !isPreparationSender(event))
-    throw new Error('إغلاق المعاينة متاح من شاشة المعاينة فقط.');
+    throw new Error(uiLocalize('إغلاق المعاينة متاح من شاشة المعاينة فقط.'));
   const result = await closePrayerLockWindow();
   return { closed: true, ...result };
 });
@@ -1296,8 +1424,12 @@ ipcMain.handle('lockscreen:bypass', async (event) => {
   const now = Date.now();
   if (!session || session.preview || !session.bypassRevealed || !isPreparationSender(event) ||
       now >= session.endsAt || !preparation.bypass(session.prayer, now))
-    throw new Error('التجاوز غير متاح لهذه الجلسة.');
+    throw new Error(uiLocalize('التجاوز غير متاح لهذه الجلسة.'));
   return closePrayerLockWindow();
+});
+
+ipcMain.on('quran:flush-preferences', (event) => {
+  if (event.sender === mainWindow?.webContents) event.sender.session.flushStorageData();
 });
 
 ipcMain.on('notification-popup:audio-status', (event, data) =>
@@ -1432,14 +1564,14 @@ ipcMain.handle('mini:open-main', () => {
 ipcMain.handle('mini:save-region', async (_, value) => {
   const country = prayerEngine.getCountries().find((c) => c.code === value?.countryCode),
     city = country && prayerEngine.getCities(country.code).find((c) => c.id === value.cityId);
-  if (!city) throw Error('اختر دولة ومدينة صحيحتين من القائمة.');
+  if (!city) throw Error(uiLocalize('اختر دولة ومدينة صحيحتين من القائمة.'));
   if (
     !Object.hasOwn(
       require('./src/engines/prayer-times-engine').API_METHODS,
       value.calculationMethod,
     )
   )
-    throw Error('اختر طريقة حساب صحيحة.');
+    throw Error(uiLocalize('اختر طريقة حساب صحيحة.'));
   const result = await saveApplicationSettings({
     location: {
       ...city,
@@ -1462,7 +1594,7 @@ notificationCenter.reflow = function () {
 const avatarTasks = new Map();
 ipcMain.handle('youtube:avatar', (_, id) => {
   if (!/^UC[\w-]{22}$/.test(id) || !youtubeEngine.getChannels().some((c) => c.channelId === id))
-    throw Error('قناة غير موجودة.');
+    throw Error(uiLocalize('قناة غير موجودة.'));
   const profile = currentPerformance().profile;
   if (!profile.images) {
     avatarTasks.clear();
@@ -1488,17 +1620,20 @@ ipcMain.handle('youtube:avatar', (_, id) => {
 let imagePreview = null,
   imagePreviewTask = null;
 async function getHadithPreview(key) {
-  if (imagePreview?.key === key) return imagePreview.png;
+  const language = readInterfaceLanguage();
+  const previewKey = language + ':' + key;
+  if (imagePreview?.key === previewKey) return imagePreview.png;
   if (imagePreviewTask) await imagePreviewTask.catch(() => {});
-  if (imagePreview?.key === key) return imagePreview.png;
+  if (imagePreview?.key === previewKey) return imagePreview.png;
   imagePreviewTask = renderHadithImage({
     BrowserWindow,
     hadith: hadithEngine.getExportHadith(key),
     baseDir: app.getAppPath(),
+    localize: uiLocalize, language,
   });
   try {
     const png = await imagePreviewTask;
-    imagePreview = { key, png };
+    imagePreview = { key: previewKey, png };
     return png;
   } finally {
     imagePreviewTask = null;
@@ -1582,6 +1717,7 @@ app.on('before-quit', (event) => {
     return;
   }
   app.isQuitting = true;
+  mainWindow?.webContents.session.flushStorageData();
   if (schedulerTimer) {
     clearInterval(schedulerTimer);
     schedulerTimer = null;

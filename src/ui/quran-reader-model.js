@@ -4,14 +4,19 @@ const QuranReaderModel = (() => {
   const bookmarkLimit = 32;
 
   function open(corpus, assignment) {
-    const ranges = corpus.units[assignment.unit];
+    const sourcePages = corpus.layout ? corpus.units.page.map((bounds, index) => {
+      const lines = corpus.layout[index]?.filter(Array.isArray);
+      return lines?.length ? [lines[0][0][0], lines.at(-1).at(-1)[0]] : bounds;
+    }) : corpus.units.page;
+    const ranges = assignment.unit === 'page' ? sourcePages : corpus.units[assignment.unit];
     const first = ranges?.[assignment.startNumber - 1];
     const last = ranges?.[assignment.endNumber - 1];
     if (!first || !last || first[0] > last[1]) throw new Error('حدود الورد غير متاحة لهذه الرواية.');
     const start = first[0];
     const end = last[1];
-    const pages = corpus.units.page.flatMap(([a, b], index) =>
-      a <= end && b >= start ? [{ number: index + 1, start: Math.max(a, start), end: Math.min(b, end) }] : [],
+    const pages = sourcePages.flatMap(([a, b], index) =>
+      a <= end && b >= start && (assignment.unit !== 'page' ||
+        (index + 1 >= assignment.startNumber && index + 1 <= assignment.endNumber)) ? [{ number: index + 1, start: Math.max(a, start), end: Math.min(b, end) }] : [],
     );
     const surahs = corpus.surahs.filter(surah => surah.start <= end && surah.end >= start);
     if (!pages.length || pages[0].start !== start || pages.at(-1).end !== end)

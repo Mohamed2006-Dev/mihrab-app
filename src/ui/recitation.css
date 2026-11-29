@@ -524,6 +524,13 @@ html[data-a11y-font='clear'] .recitation-help :is(.recitation-guide-code, .recit
 .recitation-assistant h3 { font:inherit; font-weight:700; font-size:.93rem; margin:0; }
 .recitation-assistant-state { display:flex;align-items:center;gap:.35rem; color:#a9bbd2; font-size:.7rem; }
 .recitation-assistant-state i { inline-size:6px;block-size:6px;border-radius:50%;background:#adbad0; }
+/* status: green = ready / connected, red = not ready / not connected */
+.recitation-assistant-state[data-state="up"] { color:#86d4ad; }
+.recitation-assistant-state[data-state="up"] i { background:#3fb27f; box-shadow:0 0 0 3px rgb(63 178 127 / .18); }
+.recitation-assistant-state[data-state="down"] { color:#f19a93; }
+.recitation-assistant-state[data-state="down"] i { background:#e5534b; box-shadow:0 0 0 3px rgb(229 83 75 / .18); }
+.recitation-assistant-state[data-state="dev"] { color:#e9c475; }
+.recitation-assistant-state[data-state="dev"] i { background:#e0a23a; box-shadow:0 0 0 3px rgb(224 162 58 / .22); }
 .recitation-assistant-messages { flex:1 1 0; min-block-size:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin; }
 .recitation-assistant-empty { display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-block-size:100%;box-sizing:border-box;padding:.6rem 1rem;gap:.35rem; }
 .recitation-assistant-empty > svg { inline-size:28px;block-size:28px;color:#8cdcc2;opacity:.8; margin-block-end:.3rem; }
@@ -926,8 +933,20 @@ html[data-a11y-font='clear'] #quran-reader-dialog .recitation-assistant :is(.rec
 .recitation-pilot .recitation-name menu [type=submit]:not(:disabled):hover { background: color-mix(in srgb, var(--reader-accent) 85%, #fff); }
 .recitation-name menu [type=submit]:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 420px) { .recitation-name menu button { flex: 1; } }
-/* Download manager filter: All / On this device / To download. */
-.recitation-downloads[open] { grid-template-rows: auto auto auto auto minmax(0,1fr); }
+/* Download manager filter: All / On this device / To download + Surah search. */
+.recitation-downloads[open] { grid-template-rows: auto auto auto auto auto minmax(0,1fr); }
+.recitation-downloads-search { margin: 0 1rem .6rem; }
+.recitation-downloads-search input {
+  width: 100%; box-sizing: border-box; min-block-size: 2.5rem; padding: .45rem .8rem;
+  border: 1px solid var(--reader-line); border-radius: .75rem;
+  background: color-mix(in srgb, var(--reader-ink) 4%, var(--reader-paper));
+  color: var(--reader-ink); font: inherit; font-size: .95em;
+}
+.recitation-downloads-search input:focus { outline: 2px solid var(--reader-accent); outline-offset: -1px; border-color: var(--reader-accent); }
+.recitation-downloads-search input::placeholder { color: var(--reader-muted); }
+.recitation-downloads-list article[hidden] { display: none !important; }
+.recitation-downloads-no-match { margin: 0; padding: 1.5rem 1rem; text-align: center; color: var(--reader-muted); }
+.recitation-downloads-no-match[hidden] { display: none; }
 .recitation-downloads-filter { display: flex; gap: .25rem; margin: 0 1rem .6rem; padding: .25rem; border: 1px solid var(--reader-line); border-radius: .75rem; background: color-mix(in srgb, var(--reader-ink) 5%, var(--reader-paper)); }
 .recitation-downloads-filter button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-block-size: 2.3rem; padding: .3rem .5rem; border: 0; border-radius: .55rem; background: transparent; color: var(--reader-muted); font: inherit; font-size: .9em; font-weight: 600; white-space: nowrap; }
 .recitation-downloads-filter button bdi { min-inline-size: 1.4rem; padding: 0 .35rem; border-radius: 1rem; font-size: .8em; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--reader-ink) 10%, transparent); }
@@ -1120,3 +1139,343 @@ html[data-a11y-font='clear'] .recitation-picker-text strong[dir=ltr] { font-fami
 .recitation-assistant-commands button:hover, .recitation-assistant-commands button:focus-visible { background: #22324a; outline: none; }
 .recitation-assistant-commands code { color: #8cdcc2; font-size: .82rem; white-space: nowrap; }
 .recitation-assistant-commands span { color: #b7c3d3; font-size: .82rem; }
+
+/* external models: plain dotted-underline local link above the message input (normal flow, never behind replies) */
+.recitation-assistant-compose { position:relative; }
+#quran-reader-dialog .recitation-assistant .recitation-assistant-cost { position:relative;z-index:2;align-self:flex-end;margin-inline-end:.35rem;display:inline-block;padding:0 0 1px;min-block-size:0;min-inline-size:0;border:0;border-block-end:1px dotted #f6c945;border-radius:0;background:transparent;color:#f6c945;font:600 .68rem/1.3 inherit;text-decoration:none;cursor:pointer;box-shadow:none; }
+#quran-reader-dialog .recitation-assistant .recitation-assistant-cost[hidden] { display:none; }
+#quran-reader-dialog .recitation-assistant .recitation-assistant-cost:hover,#quran-reader-dialog .recitation-assistant .recitation-assistant-cost:focus-visible { background:transparent;color:#f6c945;border-block-end-color:#f6c945;opacity:.85;outline:none; }
+#quran-reader-dialog .recitation-assistant .recitation-assistant-cost:focus-visible { outline:1px dotted #f6c945;outline-offset:3px; }
+dialog.recitation-assistant-cost-modal { position:fixed;inset:0;margin:auto;padding:0;border:0;background:transparent;inline-size:min(56rem,calc(100vw - 1.5rem));max-inline-size:calc(100vw - 1.5rem);max-block-size:min(85dvh,calc(100dvh - 1.5rem));overflow:visible;color:inherit; }
+dialog.recitation-assistant-cost-modal:not([open]) { display:none; }
+dialog.recitation-assistant-cost-modal::backdrop { background:rgb(3 8 14 / .72);backdrop-filter:blur(4px); }
+.recitation-assistant-cost-modal .panel { box-sizing:border-box;inline-size:100%;max-block-size:min(85dvh,calc(100dvh - 1.5rem));overflow:auto;padding:1rem 1.1rem;border:1px solid #33465f;border-radius:14px;background:#0f1a28;color:#d5e3f3;box-shadow:0 18px 48px rgb(0 0 0 / .55); }
+.recitation-assistant-cost-modal .head { display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-block-end:.8rem; }
+.recitation-assistant-cost-modal .head strong { color:#f6c945;font-size:.95rem;line-height:1.4; }
+.recitation-assistant-cost-modal .close { flex:none;inline-size:2rem;block-size:2rem;border:1px solid #33465f;border-radius:8px;background:#132133;color:#d5e3f3;font-size:1.2rem;cursor:pointer; }
+.recitation-assistant-cost-modal .table { overflow-x:auto;-webkit-overflow-scrolling:touch;max-inline-size:100%; }
+.recitation-assistant-cost-modal table { inline-size:100%;border-collapse:collapse;font-size:.8rem;font-variant-numeric:tabular-nums;white-space:nowrap; }
+.recitation-assistant-cost-modal th,.recitation-assistant-cost-modal td { padding:.5rem .7rem;border-block-end:1px solid #22324a;text-align:left; }
+.recitation-assistant-cost-modal th { color:#8fa6c0;font-weight:600;background:#132133; }
+.recitation-assistant-cost-modal td:last-child { color:#f6c945; }
+.recitation-assistant-cost-modal tfoot td { font-weight:700;color:#f1f7ff; }
+@media (max-width: 600px) {
+  dialog.recitation-assistant-cost-modal { inline-size:calc(100vw - 1rem);max-inline-size:calc(100vw - 1rem); }
+  .recitation-assistant-cost-modal .panel { padding:.8rem .85rem;border-radius:12px; }
+  .recitation-assistant-cost-modal .head strong { font-size:.85rem; }
+  .recitation-assistant-cost-modal table { font-size:.73rem; }
+  .recitation-assistant-cost-modal th,.recitation-assistant-cost-modal td { padding:.42rem .5rem; }
+}
+
+
+/* Themed in-app confirmation modal & download progress bars (follows Mushaf reader theme: Ivory / Night / App) */
+.recitation-downloads {
+  color: var(--reader-ink);
+  background: var(--reader-paper);
+  border: 1px solid var(--reader-line);
+  box-shadow: 0 18px 60px #0006;
+}
+.recitation-downloads progress {
+  appearance: none;
+  -webkit-appearance: none;
+  inline-size: 100%;
+  block-size: 0.55rem;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--reader-line);
+  background: color-mix(in srgb, var(--reader-ink) 10%, var(--reader-paper));
+}
+.recitation-downloads progress::-webkit-progress-bar {
+  background: color-mix(in srgb, var(--reader-ink) 10%, var(--reader-paper));
+  border-radius: 999px;
+}
+.recitation-downloads progress::-webkit-progress-value {
+  background: var(--reader-accent);
+  border-radius: 999px;
+  transition: width 220ms ease;
+}
+.recitation-downloads progress::-moz-progress-bar {
+  background: var(--reader-accent);
+  border-radius: 999px;
+}
+.recitation-row-progress {
+  grid-column: 1 / -1;
+  position: relative;
+  block-size: 0.36rem;
+  margin-block-start: 0.25rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--reader-ink) 12%, var(--reader-paper));
+  border: 1px solid var(--reader-line);
+}
+.recitation-row-progress-fill {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 42%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--reader-accent), transparent);
+  animation: recitationProgressSlide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes recitationProgressSlide {
+  0% { inset-inline-start: -45%; }
+  100% { inset-inline-start: 105%; }
+}
+.recitation-confirm-dialog {
+  margin: auto;
+  padding: 0;
+  inline-size: min(26rem, calc(100vw - 2rem));
+  border-radius: 1.1rem;
+  border: 1px solid var(--reader-line);
+  background: var(--reader-paper);
+  color: var(--reader-ink);
+  box-shadow: 0 20px 60px #0006;
+  overflow: hidden;
+  font-family: inherit;
+}
+.recitation-confirm-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(4px);
+}
+.recitation-confirm-dialog header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.15rem 0.75rem;
+  border-block-end: 1px solid var(--reader-line);
+  background: var(--reader-paper);
+}
+.recitation-confirm-dialog header h3 {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--reader-ink);
+}
+.recitation-confirm-mark {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.3rem;
+  block-size: 2.3rem;
+  border-radius: 0.75rem;
+  flex: none;
+  color: var(--reader-accent);
+  background: color-mix(in srgb, var(--reader-accent) 14%, var(--reader-paper));
+  border: 1px solid color-mix(in srgb, var(--reader-accent) 30%, var(--reader-paper));
+}
+.recitation-confirm-dialog.is-danger .recitation-confirm-mark {
+  color: #c94a54;
+  background: color-mix(in srgb, #c94a54 14%, var(--reader-paper));
+  border-color: color-mix(in srgb, #c94a54 32%, var(--reader-paper));
+}
+.recitation-confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1rem 1.15rem;
+  background: var(--reader-paper);
+}
+.recitation-confirm-body p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.65;
+  color: var(--reader-muted);
+}
+.recitation-confirm-badge {
+  align-self: flex-start;
+  padding: 0.22rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--reader-ink);
+  background: color-mix(in srgb, var(--reader-ink) 8%, var(--reader-paper));
+  border: 1px solid var(--reader-line);
+}
+.recitation-confirm-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 0.8rem 1.15rem 1rem;
+  border-block-start: 1px solid var(--reader-line);
+  background: color-mix(in srgb, var(--reader-ink) 5%, var(--reader-paper));
+}
+.recitation-confirm-dialog footer button {
+  min-block-size: 2.35rem;
+  padding: 0.45rem 1.05rem;
+  border-radius: 0.65rem;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 140ms ease, opacity 140ms ease, border-color 160ms ease;
+}
+.recitation-confirm-cancel {
+  color: var(--reader-ink);
+  background: var(--reader-paper);
+  border: 1px solid var(--reader-line);
+}
+.recitation-confirm-primary {
+  color: var(--reader-paper);
+  background: var(--reader-accent);
+  border: 1px solid transparent;
+}
+.recitation-confirm-danger {
+  color: #fff;
+  background: #c94a54;
+  border: 1px solid transparent;
+}
+.recitation-confirm-dialog footer button:hover {
+  opacity: 0.92;
+}
+
+/* Guide Introduction: zero-code visual overview */
+.recitation-guide-overview {
+  display: grid;
+  gap: .95rem;
+  margin-block-start: .85rem;
+}
+.recitation-guide-hero {
+  padding: 1rem 1.15rem;
+  border-radius: .9rem;
+  border: 1px solid color-mix(in srgb, var(--reader-accent) 32%, var(--reader-line));
+  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--reader-accent) 12%, transparent), transparent 72%),
+    color-mix(in srgb, var(--reader-ink) 4%, var(--reader-paper));
+}
+.recitation-guide-hero p {
+  margin: 0;
+  font-size: .96rem;
+  line-height: 1.85;
+  color: var(--reader-ink);
+}
+.recitation-guide-pillars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .75rem;
+}
+.recitation-guide-pillar {
+  display: grid;
+  gap: .4rem;
+  align-content: start;
+  padding: .9rem 1rem;
+  border-radius: .85rem;
+  border: 1px solid var(--reader-line);
+  background: color-mix(in srgb, var(--reader-ink) 3%, var(--reader-paper));
+}
+.recitation-guide-pillar-icon {
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: .6rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--reader-accent) 15%, transparent);
+  color: var(--reader-accent);
+}
+.recitation-guide-pillar h4 {
+  margin: .1rem 0 0;
+  font-size: .95rem;
+  font-weight: 700;
+  color: var(--reader-ink);
+}
+.recitation-guide-pillar p {
+  margin: 0;
+  font-size: .85rem;
+  line-height: 1.68;
+  color: var(--reader-muted);
+}
+.recitation-guide-note {
+  padding: .75rem 1rem;
+  border-radius: .75rem;
+  border-inline-start: 3px solid var(--reader-accent);
+  background: color-mix(in srgb, var(--reader-accent) 9%, transparent);
+  font-size: .86rem;
+  line-height: 1.7;
+  color: var(--reader-ink);
+}
+
+/* Hide DSL editor button in Reading mode while keeping playback, speed, reciter, and downloads */
+.recitation-controls[data-reader-kind="reading"] [data-terminal],
+[data-reader-kind="reading"] [data-terminal] {
+  display: none !important;
+}
+
+
+/* Live Per-Surah Download Progress Bar inside Recitation Confirmation Dialog + Balanced RTL/LTR Buttons */
+.recitation-confirm-progress {
+  display: grid;
+  gap: .45rem;
+  padding: .65rem .75rem;
+  border-radius: .75rem;
+  background: color-mix(in srgb, var(--reader-accent) 8%, var(--reader-paper));
+  border: 1px solid color-mix(in srgb, var(--reader-accent) 26%, var(--reader-line));
+}
+.recitation-confirm-progress[hidden] { display: none !important; }
+.recitation-confirm-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--reader-ink);
+}
+.recitation-confirm-progress-pct {
+  color: var(--reader-accent);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.recitation-confirm-bar {
+  position: relative;
+  inline-size: 100%;
+  block-size: .48rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--reader-accent) 18%, var(--reader-background));
+}
+.recitation-confirm-bar .recitation-row-progress-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: 999px;
+  background: var(--reader-accent);
+  transition: width .28s ease;
+}
+.recitation-confirm-bar .recitation-row-progress-fill.is-indeterminate {
+  background: linear-gradient(90deg, var(--reader-accent) 0%, color-mix(in srgb, var(--reader-accent) 55%, #fff) 50%, var(--reader-accent) 100%);
+  background-size: 200% 100%;
+  animation: recitation-bar-shimmer 1.15s linear infinite;
+}
+@keyframes recitation-bar-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.recitation-confirm[data-downloading="true"] menu [value="download"] {
+  opacity: .5;
+  cursor: default;
+}
+.recitation-confirm menu {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: .6rem !important;
+  padding: 0 !important;
+}
+.recitation-confirm menu button {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.5rem;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.3;
+  border-radius: .7rem;
+  font-weight: 600;
+}
+.recitation-confirm-dialog footer {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: .6rem !important;
+}
+.recitation-confirm-dialog footer button {
+  inline-size: 100%;
+  min-inline-size: 0;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.3;
+}

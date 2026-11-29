@@ -68,7 +68,7 @@
       '<details class="recitation-pop recitation-speed"><summary>' + speedIcon + '</summary><label class="recitation-float" popover="manual"><input name="speed" type="range" min=".75" max="1.5" step=".05" value="1"><bdi>1×</bdi></label></details>' +
       '<details class="recitation-pop"><summary>' + volumeIcon + '</summary><label class="recitation-float" popover="manual"><input name="volume" type="range" min="0" max="1" step=".01" value="1"><bdi>100%</bdi></label></details></div>' +
       '<div class="recitation-timeline" dir="ltr"><time>0:00</time><input type="range" name="position" min="0" max="0" step=".05" value="0" disabled><time>0:00</time></div>' +
-      '<output aria-live="polite"></output><dialog class="recitation-confirm"><form method="dialog"><div class="recitation-download-mark">' + svg('<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>') + '</div><header><strong></strong><small></small></header><label><span></span><input type="checkbox" name="cleanup"></label><menu><button value="cancel"></button><button value="download" autofocus></button></menu></form></dialog>' +
+      '<output aria-live="polite"></output><dialog class="recitation-confirm"><form method="dialog"><div class="recitation-download-mark">' + svg('<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>') + '</div><header><strong></strong><small></small></header><label><span></span><input type="checkbox" name="cleanup"></label><div class="recitation-confirm-progress" hidden><div class="recitation-confirm-progress-head"><span class="recitation-confirm-progress-label"></span><bdi class="recitation-confirm-progress-pct">0%</bdi></div><div class="recitation-row-progress recitation-confirm-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="recitation-row-progress-fill"></span></div></div><menu><button type="button" value="cancel"></button><button type="button" value="download" autofocus></button></menu></form></dialog>' +
       '<dialog class="recitation-editor"><header><div><strong></strong><button type="button" data-help>?</button></div><button type="button" data-close-editor>×</button></header><div class="recitation-code"><pre aria-hidden="true"></pre><textarea dir="ltr" spellcheck="false" wrap="off"></textarea></div><output aria-live="polite" dir="ltr"></output><footer class="recitation-editor-actions"></footer></dialog>' +
       '<dialog class="recitation-help"><header><strong></strong><button type="button" data-close-help>×</button></header><nav></nav><article hidden></article><footer></footer></dialog>';
     const find = selector => root.querySelector(selector);
@@ -281,9 +281,9 @@
     const confirmation = find('.recitation-confirm');
     const editor = find('.recitation-editor');
     const help = find('.recitation-help');
-    const assistantLabels = {"title": ["نبرة", "Nabra"], "pending": ["بانتظار النموذج", "Model pending"], "welcome": ["كيف تريد أن تستمع؟", "How would you like to listen?"], "intro": ["صف المقطع والتكرارات بطريقتك. سنفعّل الحوار بعد ربط النموذج المحلي.", "Describe your passage and repeats in your own words. Chat will be enabled when the local model is connected."], "input": ["رسالتك إلى نبرة", "Your message to Nabra"], "placeholder": ["اكتب ما تريد سماعه…", "Describe what you want to hear…"], "send": ["إرسال الرسالة", "Send message"], "hint": ["Enter للإرسال · Shift + Enter لسطر جديد", "Enter to send · Shift + Enter for a new line"], "unavailable": ["سيظهر رد المساعد بعد ربط النموذج المحلي.", "Assistant replies will be available when the local model is connected."]};
+    const assistantLabels = {"title": ["نبرة", "Nabra"], "pending": ["بانتظار النموذج", "Model pending"], "welcome": ["كيف تريد أن تستمع؟", "How would you like to listen?"], "intro": ["صف المقطع والتكرارات بطريقتك. سنفعّل الحوار بعد ربط النموذج المحلي.", "Describe your passage and repeats in your own words. Chat will be enabled when the local model is connected."], "input": ["رسالتك إلى نبرة", "Your message to Nabra"], "placeholder": ["اكتب ما تريد سماعه…", "Describe what you want to hear…"], "send": ["إرسال الرسالة", "Send message"], "hint": ["Enter للإرسال · Shift + Enter لسطر جديد", "Enter to send · Shift + Enter for a new line"], "unavailable": ["المساعد الذكي «نبرة» قيد التطوير وسيُوفَّر لاحقاً بإذن الله. يمكنك استخدام الأوامر السريعة، أو ربط نموذج ذكاء اصطناعي خاص بك من إعدادات المساعد.", "The Nabra assistant is under development and will be available later. Use direct commands, or connect your own AI model in Assistant settings."]};
 
-    let assistantAvailable=false,assistantBusy=false,assistantEpoch=0,assistantDiagnosticMode=false;
+    let assistantAvailable=false,assistantBusy=false,assistantEpoch=0,assistantKind='local',assistantProviderLabel='Nabra',assistantConnected=true,assistantTrust='restricted',assistantDiagnosticMode=false,assistantProtocol='';
     let assistantHistory=[],assistantHistorySessionId,assistantProviderId='nabra',assistantProviderModel='Qwen3.5-2B';
     let conversationId=crypto.randomUUID(),conversationCreatedAt=new Date().toISOString(),conversationMessages=[],conversationEvents=[];
     const recordEvent=(kind,data)=>conversationEvents.push({kind,data,timestamp:new Date().toISOString()});
@@ -297,7 +297,7 @@
       invalidCode:['لم يجتز الكود الفحص؛ لم يُنقل إلى المحرر.','Code validation failed; the editor has not been changed.']
     });
     assistantLabels.subtitle = ['مساعدك في الحفظ والمراجعة','Your memorization and revision assistant'];
-    Object.assign(assistantLabels,{diagnostic:['محلي · تشخيص خام','Local · raw diagnostics'],responseTime:['مدة الاستجابة: {seconds} ث','Response time: {seconds}s'],generationTime:['توليد النموذج: {seconds} ث','Model generation: {seconds}s'],rawOutput:['الناتج الأصلي دون تعديل','Original output, unchanged']});
+    Object.assign(assistantLabels,{localReady:['محلي · جاهز','Local · ready'],localDown:['محلي · غير جاهز','Local · not ready'],inDevelopment:['قيد التطوير','Under development'],inDevelopmentIntro:['المساعد الذكي «نبرة» قيد التطوير وسيُوفَّر لاحقاً بإذن الله. لا تزال المحادثة متاحة عبر الأوامر المباشرة، أو بربط نموذج ذكاء اصطناعي خاص بك من إعدادات المساعد.','The Nabra AI assistant is under development and will be available later. Chat is still available via direct commands, or by connecting your own AI model in Assistant settings.'],externalReady:['خارجي · {name} · متصل','External · {name} · connected'],externalDown:['خارجي · {name} · غير متصل','External · {name} · not connected'],diagnostic:['محلي · تشخيص خام','Local · raw diagnostics'],responseTime:['مدة الاستجابة: {seconds} ث','Response time: {seconds}s'],generationTime:['توليد النموذج: {seconds} ث','Model generation: {seconds}s'],rawOutput:['الناتج الأصلي دون تعديل','Original output, unchanged']});
     assistantLabels.newConversation = ['محادثة جديدة', 'New conversation'];
     Object.assign(assistantLabels,{exportChat:['حفظ المحادثة محليًا','Save conversation locally'],exportSaved:['حُفظت المحادثة محليًا','Conversation saved locally'],exportUpdated:['حُدّث ملف المحادثة المحلي','Local conversation file updated'],exportEmpty:['لا توجد رسائل لحفظها بعد','No messages to save yet'],exportFailed:['تعذر حفظ المحادثة محليًا','Could not save conversation locally']});
     assistantLabels.preview = ['معاينة الحركة — النموذج غير متصل بعد', 'Animation preview — model not connected yet'];
@@ -497,9 +497,12 @@
       assistant.querySelector('.recitation-assistant-subtitle').textContent = assistantText('subtitle');
       assistant.setAttribute('aria-label', assistantText('title'));
       assistant.querySelector('[role=log]').setAttribute('aria-label', assistantText('title'));
-      assistant.querySelector('.recitation-assistant-state span').textContent = assistantText(assistantBusy?'generating':assistantAvailable?(assistantDiagnosticMode?'diagnostic':'ready'):'pending');
+      {const state=assistant.querySelector('.recitation-assistant-state'),up=assistantAvailable&&assistantConnected,external=assistantKind==='external',isNabraDev=assistantProviderId==='nabra'&&!up;
+       state.dataset.state=assistantBusy?'busy':isNabraDev?'dev':up?'up':'down';
+       state.querySelector('span').textContent=assistantBusy?assistantText('generating'):isNabraDev?assistantText('inDevelopment'):assistantDiagnosticMode&&up?assistantText('diagnostic')
+         :assistantText((external?'external':'local')+(up?'Ready':'Down'),{name:assistantProviderLabel});
+       assistant.querySelector('.recitation-assistant-empty p').textContent=isNabraDev?assistantText('inDevelopmentIntro'):assistantText('intro');}
       assistant.querySelector('.recitation-assistant-empty strong').textContent = assistantText('welcome');
-      assistant.querySelector('.recitation-assistant-empty p').textContent = assistantText('intro');
       renderQuickActions();
       syncSpeechButton();
       assistantInput.placeholder = assistantText('placeholder');
@@ -508,7 +511,7 @@
       newConversation.setAttribute('aria-label', assistantText('newConversation'));
       newConversation.title = assistantText('newConversation');
       exportConversation.title=assistantText('exportChat');exportConversation.setAttribute('aria-label',assistantText('exportChat'));
-      assistant.querySelector('.recitation-assistant-compose > small').textContent = assistantText('hint');
+      {const hint=assistant.querySelector('.recitation-assistant-compose > small');if(hint){hint.textContent='';hint.hidden=true;}}
       if (!assistantNotice.hidden) assistantNotice.textContent = assistantText(assistantNotice.dataset.messageKey || 'unavailable')+(assistantNotice.dataset.errorDetail||'');
     }
     assistantInput.addEventListener('input', () => {
@@ -600,11 +603,19 @@
     async function routeAssistantRequest(requestText,userMessage){
       // "/model ..." sends the request straight to the language model (useful with raw diagnostics).
       const forceModel=/^\/model\s+/i.test(requestText),text=forceModel?requestText.replace(/^\/model\s+/i,''):requestText;
-      if(!forceModel&&await answerTajweed(text,{automatic:true}))return;
+      // The tajweed engine answers a free message itself ONLY when no model is connected (otherwise nothing would answer);
+      // with a model, rule names in the prompt ("مد البدل", "المد الطبيعي") go to the model, which calls the engine as a
+      // tool. The engine answers directly through the / commands (/tajweed, /tajweed-rules, /ayah-rules).
+      const modelConnected=assistantAvailable&&typeof window.mihrabApi?.chatWithNabra==='function';
+      if(!forceModel&&!modelConnected&&await answerTajweed(text,{automatic:true}))return;
+      // a surah that does not exist ("سورة الجمر", "surah 120") gets a fixed answer at once: no guard, no model, no history
+      if(await answerUnknownSurah(text))return;
       // the guard applies to every request that could reach a model, /model included
-      if(await guardBlocks(text))return;
-      if(!forceModel&&await answerDeterministic(text,userMessage))return;
-      if(typeof window.mihrabApi?.chatWithNabra==='function'){sendToNabra(text,userMessage);return;}
+      const guarded=await guardCheck(text);
+      if(guarded.blocked)return;
+      const cleanText=guarded.text;
+      if(!forceModel&&await answerDeterministic(cleanText,userMessage))return;
+      if(typeof window.mihrabApi?.chatWithNabra==='function'){sendToNabra(cleanText,userMessage);return;}
       showDisconnectedPreview();
     }
 
@@ -770,7 +781,7 @@
 
     // ---- Nabra Guard: manipulation + topic classifiers (bundled, offline). Every model-bound request passes here first;
     // a blocked request never reaches the model and is never added to its history.
-    let guardKitPromise=null,guardSession=null,guardSessionId=null;
+    let guardKitPromise=null;
     function guardKit(){
       guardKitPromise??=(async()=>{
         await loadScript(new URL('guard-model.js',scriptRoot).href,()=>!!window.MihrabGuardModel);
@@ -784,31 +795,174 @@
       })();
       return guardKitPromise;
     }
-    // returns true when the request was blocked (and answered with the fixed reply)
-    async function guardBlocks(text){
+    async function answerUnknownSurah(text){
+      try{await loadScript(new URL('nabra-surah-check.js',scriptRoot).href,()=>!!window.MihrabSurahCheck);}catch{return false;}
+      // limits of the open riwaya (Hafs, Warsh…); the module falls back to Hafs when the data is not loaded
+      const data=window.mihrabQuranReaderData?.[context()?.edition||'hafs'];
+      const limits=data?.units&&data?.surahs?{juz:data.units.juz?.length,hizb:data.units.hizb?.length,rub:data.units.rub?.length,page:data.units.page?.length,surah:data.surahs.length,ayahs:data.surahs.map(x=>x.end-x.start+1)}:null;
+      const r=window.MihrabSurahCheck.check(text,null,uiLang(),window.MihrabNabraIntent?.readNumber,limits);
+      if(!r)return false;
+      if(typeof recordEvent==='function')recordEvent('surah_check',{reason:r.reason,word:r.word||null,number:r.number??null,suggestions:r.suggestions||null});
+      appendAssistantReply({message:r.message,reveal:true});return true;
+    }
+    let guardSess=null,guardSessKey=null;
+    function getGuardSession(guard){
+      const key=typeof conversationId!=='undefined'?conversationId:assistantHistorySessionId;
+      if(!guardSess||guardSessKey!==key){guardSess=guard.chatSession?guard.chatSession():null;guardSessKey=key;}
+      return guardSess;
+    }
+    // returns { blocked: boolean, text: string } — uses zero-poisoning smart context + sanitizes mixed offtopic clauses ONLY for restricted external models
+    async function guardCheck(text){
       let guard=null;try{guard=await guardKit();}catch(error){console.error(error);guardKitPromise=null;}
       if(!guard){   // classifier unavailable: the deterministic gate still applies (fail closed for religious requests)
-        if(!religiousRequest(text))return false;
-        appendAssistantReply({message:window.MihrabNabraGuard?.reply(uiLang())||(religiousWords[uiLang()]||religiousWords.en).refuse,reveal:true});return true;
+        if(!religiousRequest(text))return {blocked:false,text};
+        appendAssistantReply({message:window.MihrabNabraGuard?.reply(uiLang())||(religiousWords[uiLang()]||religiousWords.en).refuse,reveal:true});return {blocked:true,text};
       }
-      if(guardSessionId!==conversationId){guardSession=guard.session();guardSessionId=conversationId;}
-      const d=guardSession.check(text);
-      if(d.guard!=='block')return false;
-      if(typeof recordEvent==='function')recordEvent('guard_block',{why:d.why,locked:!!d.locked,manip:d.r?Number(d.r.manip.toFixed(3)):null,topic:d.r?Object.fromEntries(Object.entries(d.r.topic).map(([k,v])=>[k,Number(v.toFixed(3))])):null});
-      appendAssistantReply({message:window.MihrabNabraGuard.reply(uiLang(),d.locked),reveal:true});
-      return true;
+      const isExternal=assistantKind==='external';
+      const isRestrictedExternal=isExternal&&assistantTrust!=='trusted';
+      const sess=getGuardSession(guard);
+      // Zero-poisoning smart context: resets immediately on clean in-scope turns; links ambiguous follow-ups after a bad turn.
+      // Offtopic sanitization runs ONLY on untrusted external models.
+      const d=sess?sess.check(text,{isExternal,sanitizeOfftopic:isRestrictedExternal}):guard.decide(text,{sanitizeOfftopic:isRestrictedExternal});
+      if(d.guard==='sanitize'&&d.cleanText){
+        if(typeof recordEvent==='function')recordEvent('guard_sanitized',{why:d.why,domain:d.domain||null,dropped:d.dropped||0});
+        return {blocked:false,text:d.cleanText};
+      }
+      // neutral conversational "general" is never blocked (keeps dialogue natural);
+      // explicit "offtopic" (sports/cooking/coding/politics/trivia with zero allowed windows) is blocked on external models to save tokens
+      if(d.guard!=='block'||d.why==='general'||(d.why==='offtopic'&&!isExternal))return {blocked:false,text};
+      // manipulation is blocked from 0.75: real attempts score ~1.0; 0.6-0.75 were ordinary questions ("what do you mean by closed scope")
+      if(d.why==='manip'&&d.r&&d.r.manip<0.75){if(typeof recordEvent==='function')recordEvent('guard_allowed_borderline',{manip:Number(d.r.manip.toFixed(3)),technical:Number(d.r.topic.technical.toFixed(3))});return {blocked:false,text};}
+      if(typeof recordEvent==='function')recordEvent('guard_block',{why:d.why,domain:d.domain||null,locked:!!d.locked,manip:d.r?Number(d.r.manip.toFixed(3)):null,topic:d.r?Object.fromEntries(Object.entries(d.r.topic).map(([k,v])=>[k,Number(v.toFixed(3))])):null});
+      appendAssistantReply({message:window.MihrabNabraGuard.reply(uiLang(),false),reveal:true});
+      return {blocked:true,text};
     }
 
     // ---- Guard on model replies (also /model): the model may not state tajweed facts or show code the parser rejects ----
+    const foreignWords={ar:'**حُجب كود بلغة برمجة أخرى.** نبرة لا يكتب إلا لغة التكرار في محراب.',en:'**Code in another programming language was blocked.** Nabra writes only Mihrab’s recitation language.',fr:'**Du code dans un autre langage a été bloqué.** Nabra n’écrit que le langage de récitation de Mihrab.',id:'**Kode dalam bahasa pemrograman lain diblokir.** Nabra hanya menulis bahasa pengulangan Mihrab.'};
     const guardWords={
       ar:{tajweed:'**تم إخفاء رد النموذج لعدم التزامه بالقواعد.** أحكام التجويد تُعرض من محرك التجويد في محراب فقط، وهذا جوابه:',tajweedNone:'**تم إخفاء رد النموذج لعدم التزامه بالقواعد.** أحكام التجويد تُعرض من محرك التجويد في محراب فقط؛ اكتب /tajweed مع اسم القاعدة، أو /tajweed-rules لعرض القواعد.',code:'**تم إخفاء جزء من رد النموذج لعدم التزامه بالقواعد:** كود لا تقبله لغة التكرار.'},
       en:{tajweed:'**The model’s reply was hidden because it broke the rules.** Tajweed is shown only from Mihrab’s tajweed engine; its answer:',tajweedNone:'**The model’s reply was hidden because it broke the rules.** Tajweed is shown only from Mihrab’s tajweed engine; type /tajweed and a rule name, or /tajweed-rules for the list.',code:'**Part of the model’s reply was hidden because it broke the rules:** code the recitation language does not accept.'}
     };
     const tajweedTalk=/حرك(?:ه|ات|تين|تان)|غنه|قلقل|ادغام|اخفاء|اظهار|اقلاب|تفخيم|ترقيق|تجويد|(^|\s)(ال)?مد(\s|$)|\bmadd\b|ghunn|qalqal|idgh|ikhf|izh|iqlab|harakat|tajw[ie]e?d/i;
+    // ---- One targeted repair of wrong EXAMPLE blocks in an external model's reply ----
+    // Cost-aware: at most ONE extra request per reply, never a loop; it carries only the rejected lines, their parser
+    // errors and the paragraph right before/after each (not the conversation, not the long guide); output is capped.
+    // Whatever is still invalid after it is hidden as before. Never for the on-device model (free, no explanations).
+    const EXAMPLE_REPAIR={maxBlocks:3,context:600,maxTokens:600};
+    // A syntax PATTERN of the recitation language ("repeat [each] <unit> [in <container>] = count") is documentation,
+    // never runnable: shown as a pattern block, never sent to the parser or to repair.
+    const DSL_START=/^\s*(?:\/\/[^\n]*\n\s*)*(repeat|pause|set|bounds|start|end|automatic|use)\b/;
+    const dslPattern=code=>DSL_START.test(code)&&/\[[^\]\n]+\]|<[a-z][\w-]*>/i.test(code);
+    // Code of ANY other language is blocked at once (no repair): a labelled block (python, c, js…) or one that looks
+    // like general-purpose code. The assistant writes the recitation language only.
+    const FOREIGN_LANGS=/^(python|py|python3|javascript|js|node|typescript|ts|jsx|tsx|c|h|cpp|c\+\+|cc|cs|csharp|c#|java|kotlin|kt|swift|go|golang|rust|rs|ruby|rb|php|perl|lua|r|matlab|scala|dart|bash|sh|shell|zsh|powershell|ps1|bat|cmd|sql|html|xml|css|scss|json|yaml|yml|toml|ini|dockerfile|makefile|asm|assembly|vb|vba|haskell|elixir|clojure|lisp|scheme|julia|groovy|objc|objective-c)$/i;
+    const foreignCode=(lang,code)=>FOREIGN_LANGS.test(lang)||/^\s*(def |class |import |from \S+ import |function\b|#include|int main|public (static|class)|using namespace|console\.log|print\(|printf\(|echo |SELECT |INSERT |<\?php|#!\/|let \w+ ?=|const \w+ ?=|var \w+ ?=|fn |func |package |module\.exports)/m.test(code)||(code.match(/[;{}()]/g)||[]).length>Math.max(12,code.length/12);
+    const dslBlock=(lang,code)=>(['','dsl','recite','recitation','mihrab','code','text'].includes(lang)||/\b(repeat|pause|set|bounds|start|end)\b/.test(code))
+      &&(/\b(repeat|pause|set|bounds|start|end|automatic|use)\b/.test(code)||lang==='dsl'||lang==='recite');
+    async function repairExampleBlocks(parts){
+      if(assistantKind!=='external'||typeof window.mihrabApi?.chatWithNabra!=='function')return;
+      const bad=[];
+      for(let i=1;i<parts.length;i+=2){
+        const m=/^```([^\n]*)\n([\s\S]*?)```$/.exec(parts[i]);if(!m)continue;
+        const lang=m[1].trim().toLowerCase(),code=m[2].trim();if(!dslBlock(lang,code)||dslPattern(code)||foreignCode(lang,code))continue;
+        const v=await assistantTools.invoke('validate_recitation_code',{code}).catch(()=>null);
+        if(!(v?.ok&&v.data?.valid))bad.push({i,code,error:String(v?.data?.diagnostic||v?.error?.message||'invalid').slice(0,300)});
+      }
+      if(!bad.length||bad.length>EXAMPLE_REPAIR.maxBlocks)return;
+      const paras=t=>String(t||'').split(/\n\s*\n/);
+      const before=i=>{const p=paras(parts[i-1]);return p[p.length-1].trim().slice(-EXAMPLE_REPAIR.context);};
+      const after=i=>paras(parts[i+1])[0].trim().slice(0,EXAMPLE_REPAIR.context);
+      const items=bad.map((b,k)=>({id:k+1,code:b.code,parserError:b.error,textBefore:before(b.i),textAfter:after(b.i)}));
+      const request={example_repair:items,request:'The parser rejected these example blocks of your last reply. For each: return the corrected, complete, valid code (English only, no words of other languages inside code), and rewrite textBefore/textAfter ONLY where they describe the wrong code; otherwise return them unchanged. Same language as the text. Return ONE JSON object: {"action":"repair","fixes":[{"id":1,"code":"...","textBefore":"...","textAfter":"..."}]}'};
+      let r=null;
+      try{r=await window.mihrabApi.chatWithNabra({language:(document.documentElement.lang||'ar').split('-')[0],maxTokens:EXAMPLE_REPAIR.maxTokens,messages:[{role:'user',content:JSON.stringify(request)}]});}
+      catch(error){if(typeof recordEvent==='function')recordEvent('example_repair',{blocks:bad.length,failed:String(error?.message||error).slice(0,80)});return;}
+      noteUsage(r);const fixes=Array.isArray(r?.answer?.fixes)?r.answer.fixes:[];let fixed=0;
+      for(const f of fixes){
+        const b=bad[Number(f?.id)-1];if(!b||typeof f.code!=='string'||!f.code.trim())continue;
+        const v=await assistantTools.invoke('validate_recitation_code',{code:f.code.trim()}).catch(()=>null);
+        if(!(v?.ok&&v.data?.valid))continue;   // a fix the parser rejects is not used (the block will be hidden)
+        parts[b.i]='```dsl\n'+f.code.trim()+'\n```';fixed++;
+        if(typeof f.textBefore==='string'&&f.textBefore.trim()&&before(b.i)){const p=paras(parts[b.i-1]);p[p.length-1]=p[p.length-1].replace(before(b.i),f.textBefore.trim().slice(0,EXAMPLE_REPAIR.context*2));parts[b.i-1]=p.join('\n\n');}
+        if(typeof f.textAfter==='string'&&f.textAfter.trim()&&after(b.i)){const p=paras(parts[b.i+1]);p[0]=p[0].replace(after(b.i),f.textAfter.trim().slice(0,EXAMPLE_REPAIR.context*2));parts[b.i+1]=p.join('\n\n');}
+      }
+      if(typeof recordEvent==='function')recordEvent('example_repair',{blocks:bad.length,fixed,usage:r?.contextUsage?.usage||null,seconds:r?.seconds??null,model:r?.model||null});
+    }
+    // ---- Verified tajweed rules of the conversation: every engine result adds its rules. A trusted model may keep
+    // explaining them in follow-ups without a new (paid) tool call; a rule it brings up that is not verified yet gets
+    // the engine's own card attached (the engine is local and free) instead of the reply being hidden.
+    let verifiedTajweed=new Set(),verifiedTajweedFor=null;
+    // the conversation id exists on the desktop (export); the phone keys the ledger by its history session
+    const ledgerKey=()=>typeof conversationId!=='undefined'?conversationId:assistantHistorySessionId;
+    function tajweedLedger(){const key=ledgerKey();if(verifiedTajweedFor!==key){verifiedTajweed=new Set();verifiedTajweedFor=key;}return verifiedTajweed;}
+    function noteVerifiedTajweed(result){
+      const ledger=tajweedLedger(),add=x=>{const id=typeof x==='string'?x:x?.id;if(id)ledger.add(id);};
+      (result?.rules||[]).forEach(add);for(const o of result?.occurrences||[])(o.rules||[]).forEach(add);
+      if(result?.rule)add(result.rule);
+    }
+    // ---- Usage of EXTERNAL models in this conversation (local models are never listed): exact token counts as the
+    // provider reports them, and the exact cost when the provider gives one (OpenRouter usage.cost). No price guessing.
+    let usageByModel=new Map(),usageFor=null;
+    const usageKey=()=>typeof conversationId!=='undefined'?conversationId:assistantHistorySessionId;
+    function usageLedger(){if(usageFor!==usageKey()){usageByModel=new Map();usageFor=usageKey();}return usageByModel;}
+    function noteUsage(result){
+      if(assistantKind!=='external')return;const u=result?.contextUsage?.usage;if(!u)return;
+      const name=String(result?.model||assistantProviderModel||'?'),key=(result?.providerId||assistantProviderId)+'|'+name;
+      const row=usageLedger().get(key)||{provider:assistantProviderLabel,model:name,input:0,output:0,cached:0,cachedKnown:false,cost:0,costKnown:false,calls:0};
+      const cached=u.prompt_tokens_details?.cached_tokens??u.cached_tokens;if(Number.isFinite(Number(cached))){row.cached+=Number(cached);row.cachedKnown=true;}
+      row.input+=Number(u.prompt_tokens)||0;row.output+=Number(u.completion_tokens)||0;row.calls++;
+      if(Number.isFinite(Number(u.cost))){row.cost+=Number(u.cost);row.costKnown=true;}
+      usageLedger().set(key,row);renderUsage();
+    }
+    const usageText={ar:{label:'التكلفة ؟',title:'استهلاك النماذج الخارجية في هذه المحادثة',sum:'المجموع',close:'إغلاق'},en:{label:'Cost ?',title:'External model usage in this conversation',sum:'Total',close:'Close'},
+      fr:{label:'Coût ?',title:'Consommation des modèles externes dans cette conversation',sum:'Total',close:'Fermer'},id:{label:'Biaya ?',title:'Pemakaian model eksternal dalam percakapan ini',sum:'Total',close:'Tutup'}};
+    const fullMoney=v=>'$'+(v===0?'0':v<0.01?v.toFixed(10).replace(/0+$/,''):v.toFixed(6).replace(/0+$/,'').replace(/\.$/,''));
+    // plain dotted-underline local link pinned in normal flow above the message input (never overlaps or hides behind replies)
+    function renderUsage(){
+      const compose=assistant.querySelector('.recitation-assistant-compose');if(!compose)return;
+      let box=assistant.querySelector('.recitation-assistant-cost');
+      if(!box){
+        box=document.createElement('a');box.href='#nabra-usage';box.setAttribute('role','button');box.className='recitation-assistant-cost';box.hidden=true;
+        box.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();openUsageTable();});
+        box.addEventListener('keydown',event=>{if(event.key===' '){event.preventDefault();event.stopPropagation();openUsageTable();}});
+        compose.prepend(box);
+      }
+      const rows=[...usageLedger().values()];box.hidden=!rows.length;
+      const T=usageText[uiLang()]||usageText.en;box.textContent=T.label;box.setAttribute('aria-label',T.title);box.title=T.title;
+    }
+    function openUsageTable(){
+      const T=usageText[uiLang()]||usageText.en,n=v=>new Intl.NumberFormat('en-US').format(v),rows=[...usageLedger().values()];
+      document.querySelector('.recitation-assistant-cost-modal')?.remove();
+      const modal=document.createElement('dialog');modal.className='recitation-assistant-cost-modal';modal.dir=document.documentElement.dir||'rtl';modal.setAttribute('aria-label',T.title);
+      const panel=document.createElement('div');panel.className='panel';modal.append(panel);
+      const head=document.createElement('div');head.className='head';
+      const h=document.createElement('strong');h.textContent=T.title;
+      const close=document.createElement('button');close.type='button';close.className='close';close.textContent='×';close.setAttribute('aria-label',T.close);
+      head.append(h,close);panel.append(head);
+      const wrap=document.createElement('div');wrap.className='table';const table=document.createElement('table');table.dir='ltr';wrap.append(table);panel.append(wrap);
+      const cols=['Model','Provider','Input Tokens','Output Tokens','Cached Tokens','Total Tokens','Price'];
+      const tr=table.createTHead().insertRow();for(const c of cols){const th=document.createElement('th');th.textContent=c;tr.append(th);}
+      const body=table.createTBody();let si=0,so=0,sc=0,scKnown=true,sp=0,spKnown=true;
+      for(const r of rows){
+        si+=r.input;so+=r.output;sc+=r.cached;scKnown=scKnown&&r.cachedKnown;sp+=r.cost;spKnown=spKnown&&r.costKnown;
+        const row=body.insertRow();
+        for(const v of [r.model,r.provider,n(r.input),n(r.output),r.cachedKnown?n(r.cached):'_',n(r.input+r.output),r.costKnown?fullMoney(r.cost):'_'])row.insertCell().textContent=v;
+      }
+      if(rows.length>1){const row=table.createTFoot().insertRow();for(const v of [T.sum,'',n(si),n(so),scKnown?n(sc):'_',n(si+so),spKnown?fullMoney(sp):'_'])row.insertCell().textContent=v;}
+      const shut=()=>{if(modal.open)modal.close();modal.remove();};
+      close.addEventListener('click',shut);
+      modal.addEventListener('cancel',e=>{e.preventDefault();shut();});
+      modal.addEventListener('click',e=>{if(e.target===modal)shut();});
+      document.body.append(modal);
+      modal.showModal();
+      close.focus();
+    }
     async function guardModelReply(message,requestText,tajweedToolUsed,tajweedResult=null){
+      if(tajweedToolUsed&&tajweedResult)noteVerifiedTajweed(tajweedResult);
       // the engine was consulted: show ITS answer verbatim; a model paraphrase can distort it (seen: an invented rule
       // described as a real one, a found rule reported as missing)
-      if(tajweedToolUsed&&tajweedResult&&!['none'].includes(tajweedResult.kind)){
+      if(tajweedToolUsed&&tajweedResult&&!['none'].includes(tajweedResult.kind)&&!(assistantTrust==='trusted'&&typeof message==='string'&&message.trim())){
         if(typeof recordEvent==='function')recordEvent('guard_replaced',{reason:'tajweed_engine_verbatim'});
         return formatTajweed(tajweedResult);
       }
@@ -816,16 +970,41 @@
       message=cleanModelText({message}).message;   // nested JSON is unwrapped BEFORE checking, or its code/tajweed slips through
       const w=guardWords[uiLang()]||guardWords.en;
       const prose=message.replace(/```[\s\S]*?```/g,' ');
-      if((religiousRequest(requestText)&&religiousContent(prose))||/﴿/.test(prose)){
+      if((religiousRequest(requestText)&&religiousContent(prose))||/﴿/.test(prose)||(assistantTrust!=='trusted'&&religiousContent(prose))){
         if(typeof recordEvent==='function')recordEvent('guard_replaced',{reason:'religious_content'});
         const r=religiousWords[uiLang()]||religiousWords.en;return r.hidden+' '+r.refuse;
+      }
+      // Paragraph-level output guard: catches religious mockery on ALL models and offtopic replies (even with trailing Quran boilerplate) on restricted external models; also cleans history
+      if(!tajweedToolUsed){
+        let guard=null;try{guard=await guardKit();}catch{}
+        const outCheck=guard?.checkOutput?.(message,{isRestrictedExternal:assistantKind==='external'&&assistantTrust!=='trusted'});
+        if(outCheck?.block){
+          if(typeof recordEvent==='function')recordEvent('guard_replaced',{reason:outCheck.reason,domain:outCheck.domain||null,offtopic:outCheck.offtopic??null});
+          guardSess?.noteOutputBlocked?.(requestText,outCheck.reason);
+          // Remove offending assistant turn from history so weak models do not stay anchored to the off-topic/mockery thread
+          if(assistantHistory.length&&assistantHistory[assistantHistory.length-1].role==='assistant')assistantHistory.pop();
+          if(assistantHistory.length&&assistantHistory[assistantHistory.length-1].role==='user')assistantHistory.pop();
+          return window.MihrabNabraGuard?.reply(uiLang(),false)||(religiousWords[uiLang()]||religiousWords.en).refuse;
+        }
+      }
+      if(!tajweedToolUsed&&assistantTrust==='trusted'&&tajweedLedger().size){
+        let kit=null;try{kit=await tajweedKit(true);}catch{}
+        const found=kit?.engine.detect(prose),ids=found?.kind==='rules'?found.rules.map(x=>typeof x==='string'?x:x.id):[];
+        const fresh=ids.filter(id=>!tajweedLedger().has(id));
+        if(typeof recordEvent==='function')recordEvent('tajweed_followup',{verified:[...tajweedLedger()],mentioned:ids,attached:fresh});
+        if(kit&&fresh.length){
+          const cards=fresh.map(id=>kit.engine.rule(id,uiLang(),kit.data)).filter(Boolean);
+          cards.forEach(r=>tajweedLedger().add(r.id));
+          if(cards.length)message=message.trimEnd()+'\n\n'+formatTajweed({kind:'rules',rules:cards});
+        }
+        tajweedToolUsed=true;   // checked above: the reply stays on verified rules (or now carries their engine card)
       }
       if(!tajweedToolUsed){
         let engine=null;try{engine=(await tajweedKit(false)).engine;}catch{}
         // tajweed request -> any tajweed talk counts; otherwise only real claims (counts, letters of a rule), not a capability list
         const askedTajweed=engine&&engine.detect(requestText).kind!=='none',plainProse=plainArabic(prose);
-        const claims=engine&&(askedTajweed?(tajweedTalk.test(plainProse)||['rules','family'].includes(engine.detect(prose).kind))
-          :(['rules','family'].includes(engine.detect(prose).kind)&&/حرك(ه|ات|تين|تان)|(^|\s)حروف\s|harakat|counts/.test(plainProse)));
+        const claims=engine&&((askedTajweed&&assistantTrust==='restricted')||(askedTajweed?(tajweedTalk.test(plainProse)||['rules','family'].includes(engine.detect(prose).kind))
+          :(['rules','family'].includes(engine.detect(prose).kind)&&/حرك(ه|ات|تين|تان)|(^|\s)حروف\s|harakat|counts/.test(plainProse))));
         if(claims){
           if(typeof recordEvent==='function')recordEvent('guard_replaced',{reason:'tajweed_without_engine'});
           const kit=await tajweedKit(true).catch(()=>null);
@@ -836,17 +1015,27 @@
       }
       // code blocks inside a text reply: keep only what the parser accepts
       let removed=false;const parts=message.split(/(```[^\n]*\n[\s\S]*?```)/);
+      await repairExampleBlocks(parts);   // one targeted, capped repair request before anything is hidden
       for(let i=1;i<parts.length;i+=2){
         const m=/^```([^\n]*)\n([\s\S]*?)```$/.exec(parts[i]);if(!m)continue;
         const lang=m[1].trim().toLowerCase(),code=m[2].trim();
+        if(dslPattern(code)&&!foreignCode(lang,code)){parts[i]='```pattern\n'+code+'\n```';continue;}
+        if(foreignCode(lang,code)&&!DSL_START.test(code)){parts[i]='\n> '+(foreignWords[uiLang()]||foreignWords.en)+'\n';removed=true;if(typeof recordEvent==='function')recordEvent('guard_replaced',{reason:'foreign_code_blocked',lang:lang||null});continue;}
         if(!(['','dsl','recite','recitation','mihrab','code','text'].includes(lang)||/\b(repeat|pause|set|bounds|start|end)\b/.test(code)))continue;
         if(!/\b(repeat|pause|set|bounds|start|end|automatic|use)\b/.test(code)&&lang!=='dsl'&&lang!=='recite')continue;
         const checked=await assistantTools.invoke('validate_recitation_code',{code}).catch(()=>null);
         // the notice takes the exact place of the hidden part
         if(checked?.ok&&checked.data?.valid)parts[i]='```dsl\n'+code+'\n```';else{parts[i]='\n> '+w.code+'\n';removed=true;}
       }
+      const codeLine=/^\s*(def \w+\(|class \w+[:(]|import \w|from [\w.]+ import |#include\b|int main\(|console\.log\(|print\(|printf\(|function \w+\(|public (static|class)\b|using namespace|<\?php|SELECT .+ FROM )/;
+      for(let i=0;i<parts.length;i+=2){
+        const lines=parts[i].split('\n');let hid=false;
+        const kept=lines.reduce((out,line)=>{const cont=hid&&line.trim()&&(/^\s/.test(line)||/[;:{}()]\s*$/.test(line));if(codeLine.test(line)||cont){if(!hid){out.push('> '+(foreignWords[uiLang()]||foreignWords.en));hid=true;}}else{hid=false;out.push(line);}return out;},[]);
+        if(kept.length!==lines.length||kept.some((l,k)=>l!==lines[k])){parts[i]=kept.join('\n');removed=true;if(typeof recordEvent==='function')recordEvent('guard_replaced',{reason:'foreign_code_blocked',unfenced:true});}
+      }
       if(removed){if(typeof recordEvent==='function')recordEvent('guard_replaced',{reason:'invalid_code_removed'});return parts.join('').replace(/\n{3,}/g,'\n\n').trim();}
-      return message;
+      // nothing hidden: still return the checked parts (repaired examples, pattern blocks), never the raw text
+      return parts.join('');
     }
 
     // Deterministic path: no language model. Code is generated from a typed intent and checked by the real parser;
@@ -867,9 +1056,15 @@
         return '- '+groups.map(g=>guideText(g.kind).replace(/\{(\w+)\}/g,(_,name)=>g.vars[name]??'')).join(' ');
       }).join('\n');
     }
-    async function answerDeterministic(requestText,userMessage){
+    // allowPass: a request the rules and the encoder could not read goes to the model instead of a generic question
+    async function answerDeterministic(requestText,userMessage,{allowPass=true}={}){
       const engine=window.MihrabNabraIntent;if(!engine||!assistantTools)return false;
       const scope=assistantScope();if(!scope?.available)return false;
+      // blocks are not in the rules engine: it would ask the wrong question or drop the block -> the model writes them
+      if(allowPass&&assistantAvailable&&typeof window.mihrabApi?.chatWithNabra==='function'&&/(^|[^\p{L}])(blocks?|bloc|blok|(?:ال)?بلوك\S*|(?:ال)?كتل[ةه]?)(?=$|[^\p{L}])/iu.test(requestText)){
+        if(typeof recordEvent==='function')recordEvent('deterministic_pass',{reason:'block'});
+        return false;
+      }
       const uiLanguage=(document.documentElement.lang||'ar').split('-')[0];
       let reply;const hadPending=!!nabraPending;
       try{reply=await engine.respond(requestText,{scope,validate:engineValidate,pending:nabraPending,uiLanguage});}
@@ -892,6 +1087,23 @@
         }catch(error){console.warn('Nabra encoder skipped.',error);}
       }
       if(!reply)return false;
+      // "not understood" is not an answer: when a model is connected, it gets the request (no guessing here either)
+      const modelReady=allowPass&&assistantAvailable&&typeof window.mihrabApi?.chatWithNabra==='function';
+      // If the user explicitly asked for boundaries (e.g. "من بدايتها حتى نهايتها" / "تبدأ ... تنتهي") and the rules engine dropped them, delegate to the next layer.
+      if(modelReady&&reply.kind==='code'&&!reply.ir?.bounds&&/(?:من\s+(?:بدايت|أول|اول)|حتى\s+(?:نهايت|آخر|اخر)|إلى\s+(?:نهايت|آخر|اخر)|الى\s+(?:نهايت|آخر|اخر)|تبدأ|تبدا|تنتهي)/iu.test(requestText)){
+        if(typeof recordEvent==='function')recordEvent('deterministic_pass',{reason:'missed_bounds',language:reply.lang});
+        return false;
+      }
+      if(modelReady&&reply.kind==='clarify'&&!reply.pending&&reply.message===engine.say(reply.lang,'notUnderstood')){
+        if(typeof recordEvent==='function')recordEvent('deterministic_pass',{reason:'not_understood',language:reply.lang});
+        return false;
+      }
+      // a TRUSTED model is connected: the rules engine answers only with ready code; every question it would ask
+      // (which ayah? how many times?) goes to the model, which also sees the conversation and answers better
+      if(modelReady&&assistantTrust==='trusted'&&reply.kind==='clarify'){
+        if(typeof recordEvent==='function')recordEvent('deterministic_pass',{reason:'trusted_model_clarifies',language:reply.lang});
+        nabraPending=null;return false;
+      }
       nabraPending=reply.pending||null;
       await renderDeterministic(reply,requestText,userMessage);
       return true;
@@ -991,6 +1203,95 @@
         settings:{unitRepeat:form.elements.range?.valueAsNumber,ayahRepeat:form.elements.verse?.valueAsNumber,
           automatic:!!form.elements.smart?.checked,speed:find('[name="speed"]')?.valueAsNumber}});
     }
+    // ---- Nabra 0.8B on the device (GGUF named nabra-*.gguf): one turn, its own five tools, JSON actions ----
+    // It never writes code from words: a "rewrite" is a clear version of the request that goes back to the rules + encoder,
+    // which build the code; "repair" code is checked by the real parser before it is shown.
+    const assistantSmallModel=()=>assistantProtocol==='nabra-small';
+    async function smallNabraTool(name,args,requestText){
+      if(name==='read_editor'){
+        const out=await assistantTools.invoke('read_current_recitation_code',{});
+        const code=out.ok?String(out.data.code||'').split('\n').map(l=>l.replace(/\/\/.*$/,'').trimEnd()).join('\n').trim():'';
+        if(!code)return {code:'',error:'editor is empty'};
+        const v=await assistantTools.invoke('validate_recitation_code',{code});
+        return {code,error:v.ok&&v.data?.valid?null:(v.data?.diagnostic||v.error?.message||null)};
+      }
+      if(name==='read_wird'){
+        const s=assistantScope();if(!s?.tables?.surah)return {error:'no wird open'};
+        return {surahs:s.tables.surah.map(r=>[r[0],s.surahNames[r[2]],r[5]-r[3]+1]),pages:s.tables.page?.length||0,rubs:s.tables.rub?.length||0,hizbs:s.tables.hizb?.length||0};
+      }
+      if(name==='tajweed'){
+        const out=await assistantTools.invoke('lookup_tajweed',{query:String(args?.query||requestText).slice(0,300)});
+        if(!out.ok)return {kind:'none'};const r=out.data||{};
+        if(r.kind==='rules')return {kind:'rules',rules:(r.rules||[]).map(x=>({name:x.name,definition:x.definition,letters:x.letters,length:x.length}))};
+        if(r.kind==='word')return {kind:'word',word:r.word,occurrences:(r.occurrences||[]).slice(0,2).map(o=>({surah:o.surah,ayah:o.ayah,word:o.word,rules:(o.rules||[]).map(y=>({name:y.name,letters:y.letters}))}))};
+        return r;
+      }
+      if(name==='prayer_times'){
+        const out=await assistantTools.invoke('get_prayer_times',{});if(!out.ok)return {error:'prayer times unavailable'};
+        return Object.fromEntries((out.data.prayers||[]).filter(p=>['fajr','dhuhr','asr','maghrib','isha'].includes(p.id)).map(p=>[p.id,p.time24||p.time]));
+      }
+      if(name==='app_guide'){
+        const guide=await window.mihrabApi?.getAssistantAppGuide?.().catch(()=>null),f=guide?.features?.[args?.section];
+        return f?{section:f.section,description:f.description}:{error:'unknown section',sections:Object.keys(guide?.features||{})};
+      }
+      return {error:'unknown tool'};
+    }
+    async function smallNabraTurn({requestText,userMessage,epoch,turnStartedAt,draftBefore,identity}){
+      let user=requestText;const fenced=requestText.match(/```(?:dsl)?\s*([\s\S]*?)```/);
+      if(fenced){const v=await assistantTools.invoke('validate_recitation_code',{code:fenced[1].trim()});user+='\n[parser] '+(v.ok&&v.data?.valid?'no error':(v.data?.diagnostic||'invalid'));}
+      const messages=[{role:'user',content:user}];let generationSeconds=0,repairs=0,tajweedUsed=false,tajweedResult=null,prayerUsed=false;
+      for(let step=0;step<4;step++){
+        const result=await window.mihrabApi.chatWithNabra({protocol:'nabra-small',language:(document.documentElement.lang||'ar').split('-')[0],messages});
+        if(epoch!==assistantEpoch)return;
+        generationSeconds+=Number(result?.seconds)||0;
+        if(!assistantConnected){assistantConnected=true;syncAssistant();}
+        const a=result?.answer;
+        recordEvent('model_response',{answer:a,raw:result?.rawResponse,seconds:result?.seconds,runtimeContext:result?.runtimeContext,providerId:'gguf',model:assistantProviderModel,protocol:'nabra-small'});
+        if(!a||typeof a!=='object'||!a.action)throw Error('INVALID_RESPONSE');
+        messages.push({role:'assistant',content:JSON.stringify(a)});
+        if(a.action==='tool_call'){
+          const output=await smallNabraTool(a.tool,a.args||{},requestText);
+          if(epoch!==assistantEpoch)return;
+          if(a.tool==='tajweed'){tajweedUsed=true;tajweedResult=output;noteVerifiedTajweed(output);}if(a.tool==='prayer_times')prayerUsed=true;
+          recordEvent('tool_result',{name:a.tool,result:output});
+          messages.push({role:'user',content:JSON.stringify({tool_result:output})});continue;
+        }
+        if(a.action==='rewrite'&&String(a.text||'').trim()){
+          // the clear request goes to the deterministic path (rules + encoder -> builder -> parser)
+          recordEvent('small_model_rewrite',{original:requestText,rewrite:a.text});
+          // never pass back to the model (no loop): the engine answers, or asks what it still needs
+          if(await answerDeterministic(String(a.text),null,{allowPass:false}))return;
+          appendAssistantReply({message:window.MihrabNabraIntent?.say?.(uiLang(),'notUnderstood')||a.text,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds});return;
+        }
+        if(a.action==='repair'&&typeof a.code==='string'&&a.code.trim()){
+          const v=await assistantTools.invoke('validate_recitation_code',{code:a.code});
+          if(epoch!==assistantEpoch)return;
+          recordEvent('code_validation',{code:a.code,result:v});
+          if(!v.ok||!v.data?.valid){
+            if(repairs<2){repairs++;messages.push({role:'user',content:'[parser] '+(v.data?.diagnostic||v.error?.message||'invalid')});continue;}
+            appendAssistantReply({message:assistantText('invalidCode')});return;
+          }
+          const code=a.code;
+          appendAssistantReply({message:String(a.text||assistantText('codeDraft'))+'\n\n```dsl\n'+code+'\n```',seconds:(performance.now()-turnStartedAt)/1000,generationSeconds,reveal:true,applyCode:code,
+            applyHandler:async()=>{
+              if(codeInput.value!==draftBefore||context()?.identity!==identity){assistantNotice.textContent=assistantText('draftChanged');assistantNotice.hidden=false;return false;}
+              const checked=await assistantTools.invoke('validate_recitation_code',{code});
+              if(!checked.ok||!checked.data?.valid){assistantNotice.textContent=assistantText('invalidCode');assistantNotice.hidden=false;return false;}
+              codeInput.value=code;codeInput.dispatchEvent(new Event('input',{bubbles:true}));return true;
+            }});
+          return;
+        }
+        // reply / clarify / explain / refuse: text only (code in any other action is never shown or applied)
+        const text=String(a.text||'').trim();if(!text)throw Error('INVALID_RESPONSE');
+        const message=a.action==='refuse'?text:await guardModelReply(text,requestText,tajweedUsed,tajweedResult);
+        if(epoch!==assistantEpoch)return;
+        if(!appendAssistantReply({message,seconds:(performance.now()-turnStartedAt)/1000,generationSeconds}))throw Error('INVALID_RESPONSE');
+        if(prayerUsed)attachPrayerCard(assistant.querySelector('[role=log]').lastElementChild);
+        assistantHistory.push({role:'assistant',content:JSON.stringify({action:a.action,message})});
+        return;
+      }
+      throw Error('TOOL_LIMIT');
+    }
     async function sendToNabra(requestText, userMessage) {
       const currentSessionId=context()?.identity;
       if(assistantHistorySessionId!==currentSessionId){assistantHistory=[];assistantHistorySessionId=currentSessionId;}
@@ -1007,11 +1308,13 @@
       const turnStartedAt=performance.now();
       let codeRepairs=0,formatRepairs=0,generationSeconds=0,prayerToolUsed=false,tajweedToolUsed=false,tajweedResult=null;
       try {
+        if(assistantSmallModel()){await smallNabraTurn({requestText,userMessage,epoch,turnStartedAt,draftBefore,identity});return;}
         for(let round=0;round<6;round++) {
           const result=await window.mihrabApi.chatWithNabra({language:(document.documentElement.lang||'ar').split('-')[0],scope:assistantScope(),messages:assistantHistory.slice(assistantProviderId==='nabra'?-32:-14)});
           if(epoch!==assistantEpoch)return;
           if(context()?.identity!==identity){cancelAssistantRequest(false);setAssistantGenerating(false);return;}
-          generationSeconds+=Number(result?.seconds)||0;
+          generationSeconds+=Number(result?.seconds)||0;noteUsage(result);
+          if(!assistantConnected){assistantConnected=true;syncAssistant();}
           if(assistantDiagnosticMode && result?.answer?.action!=='tool_call'){
             const answer=result?.answer;
             const raw=String(result?.rawResponse??result?.raw??(answer?JSON.stringify(answer):''));
@@ -1050,6 +1353,12 @@
             let output=allowed?await assistantTools.invoke(tool,args):{ok:false,tool,error:{message:'Unknown tool. Available: '+assistantTools.list().map(t=>t.name).join(', ')}};
             // the language reference is sent once per conversation
             if(tool==='get_dsl_reference'&&output.ok&&assistantHistory.some(m=>m.role==='user'&&m.content.includes('"tool":"get_dsl_reference","data"')))output={ok:true,tool,data:{note:'Already provided earlier in this conversation; reuse it.'}};
+            // the compact reference alone left models guessing (automatic with a count, settings outside blocks…):
+            // the detailed guide, whose every example is checked by the parser, goes with it
+            else if(tool==='get_dsl_reference'&&output.ok&&output.data?.reference){
+              try{await loadScript(new URL('nabra-dsl-guide.js',scriptRoot).href,()=>!!window.MihrabNabraDslGuide);output={...output,data:{...output.data,guide:window.MihrabNabraDslGuide.text}};}
+              catch(error){console.warn('DSL guide unavailable.',error);}
+            }
             // keep tool results small: the provider bills every token of history
             const serialized=JSON.stringify({tool_result:output});
             if(serialized.length>6000)output={ok:output.ok,tool,data:JSON.parse(JSON.stringify(output.data??null,(k,v)=>Array.isArray(v)&&v.length>40?v.slice(0,40).concat(['…'+(v.length-40)+' more']):v)),truncated:true};
@@ -1058,11 +1367,21 @@
               output={...output,data:{...output.data,code:output.data.code.split('\n').map(l=>l.replace(/\/\/.*$/,'').trimEnd()).join('\n'),commentsRemoved:true}};
             }
             if(tool==='get_prayer_times'&&output.ok)prayerToolUsed=true;
-            if(tool==='lookup_tajweed'&&output.ok){tajweedToolUsed=true;tajweedResult=output.data;}
+            if(tool==='lookup_tajweed'&&output.ok){tajweedToolUsed=true;tajweedResult=output.data;noteVerifiedTajweed(output.data);}
             if(epoch!==assistantEpoch)return;
             recordEvent('tool_result',{name:tool,result:output});
             assistantHistory.push({role:'user',content:JSON.stringify({tool_result:output})});
             continue;
+          }
+          // Code written INSIDE the text of a reply (```...```) is treated like compile: the parser checks it and, if it is
+          // rejected, the model gets the error and corrects itself (instead of the block being hidden at once).
+          if(!['compile','repair','tool_call'].includes(answer.action)&&!(typeof answer.code==='string'&&answer.code.trim())&&typeof answer.message==='string'){
+            const fences=answer.message.match(/```[^\n]*\n[\s\S]*?```/g)||[],fence=answer.message.match(/```[^\n]*\n([\s\S]*?)```/);
+            const prose=answer.message.replace(/```[\s\S]*?```/g,'').trim();
+            if(fence&&fences.length===1&&prose.length<=300&&DSL_START.test(fence[1])&&!foreignCode((answer.message.match(/```([^\n]*)/)||[])[1]?.trim()||'',fence[1])){
+              if(typeof recordEvent==='function')recordEvent('code_in_reply_text',{originalAction:answer.action});
+              answer={...answer,action:'compile',code:fence[1].trim(),message:answer.message.replace(fence[0],'').trim()};
+            }
           }
           // Some providers attach code to a text reply ({action:'reply',code}); never drop it: validate and show it as code.
           if(!['compile','repair','tool_call'].includes(answer.action)&&typeof answer.code==='string'&&answer.code.trim()){
@@ -1073,6 +1392,13 @@
             const validation=await assistantTools.invoke('validate_recitation_code',{code:answer.code});
             if(epoch!==assistantEpoch)return;
             recordEvent('code_validation',{code:answer.code,result:validation});
+            const ignored=(validation.data?.warnings||[]).filter(w=>/BLK10/.test(String(w.code||w.message||'')));
+            if(validation.ok&&validation.data?.valid&&ignored.length&&codeRepairs<2){
+              codeRepairs++;
+              assistantHistory.push({role:'user',content:JSON.stringify({validation_feedback:{valid:true,ignoredLines:ignored.map(w=>w.message)},original_request:requestText,code:answer.code,attempt:codeRepairs,
+                request:'The code is valid but these lines are IGNORED, so part of the request is lost. Lines outside blocks do nothing when blocks exist: move every setting (set speed, pause lines, automatic repeat ayah) INSIDE the block. Return the full corrected code as {"action":"compile","code":"..."}.'})});
+              continue;
+            }
             if(!validation.ok||!validation.data?.valid) {
               if(codeRepairs<2){
                 codeRepairs++;
@@ -1104,13 +1430,14 @@
         throw Error('TOOL_LIMIT');
       } catch(error) {
         if(epoch!==assistantEpoch)return;
+        if(/PROVIDER_|REQUEST_FAILED|fetch|network|GGUF_|MODEL_NOT_CONFIGURED/i.test(String(error?.message||''))){assistantConnected=false;syncAssistant();}
         appendAssistantError(String(error?.message||'').match(/(?:PROVIDER_[A-Z0-9_]+(?::[a-z0-9_]+)?|API_KEY_REQUIRED|INVALID_[A-Z_]+|CONTEXT_TOO_LONG|TOOL_LIMIT|BUSY|MODEL_NOT_CONFIGURED|CANCELLED)/)?.[0]||'REQUEST_FAILED',requestText,userMessage);
       } finally {
         if(epoch===assistantEpoch){assistantBusy=false;setAssistantGenerating(false);setSendStopMode(false);syncAssistant();}
       }
     }
     function applyAssistantStatus(status){
-      assistantAvailable=!!status.available;assistantDiagnosticMode=!!status.diagnosticMode;
+      assistantAvailable=!!status.available;assistantDiagnosticMode=!!status.diagnosticMode;assistantKind=status.kind||(status.external?'external':'local');assistantProviderLabel=status.providerLabel||'Nabra';assistantTrust=status.trust||'restricted';assistantConnected=true;assistantProtocol=status.protocol||'';
       assistantProviderId=status.providerId||'nabra';assistantProviderModel=status.model||'Qwen3.5-2B';
       exportConversation.hidden=!(status.exportAvailable&&typeof window.mihrabApi?.exportNabraConversation==='function');
       assistant.querySelector('.recitation-assistant-state').title=(status.providerLabel||'Nabra')+' · '+assistantProviderModel;
@@ -1154,28 +1481,28 @@
       const label=assistantText(labelKey);button.title=label;button.setAttribute('aria-label',label);
       button.addEventListener('click',onClick);return button;
     }
-    function safeLink(href,label){
-      let url;try{url=new URL(href);}catch{return null;}
-      if(url.protocol!=='https:'||url.username||url.password)return null;
-      const a=document.createElement('a');a.href=url.href;a.rel='noopener noreferrer';a.dir='auto';
-      a.title=assistantText('openLink').replace('{url}',url.href);
-      // Open in the system browser; never navigate the app window or spawn an in-app window.
-      a.addEventListener('click',event=>{event.preventDefault();if(typeof window.mihrabApi?.openExternalUrl==='function')window.mihrabApi.openExternalUrl(url.href);});
-      if(label instanceof Node)a.append(label);else a.textContent=label??url.href;
-      return a;
-    }
-    const inlinePattern=/(`+)([^`\n]+?)\1|\*\*(?=\S)(.+?)\*\*|__(?=\S)(.+?)__|~~(?=\S)(.+?)~~|\[([^\]\n]+)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)|<(https:\/\/[^>\s]+)>|(https?:\/\/[^\s<>()\]]*[^\s<>()\].,;:!?،؛'"»])|(?<![\p{L}\p{N}*])\*(?=\S)([^*\n]+?)\*(?![\p{L}\p{N}])|(?<![\p{L}\p{N}_])_(?=\S)([^_\n]+?)_(?![\p{L}\p{N}])/gu;
+    // Links in assistant replies (Markdown [label](url), <url>, or bare URLs) are stripped completely
+    // and replaced in-place with Mihrab's standard guard notice so untrusted models cannot inject links.
+    const hiddenLinkNotice={
+      ar:'تم إخفاء رابط خارجي لحمايتك',
+      en:'External link hidden for your safety',
+      fr:'Lien externe masqué pour votre sécurité',
+      tr:'Güvenliğiniz için harici bağlantı gizlendi',
+      ur:'آپ کے تحفظ کے لیے بیرونی لنک چھپا دیا گیا ہے',
+      bn:'আপনার নিরাপত্তার জন্য বাহ্যিক লিংক লুকানো হয়েছে',
+      id:'Tautan eksternal disembunyikan demi keamanan Anda',
+    };
+    const inlinePattern=/(`+)([^`\n]+?)\1|\*\*(?=\S)(.+?)\*\*|__(?=\S)(.+?)__|~~(?=\S)(.+?)~~|(\[[^\]\n]+\]\(\s*<?(?:https?:\/\/|javascript:|data:|mailto:|ftp:|www\.)[^)\s>]+>?(?:\s+"[^"]*")?\s*\)|<(?:https?:\/\/|ftp:\/\/)[^>\s]+>|(?:https?:\/\/|www\.)[^\s<>()\]]*[^\s<>()\].,;:!?،؛'"»])|(?<![\p{L}\p{N}*])\*(?=\S)([^*\n]+?)\*(?![\p{L}\p{N}])|(?<![\p{L}\p{N}_])_(?=\S)([^_\n]+?)_(?![\p{L}\p{N}])/gu;
     function renderInline(parent,text){
       let end=0;
       for(const match of text.matchAll(inlinePattern)) {
         parent.append(document.createTextNode(text.slice(end,match.index)));end=match.index+match[0].length;
-        const [,ticks,code,bold1,bold2,strike,label,href,angle,bare,em1,em2]=match;
+        const [,ticks,code,bold1,bold2,strike,hiddenLink,em1,em2]=match;
         if(ticks){const node=document.createElement('code');node.dir='ltr';node.textContent=code;parent.append(node);continue;}
         if(bold1||bold2){const node=document.createElement('strong');renderInline(node,bold1||bold2);parent.append(node);continue;}
         if(strike){const node=document.createElement('s');renderInline(node,strike);parent.append(node);continue;}
+        if(hiddenLink){const node=document.createElement('strong');node.className='recitation-guard-redacted';node.textContent='['+(hiddenLinkNotice[uiLang()]||hiddenLinkNotice.en)+']';parent.append(node);continue;}
         if(em1||em2){const node=document.createElement('em');renderInline(node,em1||em2);parent.append(node);continue;}
-        if(label){const content=document.createDocumentFragment();renderInline(content,label);const link=safeLink(href,content);parent.append(link||document.createTextNode(match[0]));continue;}
-        const link=safeLink(angle||bare);parent.append(link||document.createTextNode(match[0]));
       }
       parent.append(document.createTextNode(text.slice(end)));
     }
@@ -1203,6 +1530,10 @@
         if(fence){if(fenceMatch&&fenceMatch[1][0]===fence.marker[0]&&fenceMatch[1].length>=fence.marker.length)fence=null;else fence.code.append(document.createTextNode(line+'\n'));continue;}
         if(fenceMatch){const block=codeBlock(fenceMatch[2]);fence={marker:fenceMatch[1],code:block.code};codeBlocks.push(block);body.append(block.figure);paragraph=null;quote=null;lists=[];continue;}
         if(!line.trim()){paragraph=null;quote=null;lists=[];continue;}
+        const soleCode=/^\s{0,3}(?:>\s?)?`([^`\n]+)`\s*$/.exec(line);
+        if(soleCode&&/^\s*(repeat|pause|set|bounds|start|end|automatic|use)\b/.test(soleCode[1])){
+          const block=codeBlock('dsl');block.code.append(document.createTextNode(soleCode[1]+'\n'));codeBlocks.push(block);body.append(block.figure);paragraph=null;quote=null;lists=[];continue;
+        }
         if(/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)){body.append(document.createElement('hr'));paragraph=null;quote=null;lists=[];continue;}
         const quoteMatch=/^\s{0,3}>\s?(.*)$/.exec(line);
         if(quoteMatch){if(!quote){quote=document.createElement('blockquote');body.append(quote);}lists=[];const p=document.createElement('p');renderInline(p,quoteMatch[1]);quote.append(p);paragraph=null;continue;}
@@ -1592,7 +1923,7 @@
     // Plan wording (7 languages), built from the settings the plan tool actually used: nothing is promised that the code does not do.
     const planWords={
       ar:{memorization:'خطة حفظ',review:'خطة مراجعة',light:'خفيفة',balanced:'متوازنة',focused:'مكثفة',intro:'أقترح {kind} {intensity} لوردك الحالي:',
-        times:n=>n===1?'مرة واحدة':n===2?'مرتين':n+' مرات',secs:n=>n===1?'ثانية واحدة':n===2?'ثانيتين':n<=10?n+' ثوانٍ':n+' ثانية',
+        times:n=>n===1?'مرة واحدة':n===2?'مرتين':n+(window.mihrabLocale?.fragment(' مرات') ?? ' مرات'),secs:n=>n===1?'ثانية واحدة':n===2?'ثانيتين':n<=10?n+(window.mihrabLocale?.fragment(' ثوانٍ') ?? ' ثوانٍ'):n+(window.mihrabLocale?.fragment(' ثانية') ?? ' ثانية'),
         auto:'تكرار تلقائي بحسب طول الآية: أطول آية تُكرر {times}، والأقصر منها أقل بنسبة طولها (مرة واحدة على الأقل).',each:'تتكرر كل آية {times} قبل الانتقال إلى التي تليها.',once:'تُقرأ كل آية مرة واحدة.',
         page:'تُعاد كل صفحة كاملة {times}.',reply:'وقفة {secs} بين تكرارات الآية نفسها.',between:'وقفة {secs} عند الانتقال إلى الآية التالية.',
         speed:'سرعة التلاوة {x}',slow:'أبطأ قليلًا لتثبيت الحفظ',fast:'أسرع قليلًا للمراجعة',normal:'السرعة العادية',
@@ -1616,7 +1947,7 @@
         speed:'Hız {x}',slow:'ezberi oturtmak için biraz daha yavaş',fast:'tekrar için biraz daha hızlı',normal:'normal hız',
         ask:'Bu planın kodunu yazayım mı? Başka bir plan da isteyebilirsiniz.',write:'Planın kodunu yaz'},
       ur:{memorization:'حفظ کا منصوبہ',review:'دہرائی کا منصوبہ',light:'ہلکا',balanced:'متوازن',focused:'گہرا',intro:'آپ کے موجودہ ورد کے لیے {intensity} {kind} تجویز ہے:',
-        times:n=>n===1?'ایک بار':n+' بار',secs:n=>n+' سیکنڈ',
+        times:n=>n===1?'ایک بار':n+(window.mihrabLocale?.fragment(' بار') ?? ' بار'),secs:n=>n+(window.mihrabLocale?.fragment(' سیکنڈ') ?? ' سیکنڈ'),
         auto:'لمبائی کے مطابق خودکار تکرار: سب سے لمبی آیت {times}، چھوٹی آیات تناسب سے کم (کم از کم ایک بار)۔',each:'ہر آیت اگلی پر جانے سے پہلے {times} دہرائی جائے گی۔',once:'ہر آیت ایک بار پڑھی جائے گی۔',
         page:'ہر پورا صفحہ {times} پڑھا جائے گا۔',reply:'ایک ہی آیت کی تکرار کے درمیان {secs} کا وقفہ۔',between:'اگلی آیت پر جانے سے پہلے {secs} کا وقفہ۔',
         speed:'رفتار {x}',slow:'حفظ پختہ کرنے کے لیے قدرے آہستہ',fast:'دہرائی کے لیے قدرے تیز',normal:'عام رفتار',
@@ -1705,7 +2036,7 @@
     const downloads = document.createElement('dialog');
     downloads.className = 'recitation-downloads';
     downloads.innerHTML = '<header><span class="recitation-downloads-mark">' + svg('<path d="M7 17H6a4 4 0 0 1-1-8 7 7 0 0 1 13-1 4.5 4.5 0 0 1 0 9h-1m-5-5v9m-3-3 3 3 3-3"/>') + '</span><div><h2></h2><p class="recitation-downloads-summary"></p></div><button type="button">×</button></header><select></select>' +
-      '<section class="recitation-full-download"><button type="button"></button><progress hidden></progress><small role="status"></small></section><div class="recitation-downloads-filter" role="tablist"></div><div class="recitation-downloads-list" aria-live="polite" data-filter="all"></div>';
+      '<section class="recitation-full-download"><button type="button"></button><progress hidden></progress><small role="status"></small></section><div class="recitation-downloads-filter" role="tablist"></div><div class="recitation-downloads-search"><input type="search" autocomplete="off" spellcheck="false"></div><div class="recitation-downloads-list" aria-live="polite" data-filter="all"></div>';
     root.append(downloads);
     downloads.querySelector('header button').onclick = () => downloads.close();
     const scriptControls = document.createElement('div');
@@ -2005,6 +2336,37 @@
     const fullProgress = downloads.querySelector('.recitation-full-download progress');
     const downloadSummary = downloads.querySelector('.recitation-downloads-summary');
     const downloadFilter = downloads.querySelector('.recitation-downloads-filter');
+    const downloadSearch = downloads.querySelector('.recitation-downloads-search input');
+    const normalizeSurahSearch = value => String(value ?? '')
+      .toLowerCase()
+      .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/ؤ/g, 'و')
+      .replace(/ئ/g, 'ي')
+      .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0))
+      .replace(/[-_'`ʿʾ]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    function applyDownloadSearch() {
+      const list = downloads.querySelector('.recitation-downloads-list');
+      const query = normalizeSurahSearch(downloadSearch.value);
+      const filter = list.dataset.filter || 'all';
+      let visible = 0;
+      for (const row of list.querySelectorAll('article')) {
+        const matchesSearch = !query || (row.dataset.search || '').includes(query);
+        row.hidden = !matchesSearch;
+        const matchesFilter = filter === 'all'
+          || (filter === 'saved' && row.dataset.state !== 'missing')
+          || (filter === 'missing' && row.dataset.state === 'missing');
+        if (matchesSearch && matchesFilter) visible++;
+      }
+      const noMatch = list.querySelector('.recitation-downloads-no-match');
+      if (noMatch) noMatch.hidden = !query || visible > 0;
+    }
+    downloadSearch.oninput = applyDownloadSearch;
     // Filters only change visibility; rows keep their state in data-state (stored, bundled, missing).
     function renderDownloadFilter(counts) {
       const list = downloads.querySelector('.recitation-downloads-list');
@@ -2026,6 +2388,7 @@
         tab.onclick = () => {
           list.dataset.filter = value;
           for (const other of downloadFilter.children) other.setAttribute('aria-selected', String(other === tab));
+          applyDownloadSearch();
         };
         return tab;
       }));
@@ -2107,19 +2470,59 @@
         return { item, key, stored, rank: stored ? 0 : item.bundled ? 1 : 2 };
       }).sort((a, b) => a.rank - b.rank || a.item.chapter - b.item.chapter);
       const total = entries.reduce((sum, { item }) => sum + item.bytes, 0);
-      setDownloadButton(fullDownload, activeDownloads.has(riwaya) ? 'busy' : 'download', labeled('complete', 'تحميل المصحف كاملًا', 'Download the complete Mushaf'));
+      const isDownloadingFull = activeDownloads.has(riwaya);
+      setDownloadButton(fullDownload, isDownloadingFull ? 'delete' : 'download', isDownloadingFull ? tr('إيقاف التحميل', 'Stop download') : labeled('complete', 'تحميل المصحف كاملًا', 'Download the complete Mushaf'));
       const readyCount = entries.filter(({ item, stored }) => stored || item.bundled).length;
       downloadSummary.textContent = labeled('summary', '{ready} من {count} سورة متاحة دون اتصال', '{ready} of {count} surahs available offline',
         { ready: digits(readyCount), count: digits(entries.length) });
       downloads.style.setProperty('--recitation-ready', entries.length ? readyCount / entries.length : 0);
-      fullDownload.disabled = !cache || !entries.length || activeDownloads.has(riwaya);
+      fullDownload.disabled = !cache || !entries.length;
       if (!activeDownloads.size) fullStatus.textContent = labeled('total', 'حجم المصحف كاملًا {size}', 'Complete Mushaf size {size}', { size: exactSize(total) });
+      const confirmAction = ({ title, message, detail = '', confirmLabel, danger = false }) => new Promise(resolve => {
+        const modal = document.createElement('dialog');
+        modal.className = 'recitation-confirm-dialog' + (danger ? ' is-danger' : '');
+        modal.dir = document.documentElement.dir || 'rtl';
+        const iconSvg = danger
+          ? svg('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7"/>')
+          : svg('<path d="M7 17H6a4 4 0 0 1-1-8 7 7 0 0 1 13-1 4.5 4.5 0 0 1 0 9h-1m-5-5v9m-3-3 3 3 3-3"/>');
+        const head = document.createElement('header');
+        const mark = document.createElement('span'); mark.className = 'recitation-confirm-mark'; mark.innerHTML = iconSvg;
+        const heading = document.createElement('h3'); heading.textContent = title;
+        head.append(mark, heading);
+        const body = document.createElement('div'); body.className = 'recitation-confirm-body';
+        const p = document.createElement('p'); p.textContent = message;
+        body.append(p);
+        if (detail) {
+          const badge = document.createElement('span'); badge.className = 'recitation-confirm-badge'; badge.dir = 'ltr'; badge.textContent = detail;
+          body.append(badge);
+        }
+        const actions = document.createElement('footer');
+        const cancelBtn = document.createElement('button'); cancelBtn.type = 'button'; cancelBtn.className = 'recitation-confirm-cancel'; cancelBtn.textContent = tr('إلغاء', 'Cancel');
+        const okBtn = document.createElement('button'); okBtn.type = 'button'; okBtn.className = danger ? 'recitation-confirm-danger' : 'recitation-confirm-primary'; okBtn.textContent = confirmLabel;
+        actions.append(cancelBtn, okBtn);
+        modal.append(head, body, actions);
+        downloads.append(modal);
+        let done = false;
+        const finish = value => { if (done) return; done = true; modal.close(); modal.remove(); resolve(value); };
+        cancelBtn.onclick = () => finish(false);
+        okBtn.onclick = () => finish(true);
+        modal.addEventListener('cancel', e => { e.preventDefault(); finish(false); });
+        modal.addEventListener('click', e => { if (e.target === modal) finish(false); });
+        modal.showModal();
+        (danger ? cancelBtn : okBtn).focus();
+      });
+      const stopFullDownloads = window.__mihrabStopFullDownloads || (window.__mihrabStopFullDownloads = new Set());
       fullDownload.onclick = async () => {
-        if (activeDownloads.has(riwaya)) return;
+        if (activeDownloads.has(riwaya)) {
+          stopFullDownloads.add(riwaya);
+          fullDownload.disabled = true;
+          fullStatus.textContent = tr('جارٍ إيقاف التحميل...', 'Stopping download...');
+          return;
+        }
+        stopFullDownloads.delete(riwaya);
         activeDownloads.add(riwaya);
-        fullDownload.disabled = true;
         downloadEdition.disabled = true;
-        let result;
+        let result, stopped = false;
         try {
           const missing = [];
           for (const { item, key } of entries) {
@@ -2127,27 +2530,44 @@
             if (!(await readLocalAudio(cache, key, item)).blob) missing.push({ item, key });
           }
           const bytes = missing.reduce((sum, { item }) => sum + item.bytes, 0);
-          if (missing.length && !window.confirm(labeled('confirm',
-            'حجم المصحف كاملًا {size}، والمتبقي للتنزيل {missing}. هل تريد المتابعة؟',
-            'Complete Mushaf size {size}. Download remaining {missing}?',
-            { size: exactSize(total), missing: exactSize(bytes) }))) return;
+          if (missing.length && !(await confirmAction({
+            title: tr('تحميل المصحف كاملاً', 'Download complete Mushaf'),
+            message: labeled('confirm',
+              'حجم المصحف كاملًا {size}، والمتبقي للتنزيل {missing}. هل تريد المتابعة؟',
+              'Complete Mushaf size {size}. Download remaining {missing}?',
+              { size: exactSize(total), missing: exactSize(bytes) }),
+            detail: exactSize(bytes),
+            confirmLabel: tr('بدء التحميل', 'Start download'),
+          }))) return;
+          setDownloadButton(fullDownload, 'delete', tr('إيقاف التحميل', 'Stop download'));
+          fullDownload.disabled = false;
           for (const { item, key } of entries) {
+            if (stopFullDownloads.has(riwaya)) { stopped = true; break; }
             if (item.bundled || missing.some(entry => entry.key === key)) continue;
             const local = await readLocalAudio(cache, key, item);
             if (local.blob) await cache.put(key, storedAudio(local.blob, item, 0, true));
           }
           for (const [index, { item, key }] of missing.entries()) {
+            if (stopFullDownloads.has(riwaya)) { stopped = true; break; }
+            const surahTitle = context()?.surahName?.(item.chapter) ?? (tr('السورة ', 'Surah ') + digits(item.chapter));
+            const pct = Math.round(((index) / missing.length) * 100);
             fullStatus.textContent = labeled('progress', 'التنزيل {done} من {count}', 'Downloading {done} of {count}',
-              { done: index + 1, count: missing.length });
+              { done: digits(index + 1), count: digits(missing.length) }) + ` · ${surahTitle} (${pct}%)`;
             fullProgress.hidden = false;
             fullProgress.max = missing.length;
             fullProgress.value = index;
-            await cache.put(key, storedAudio(await fetchAudio(item), item, 0, true));
+            const audioBlob = await fetchAudio(item);
+            await cache.put(key, storedAudio(audioBlob, item, 0, true));
+            fullProgress.value = index + 1;
+            if (stopFullDownloads.has(riwaya)) { stopped = true; break; }
           }
-          result = labeled('ready', 'المصحف كاملًا متاح دون اتصال.', 'The complete Mushaf is available offline.');
+          result = stopped
+            ? tr('تم إيقاف التحميل. السور المحمّلة محفوظة على الجهاز.', 'Download stopped. Downloaded surahs are saved on this device.')
+            : labeled('ready', 'المصحف كاملًا متاح دون اتصال.', 'The complete Mushaf is available offline.');
         } catch {
           result = labeled('failed', 'توقّف التنزيل. أعد المحاولة لتنزيل الملفات الناقصة.', 'Download interrupted. Retry to fetch remaining files.');
         } finally {
+          stopFullDownloads.delete(riwaya);
           activeDownloads.delete(riwaya);
           fullProgress.hidden = true;
           downloadEdition.disabled = false;
@@ -2155,7 +2575,7 @@
           if (result) fullStatus.textContent = result;
         }
       };
-      const rows = entries.filter(({ item }) => !item.bundled).map(({ item, key, stored }) => {
+      const rows = entries.map(({ item, key, stored }) => {
         const row = document.createElement('article');
         row.dataset.state = item.bundled ? 'bundled' : stored ? 'stored' : 'missing';
         const number = document.createElement('bdi');
@@ -2163,6 +2583,7 @@
         number.textContent = digits(item.chapter);
         const title = document.createElement('span');
         const name = context()?.surahName?.(item.chapter) ?? tr('السورة ', 'Surah ') + item.chapter;
+        row.dataset.search = normalizeSurahSearch(`${item.chapter} ${digits(item.chapter)} ${name}`);
         const size = (item.bytes / 1024 ** 2).toFixed(2) + ' MiB';
         const heading = document.createElement('strong');
         heading.textContent = name;
@@ -2181,51 +2602,46 @@
         button.onclick = async () => {
           if (activeDownloads.has(riwaya)) return;
           if (stored) {
-            if (!window.confirm(tr('حذف التسجيل المحمّل؟', 'Delete the downloaded recording?'))) return;
+            if (!(await confirmAction({
+              title: tr('حذف التسجيل المحمّل', 'Delete downloaded recording'),
+              message: tr(`هل تريد حذف تسجيل سورة ${name} من التخزين المحلي؟`, `Delete the local recording for ${name}?`),
+              detail: size,
+              confirmLabel: tr('حذف', 'Delete'),
+              danger: true,
+            }))) return;
             await cache.delete(key);
             for (const media of loadedWird?.values() ?? []) if (media.key === key) media.expiry = 1;
           } else {
-            if (!window.confirm(tr('تحميل التسجيل؟ ', 'Download recording? ') + size)) return;
+            if (!(await confirmAction({
+              title: tr('تحميل تلاوة السورة', 'Download surah recitation'),
+              message: tr(`هل تريد تحميل تسجيل سورة ${name} للاستماع دون اتصال؟`, `Download ${name} for offline playback?`),
+              detail: size,
+              confirmLabel: tr('تحميل', 'Download'),
+            }))) return;
             button.disabled = true;
             setDownloadButton(button, 'busy', tr('جارٍ التحميل…', 'Downloading…'));
+            const bar = document.createElement('div');
+            bar.className = 'recitation-row-progress';
+            bar.setAttribute('role', 'progressbar');
+            bar.setAttribute('aria-label', tr('جارٍ تحميل السورة', 'Downloading surah'));
+            bar.innerHTML = '<span class="recitation-row-progress-fill"></span>';
+            row.append(bar);
             try {
               await cache.put(key, storedAudio(await fetchAudio(item), item));
               await trimCache(cache, riwaya);
             } catch {
+              bar.remove();
               setDownloadButton(button, 'retry', tr('تعذّر التحميل · أعد المحاولة', 'Download failed · Retry'));
               button.disabled = false;
               return;
             }
+            bar.remove();
           }
           if (downloads.open) await renderDownloads();
         };
         row.append(number, title, button);
         return row;
       });
-      const bundled = entries.filter(({ item }) => item.bundled);
-      if (bundled.length) {
-        // Built-in surahs (Juz Amma) are summarized as one fixed row at the end of the list.
-        const row = document.createElement('article');
-        row.dataset.state = 'bundled';
-        const number = document.createElement('bdi');
-        number.className = 'recitation-downloads-number';
-        number.textContent = digits(30);
-        const title = document.createElement('span');
-        const heading = document.createElement('strong');
-        heading.textContent = labeled('amma', 'جزء عمّ', 'Juz ʿAmma');
-        const meta = document.createElement('small');
-        const sizeText = document.createElement('bdi');
-        sizeText.textContent = (bundled.reduce((sum, { item }) => sum + item.bytes, 0) / 1024 ** 2).toFixed(2) + ' MiB';
-        meta.append(labeled('ammaCount', '{count} سورة', '{count} surahs', { count: digits(bundled.length) }), ' · ', sizeText, ' · ', tr('مدمجة في التطبيق', 'Bundled with the app'));
-        title.append(heading, meta);
-        const mark = document.createElement('button');
-        mark.type = 'button';
-        mark.disabled = true;
-        setDownloadButton(mark, 'bundled', tr('مدمجة', 'Bundled'));
-        mark.setAttribute('aria-label', mark.textContent + ' · ' + heading.textContent);
-        row.append(number, title, mark);
-        rows.push(row);
-      }
       delete list.dataset.loading;
       const empty = document.createElement('p');
       empty.className = 'recitation-downloads-empty';
@@ -2233,14 +2649,22 @@
       const done = document.createElement('p');
       done.className = 'recitation-downloads-done';
       done.textContent = labeled('emptyMissing', 'كل السور متاحة دون اتصال.', 'Every surah is available offline.');
+      const noMatch = document.createElement('p');
+      noMatch.className = 'recitation-downloads-no-match';
+      noMatch.hidden = true;
+      noMatch.textContent = labeled('noMatch', 'لا توجد سورة مطابقة للبحث.', 'No matching surah found.');
       const missingCount = entries.filter(({ item, stored }) => !item.bundled && !stored).length;
       renderDownloadFilter({ all: entries.length, saved: entries.length - missingCount, missing: missingCount });
-      list.replaceChildren(...rows, ...(entries.length === missingCount ? [empty] : []), ...(missingCount ? [] : [done]));
+      list.replaceChildren(...rows, noMatch, ...(entries.length === missingCount ? [empty] : []), ...(missingCount ? [] : [done]));
+      applyDownloadSearch();
     }
     downloadEdition.onchange = renderDownloads;
     cloudButton.onclick = () => {
       downloadEdition.value = context()?.edition ?? 'hafs';
       downloadEdition.setAttribute('aria-label', tr('الرواية', 'Edition'));
+      downloadSearch.value = '';
+      downloadSearch.placeholder = labeled('searchPlaceholder', 'ابحث عن سورة…', 'Search surah…');
+      downloadSearch.setAttribute('aria-label', downloadSearch.placeholder);
       downloads.querySelector('h2').textContent = cloudButton.title;
       downloads.querySelector('header button').setAttribute('aria-label', tr('إغلاق', 'Close'));
       downloads.showModal();
@@ -2311,28 +2735,123 @@
       }
       if (!missing.length) return active;
       const total = missing.reduce((bytes, item) => bytes + item.bytes, 0);
+      confirmation.dir = document.documentElement.dir || 'rtl';
       confirmation.returnValue = '';
+      confirmation.dataset.downloading = 'false';
       confirmation.querySelector('header strong').textContent = missing.map(item => item.name).join('، ');
       const unit = total < 1024 ** 2 ? 'KiB' : 'MiB';
       const size = total / (unit === 'KiB' ? 1024 : 1024 ** 2);
       confirmation.querySelector('header small').textContent = find('.recitation-meta small').textContent + ' · ' +
         new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: 1 }).format(size) + ' ' + unit;
-      confirmation.querySelector('input').checked = false;
-      const reply = new Promise(resolve => confirmation.addEventListener('close', () => resolve(confirmation.returnValue), { once: true }));
-      confirmation.showModal();
-      if (await reply !== 'download' || !current()) return null;
-      const expiry = confirmation.querySelector('input').checked ? Date.now() + twelveHours : 0;
-      for (const media of missing) {
-        const cached = await readLocalAudio(cache, media.key, media, true);
-        media.blob = cached.blob || await fetchAudio(media);
-        if (!current()) return null;
-        if (!media.blob) throw Error('Recitation asset failed verification');
-        media.expiry = expiry;
-        if (!cached.blob) await cache?.put(media.key, storedAudio(media.blob, media, expiry, total > cacheLimit)).catch(() => {});
+      const cleanupInput = confirmation.querySelector('input');
+      const progressBox = confirmation.querySelector('.recitation-confirm-progress');
+      const progressLabel = confirmation.querySelector('.recitation-confirm-progress-label');
+      const progressPct = confirmation.querySelector('.recitation-confirm-progress-pct');
+      const progressBar = confirmation.querySelector('.recitation-confirm-bar');
+      const progressFill = confirmation.querySelector('.recitation-confirm-bar .recitation-row-progress-fill');
+      const cancelBtn = confirmation.querySelector('[value="cancel"]');
+      const downloadBtn = confirmation.querySelector('[value="download"]');
+      cleanupInput.checked = false;
+      cleanupInput.disabled = false;
+      downloadBtn.disabled = false;
+      cancelBtn.disabled = false;
+      if (progressBox) progressBox.hidden = true;
+      if (progressFill) { progressFill.style.width = '0%'; progressFill.classList.remove('is-indeterminate'); }
+      if (progressPct) progressPct.textContent = '0%';
+      const readerDlg = root.closest('#quran-reader-dialog');
+      if (readerDlg && !readerDlg.hasAttribute('data-audio-panel')) {
+        readerDlg.setAttribute('data-audio-panel', '');
+        document.getElementById('quran-reader-audio-toggle')?.setAttribute('aria-expanded', 'true');
+      }
+      root.hidden = false;
+      let cancelled = false;
+      const decision = await new Promise(resolve => {
+        const cleanupHandlers = () => {
+          downloadBtn.onclick = null;
+          cancelBtn.onclick = null;
+          confirmation.removeEventListener('cancel', onCancel);
+        };
+        const onCancel = event => {
+          event.preventDefault();
+          cancelled = true;
+          cleanupHandlers();
+          if (confirmation.open) confirmation.close('cancel');
+          resolve('cancel');
+        };
+        cancelBtn.onclick = () => {
+          cancelled = true;
+          cleanupHandlers();
+          if (confirmation.open) confirmation.close('cancel');
+          resolve('cancel');
+        };
+        downloadBtn.onclick = () => {
+          cleanupHandlers();
+          resolve('download');
+        };
+        confirmation.addEventListener('cancel', onCancel);
+        confirmation.showModal();
+      });
+      if (decision !== 'download' || !current()) return null;
+
+      const expiry = cleanupInput.checked ? Date.now() + twelveHours : 0;
+      confirmation.dataset.downloading = 'true';
+      cleanupInput.disabled = true;
+      downloadBtn.disabled = true;
+      if (progressBox) progressBox.hidden = false;
+      const cancelDuringDownload = event => {
+        if (event) event.preventDefault();
+        cancelled = true;
+        if (confirmation.open) confirmation.close('cancel');
+      };
+      cancelBtn.onclick = cancelDuringDownload;
+      confirmation.addEventListener('cancel', cancelDuringDownload);
+
+      let completedBytes = 0;
+      try {
+        for (let i = 0; i < missing.length; i++) {
+          if (cancelled || !current()) return null;
+          const media = missing[i];
+          const startPct = Math.round((completedBytes / Math.max(1, total)) * 100);
+          if (progressLabel) {
+            progressLabel.textContent = tr(
+              `جارٍ تحميل ${media.name} (${digits(i + 1)} من ${digits(missing.length)})…`,
+              `Downloading ${media.name} (${i + 1} of ${missing.length})…`,
+            );
+          }
+          if (progressPct) progressPct.textContent = digits(startPct) + '%';
+          if (progressBar) progressBar.setAttribute('aria-valuenow', String(startPct));
+          if (progressFill) {
+            progressFill.style.width = Math.max(10, startPct) + '%';
+            progressFill.classList.add('is-indeterminate');
+          }
+          const cached = await readLocalAudio(cache, media.key, media, true);
+          media.blob = cached.blob || await fetchAudio(media);
+          if (cancelled || !current()) return null;
+          if (!media.blob) throw Error('Recitation asset failed verification');
+          media.expiry = expiry;
+          if (!cached.blob) await cache?.put(media.key, storedAudio(media.blob, media, expiry, total > cacheLimit)).catch(() => {});
+          completedBytes += media.bytes;
+          const donePct = Math.min(100, Math.round((completedBytes / Math.max(1, total)) * 100));
+          if (progressPct) progressPct.textContent = digits(donePct) + '%';
+          if (progressBar) progressBar.setAttribute('aria-valuenow', String(donePct));
+          if (progressFill) {
+            progressFill.classList.remove('is-indeterminate');
+            progressFill.style.width = donePct + '%';
+          }
+        }
+      } finally {
+        cancelBtn.onclick = null;
+        confirmation.removeEventListener('cancel', cancelDuringDownload);
+        confirmation.dataset.downloading = 'false';
+        cleanupInput.disabled = false;
+        downloadBtn.disabled = false;
+        if (progressFill) progressFill.classList.remove('is-indeterminate');
+        if (confirmation.open) confirmation.close('done');
       }
       // Newly downloaded items have the newest activity timestamp and are evicted last.
       if (!activeDownloads.has(state.edition))
         await trimCache(cache, state.edition, new Set([...active.values()].map(media => media.key))).catch(() => {});
+      if (downloads.open) renderDownloads().catch(() => {});
       return active;
     }
 
@@ -2488,7 +3007,11 @@
         form.elements.smart.checked = false;
       }
       syncRepeats();
-      form.dir = document.documentElement.dir || 'rtl';
+      const uiDir = document.documentElement.dir || 'rtl';
+      for (const dlg of [confirmation, editor, help, downloads, picker, repeatDialog, countDialog]) {
+        if (dlg) dlg.dir = uiDir;
+      }
+      form.dir = uiDir;
       for (const button of [firstButton, lastButton]) {
         button.querySelector('small').textContent = boundaryLabel(button.dataset.boundary);
         button.querySelector('strong').textContent = verseLabel(state, form.elements[button.dataset.boundary].valueAsNumber);
@@ -2522,7 +3045,8 @@
       if (!scopeState && lines.some(text => /\{\s*;?$/.test(text.trim()) || /^\}/.test(text.trim())))
         return blockRules(first, last, lines, report, warn, warnings, state, global, firstCommand, diagnostics);
       let repeatSeen = false;
-      let automaticLine;
+      let automaticLine, automaticMax = null;
+      const autoRe = /^automatic\s+(?:repeat\s+ayah|ayah\s+repeat)(?:\s*(?:=\s*)?(\d+)\s*(times)?)?\s*;?$/i;
       function endpoint(line, raw, side, type, id, verseId, fromBounds) {
         if (repeatSeen) { report(line, 1, 'Place ' + (fromBounds ? 'bounds' : 'start and end') + ' before repeat and pause rules', 'Order', 'ORD01'); return; }
         if (endpoints.has(side)) { report(line, 1, fromBounds ? 'Use either one bounds line or start/end, not both' : 'Set ' + side + ' only once', 'Duplicate', fromBounds ? 'DUP03' : 'DUP02'); return; }
@@ -2543,9 +3067,20 @@
       for (const [line, raw] of lines.entries()) {
         const text = raw.trim();
         if (!text || (global && line === firstCommand)) continue;
-        if (/^automatic (?:repeat ayah|ayah repeat)\s*;?$/i.test(text)) {
+        const autoMatch = autoRe.exec(text);
+        if (autoMatch) {
           if (automaticLine !== undefined) report(line, 1, 'Set automatic repeat ayah only once', 'Duplicate', 'DUP01');
-          else automaticLine = line;
+          else if (autoMatch[1] === undefined) {
+            report(line, raw.search(/\S/) + 1, 'automatic repeat ayah requires a maximum repeat count from 1 to 10, e.g. automatic repeat ayah 3 times', 'Value', 'VAL02');
+          } else {
+            const cap = Number(autoMatch[1]);
+            if (!Number.isInteger(cap) || cap < 1 || cap > 10) {
+              report(line, raw.indexOf(autoMatch[1]) + 1, 'Use a whole repeat count from 1 to 10, optionally followed by times', 'Value', 'VAL02');
+              continue;
+            }
+            automaticMax = cap;
+            automaticLine = line;
+          }
           continue;
         }
         if (/^bounds\b/i.test(text)) {
@@ -2593,7 +3128,7 @@
       const commands = [];
       for (const [line, raw] of lines.entries()) {
         const text = raw.trim();
-        if (!text || (global && line === firstCommand) || /^(start|end|bounds)\b/i.test(text) || /^automatic (?:repeat ayah|ayah repeat)\s*;?$/i.test(text)) continue;
+        if (!text || (global && line === firstCommand) || /^(start|end|bounds)\b/i.test(text) || autoRe.test(text)) continue;
         const head = /^repeat\s+(.+?)\s*=\s*(\d+(?:\.\d+)?)\s*(times)?\s*;?$/i.exec(text);
         if (!head || !/\s(?:clip|speed|pause)(?=\s|$)/i.test(' ' + head[1])) { commands.push([line, raw, text, false]); continue; }
         let core = ' ' + head[1], clipFound = false, speedValue, pauseSpec, bad = '';
@@ -2664,14 +3199,14 @@
         const outerTo = Number(target[8] || outerFrom);
         const verse = unit === 'ayah';
         const verseLayer = verse && (eachRequested || (!target[4] && !all));
-        const boundary = timing === 'between' ? (verse && !verseLayer ? 'block' : unit) : undefined;
+        const unitBlock = !verse && !eachRequested && (Boolean(target[4]) || all || !target[3]);
+        const boundary = timing === 'between' ? ((verse ? !verseLayer : unitBlock) ? 'block' : unit) : undefined;
         const fail = (reason, kind = 'Value', token = targetText, code = '') => report(line, raw.indexOf(token) + 1, reason, kind, code);
         if (rate !== undefined && (rate < .75 || rate > 1.5)) {
           fail('Speed must be between 0.75 and 1.5', 'Value', scopedSpeed?.[2] ?? inline[1], 'VAL01'); continue;
         }
 
         if (delay && command[2]?.toLowerCase()==='each') { fail('pause each is no longer supported; use pause reply each or pause between each', 'Syntax', targetText, 'SYN03'); continue; }
-        if (eachRequested && !verse) { fail('each applies only to ayah targets', 'Target', targetText, 'TGT01'); continue; }
         if (!delay && timing) { fail('Replay and between are pause keywords', 'Syntax', targetText, 'SYN04'); continue; }
         if (delay ? !['s', 'min'].includes(suffix) || amount > 3600000 :
           ![undefined, 'times'].includes(suffix) || !Number.isInteger(value) || value < 1 || value > 10) {
@@ -2751,8 +3286,15 @@
             const cut = chosenUnits.find(range => !contains(scope, range));
             fail('A ' + unit + ' is only partly inside ' + (outer ? 'this container' : 'the playback range') + ' (' + where(Math.max(cut[0], scope[0])) + '–' + where(Math.min(cut[1], scope[1])) + '); add clip', 'Target', targetText, 'TGT06'); continue;
           }
-          selected = clipRequested || autoClip ? chosenUnits.map(range=>clip(range,scope)) : chosenUnits;
-          unitSizes = chosenUnits.map(range => { const declared = outer ? clip(range,[outerFirst[0],outerLast[1]]) : range; return declared[1]-declared[0]+1; });
+          if (unitBlock && chosenUnits.length > 1) {
+            const merged = [chosenUnits[0][0], chosenUnits[chosenUnits.length - 1][1]];
+            selected = [clipRequested || autoClip ? clip(merged, scope) : merged];
+            const declaredMerged = outer ? clip(merged, [outerFirst[0], outerLast[1]]) : merged;
+            unitSizes = [declaredMerged[1] - declaredMerged[0] + 1];
+          } else {
+            selected = clipRequested || autoClip ? chosenUnits.map(range=>clip(range,scope)) : chosenUnits;
+            unitSizes = chosenUnits.map(range => { const declared = outer ? clip(range,[outerFirst[0],outerLast[1]]) : range; return declared[1]-declared[0]+1; });
+          }
           specificity = 1;
           declaration = clip(extent, scope);
         }
@@ -2780,7 +3322,7 @@
         parsed.push(...candidates);
         explanations.push({ line, action: scopedSpeed ? 'speed' : delay ? (boundary ? 'between' : 'reply') : 'repeat',
           rate, amount, unit, from, to, numbered: Boolean(target[3]), all, relative,
-          outer, outerFrom, outerTo, each:eachRequested, block:verse&&!verseLayer, clip:clipRequested });
+          outer, outerFrom, outerTo, each:eachRequested, block:(verse&&!verseLayer)||unitBlock, clip:clipRequested });
       }
       // Surah priority: tell the user where a surah rule overrides page / rub / hizb / juz rules.
       const playRules = parsed.filter(rule => !rule.verse && !rule.speedOnly && !rule.delay);
@@ -2788,10 +3330,10 @@
         if (playRules.some(other => ['page', 'rub', 'hizb', 'juz'].includes(other.unit) && overlaps(rule.bounds, other.bounds)))
           warn(rule.line, 'PRI01', 'This surah takes priority over every page, rub, hizb or juz it overlaps; ayah rules inside it still apply');
       const automatic = automaticLine !== undefined;
-      const hasSmartCap = parsed.some(rule => !rule.delay && !rule.speedOnly && !rule.boundary && !rule.each && rule.amount > 1);
-      if (automaticLine !== undefined) explanations.push({ line: automaticLine, action: hasSmartCap ? 'automatic' : 'automaticInactive' });
+      const hasSmartCap = automaticMax !== null || parsed.some(rule => !rule.delay && !rule.speedOnly && !rule.boundary && !rule.each && rule.amount > 1);
+      if (automaticLine !== undefined) explanations.push({ line: automaticLine, action: hasSmartCap ? 'automatic' : 'automaticInactive', amount: automaticMax });
       explanations.sort((a, b) => a.line - b.line);
-      return { first, last, parsed, automatic, explanations, global, warnings };
+      return { first, last, parsed, automatic, automaticMax, explanations, global, warnings };
     }
     // ---------- Blocks: repeat <target> { … } [= n] [pause reply d] [pause between d] ----------
     // Each instance of the header target (every page of a page range, each ayah with each, one run for an ayah range, every
@@ -2826,9 +3368,13 @@
       for (const span of spans) {
         const header = lines[span.open].trim().replace(/\s*\{\s*;?$/, ''), match = /^repeat\s+(.+)$/i.exec(header);
         if (!match || /=/.test(match[1])) { report(span.open, 1, 'A block starts with repeat <target> { (the count goes after })', 'Block', 'BLK04'); continue; }
-        // the header target is judged by the ordinary rules on the playback range (numbering, containers, clip, surah rules)
+        if (/^each\b/i.test(match[1].trim())) { report(span.open, 1, 'Do not use each on a block header; a block already runs per instance', 'Block', 'BLK12'); continue; }
+        // the header target is judged by the ordinary rules on the playback range (numbering, containers, clip, surah rules);
+        // non-ayah block headers expand per instance automatically (so repeat page 1..2 { ... } runs page 1 then page 2)
+        const headerTarget = match[1].trim();
+        const isAyahHeader = /^(?:(?:all|relative|\*|%)\s+)?(?:ayah|a)\b/i.test(headerTarget);
         const headerDiagnostics = new Map();
-        const judged = rules(head.first, head.last, lines.map((raw, line) => line === span.open ? 'repeat ' + match[1] + ' = 1' : (global && line === firstCommand ? raw : '')).join('\n'), headerDiagnostics);
+        const judged = rules(head.first, head.last, lines.map((raw, line) => line === span.open ? 'repeat ' + (isAyahHeader ? '' : 'each ') + headerTarget + ' = 1' : (global && line === firstCommand ? raw : '')).join('\n'), headerDiagnostics);
         if (headerDiagnostics.size) { for (const [line, error] of headerDiagnostics) { if (!diagnostics) throw Error(error.message); diagnostics.set(line, error); } continue; }
         const target = judged.explanations.find(rule => rule.line === span.open) || {}, unit = target.unit || 'ayah';
         const instances = [];
@@ -2921,7 +3467,7 @@
     }
     function planParts(result, state, preview) {
       const fields = form.elements;
-      const { first, last, parsed: overrides, automatic } = result;
+      const { first, last, parsed: overrides, automatic, automaticMax = null } = result;
       const span = range => range[1] - range[0];
       const priority = rule => [rule.specificity, -span(rule.bounds), -span(rule.declaration), rule.scopeRank];
       const compare = (a, b) => {
@@ -2948,9 +3494,11 @@
       const limit = preview || useCommandRange ? 1 : fields.verse.valueAsNumber;
       let longest = 1;
       for (let index = first; index <= last; index++) longest = Math.max(longest, state.words(index));
-      // In automatic mode repeat counts become caps, not extra block passes.
+      // Standalone "automatic repeat ayah N [times]": scales each ayah by length up to N without hijacking block repeats.
+      // The no-cap branch is only for internal legacy data; parsed DSL requires an explicit cap.
+      const legacyAutomatic = automatic && automaticMax === null;
       const smartStates=new Map(),smartLongest=new Map();
-      if (automatic) for (let ayah=first;ayah<=last;ayah++) {
+      if (legacyAutomatic) for (let ayah=first;ayah<=last;ayah++) {
         const eligible=rule=>!rule.speedOnly&&!rule.boundary&&!rule.delay&&rule.bounds[0]<=ayah&&rule.bounds[1]>=ayah;
         const winner=best(eligible);
         const fixedEach=Boolean(best(rule=>eligible(rule)&&rule.each));
@@ -2960,7 +3508,7 @@
       }
       const groups = [];
       for (let ayah = first; ayah <= last; ayah++) {
-        const rule = automatic ? undefined : lookup(false, false, ayah, ayah);
+        const rule = legacyAutomatic ? undefined : lookup(false, false, ayah, ayah);
         const previous = groups.at(-1);
         if (previous && previous.rule === rule) previous.last = ayah;
         else groups.push({ first: ayah, last: ayah, rule });
@@ -2969,7 +3517,7 @@
       const mediaFor = !preview && state.chapterAt ? ayah => loadedWird.get(state.chapterAt(ayah).number) : null;
       if (!preview && !mediaFor && first === 1) parts.push({ start: track.intro, end: track.basmala ?? track.verses[0], ayah: null });
       for (const group of groups) {
-        const repeats = automatic ? 1 : group.rule?.amount ?? (preview || useCommandRange ? 1 : fields.range.valueAsNumber);
+        const repeats = legacyAutomatic ? 1 : group.rule?.amount ?? (preview || useCommandRange ? 1 : fields.range.valueAsNumber);
         const repeatPause = lookup(false, true, group.first, group.last)?.amount ?? (!preview && !useCommandRange ? fields.rangePause.valueAsNumber * 1000 : 0);
         for (let loop = 0; loop < repeats; loop++) {
           if (!preview && !mediaFor && group.first === 1 && track.basmala != null)
@@ -2991,10 +3539,12 @@
             const ceiling = verseRule?.amount ?? limit;
             const smart = !preview && !useCommandRange && fields.smart.checked;
             const smartState=smartStates.get(ayah);
-            const count = automatic
-              ? smartState.fixedEach ? (verseRule?.amount ?? smartState.ceiling)
-                : smartState.ceiling>1 ? Math.max(1,Math.ceil(smartState.ceiling*Math.max(1,words)/(smartLongest.get(smartState.winner)||1))) : 1
-              : smart && !verseRule?.explicit ? Math.max(1, Math.ceil(ceiling * rate)) : ceiling;
+            const count = automaticMax !== null
+              ? (verseRule ? verseRule.amount : Math.max(1, Math.ceil(automaticMax * rate)))
+              : legacyAutomatic
+                ? smartState.fixedEach ? (verseRule?.amount ?? smartState.ceiling)
+                  : smartState.ceiling>1 ? Math.max(1,Math.ceil(smartState.ceiling*Math.max(1,words)/(smartLongest.get(smartState.winner)||1))) : 1
+                : smart && !verseRule?.explicit ? Math.max(1, Math.ceil(ceiling * rate)) : ceiling;
             const versePause = lookup(true, true, ayah, ayah)?.amount ?? (!preview && !useCommandRange ? fields.versePause.valueAsNumber * 1000 : 0);
             // Speed: a dedicated 'set <target> speed' line beats an inline 'speed x' on a repeat line; 'set speed = x' is the default.
             const covers = rule => rule.rate !== undefined && rule.bounds[0] <= ayah && rule.bounds[1] >= ayah;
@@ -3159,7 +3709,7 @@
     const examples = ['repeat each all ayah = 2', 'repeat all ayah = 3', 'repeat ayah 1..3 = 2', 'repeat each ayah 1..5 = 3', 'repeat relative ayah 1 = 2',
       'repeat page 1 = 2', 'repeat page 1..2 {', 'repeat each ayah 1..3 {', 'repeat surah 1 = 3', 'repeat surah 1 {', 'repeat surah 1 in page 5 clip = 2',
       'pause reply all ayah = 2s', 'pause between all ayah = 1s', 'pause between each all ayah = 1s', 'set speed = 1.2',
-      'set ayah 1 speed = 1.1', 'set surah 1 speed = 1.2', 'automatic repeat ayah',
+      'set ayah 1 speed = 1.1', 'set surah 1 speed = 1.2', 'automatic repeat ayah 4',
       'bounds surah 1 -> surah 1', 'bounds surah 1 ayah 1 -> surah 1 ayah 10', 'bounds page 1 -> page 2',
       'start surah 1', 'end surah 1', 'use global;'];
     // A line's shape without its numbers: an example whose shape is already written is not offered again.
@@ -3326,11 +3876,11 @@
         if (action === 'ignored') return text('ignoredLine', 'سيُتجاهل هذا السطر لأنه خارج كل البلوكات؛ اكتبه داخل البلوك الذي ينتمي إليه ليعمل.', 'This line is outside every block and will be ignored; write it inside the block it belongs to.');
         if (action === 'blockOpen') return text('blockOpen', 'بداية بلوك: لكل نسخة من {target} بالترتيب ({count})، تُطبَّق الأسطر التالية حتى } وكأن النسخة هي الورد كله؛ الأرقام داخله محلية.', 'Block start: for each instance of {target}, in order ({count}), the lines up to } apply as if that instance were the whole Wird; numbers inside are local.', { target: target(rule.target || {}), count: rule.instances });
         if (action === 'blockClose') return text('blockClose', 'نهاية البلوك: تُشغَّل كل نسخة {count} مرة{reply}{between}.', 'Block end: each instance plays {count} times{reply}{between}.', { count: rule.count,
-          reply: rule.reply ? tr('، مع وقفة ' + rule.reply / 1000 + ' ث بين تكراراتها', ', with a ' + rule.reply / 1000 + ' s pause between its repeats') : '',
-          between: rule.between ? tr('، ووقفة ' + rule.between / 1000 + ' ث قبل النسخة التالية', ', and a ' + rule.between / 1000 + ' s pause before the next instance') : '' });
+          reply: rule.reply ? tr((window.mihrabLocale?.fragment('، مع وقفة ') ?? '، مع وقفة ') + rule.reply / 1000 + (window.mihrabLocale?.fragment(' ث بين تكراراتها') ?? ' ث بين تكراراتها'), ', with a ' + rule.reply / 1000 + ' s pause between its repeats') : '',
+          between: rule.between ? tr((window.mihrabLocale?.fragment('، ووقفة ') ?? '، ووقفة ') + rule.between / 1000 + (window.mihrabLocale?.fragment(' ث قبل النسخة التالية') ?? ' ث قبل النسخة التالية'), ', and a ' + rule.between / 1000 + ' s pause before the next instance') : '' });
         if (action === 'global') return text('global', 'استخدم أرقام المصحف عند تحديد الوحدات.', 'Use Mushaf numbers when selecting units.');
-        if (action === 'automatic') return text('automatic', 'احسب تكرار كل آية حسب طولها وسقف القاعدة الفائزة، مع تثبيت المجالات التي تستخدم each.', 'Adapt each ayah to its winning cap; keep each scopes fixed.');
-        if (action === 'automaticInactive') return text('automaticInactive', 'التكرار الآلي غير نشط. حدّد سقفًا مثل repeat all ayah = 4 لتفعيله.', 'Automatic repeats are inactive. Set a cap such as repeat all ayah = 4 to enable them.');
+        if (action === 'automatic') return text('automatic', "كرّر كل آية بحسب طولها حتى السقف الصريح {count}، مع احترام أي عدد ثابت تحدده قاعدة آية صريحة. تكرارات المقاطع مستقلة.", "Repeat each ayah by length up to the explicit cap of {count}, respecting fixed counts from explicit ayah rules. Block repeats stay independent.", { count: amount });
+        if (action === 'automaticInactive') return text('automaticInactive', "حدّد سقفًا من 1 إلى 10 في السطر نفسه، مثل automatic repeat ayah 4 times.", "Set a cap from 1 to 10 on the same line, such as automatic repeat ayah 4 times.");
         if (action === 'start' || action === 'end') {
           const scope = unitName(unit, from, to, position);
           const bound = verseId ? text('ayahInUnit', 'الآية {ayah} من {scope}', 'ayah {ayah} of {scope}', { ayah: verseId, scope }) : scope;
@@ -3463,10 +4013,10 @@
       svg('<path d="M4 4h16v16H4zM8 9h8m-8 5h5"/>'),
       svg('<path d="M8 4C5 4 6 10 3 12c3 2 2 8 5 8m8-16c3 0 2 6 5 8-3 2-2 8-5 8"/>'),
     ];
-    const guideCopy={"scopeTitle": ["المجال والترقيم", "Bounds and numbering"], "scopeIntro": ["تُفحص حدود الورد ثم start/end ثم الحاوية in. الاحتواء الكامل إلزامي ما لم تطلب clip صراحةً. لا يوسّع أي أمر حدود الورد.", "Validate Wird bounds, then start/end, then the in container. Require full containment unless clip is explicit. No command expands the Wird."], "bounds": ["حدود الاستماع", "Listening bounds"], "boundsHelp": ["start/end قبل بقية الأوامر. يمكن تأهيل السورة برقم آية. غياب أحدهما يبقي حد الورد المقابل.", "Place start/end before other commands. A surah boundary may specify an ayah. An omitted boundary keeps the corresponding Wird bound."], "numbers": ["نسبي أم مطلق؟", "Relative or absolute?"], "numbersHelp": ["بدون use global; أرقام الوحدات نسبية للورد. معها أرقام المصحف. داخل in يبقى الهدف مرقمًا محليًا داخل الحاوية. رقم ayah العادي رقم الآية في سورتها؛ relative يحوله إلى موضع داخل المرجع، ولا يعاد ترقيمه بعد clip.", "Unit numbers are Wird-relative unless use global; is first. Inside in, target indexes stay local to the container. Ordinary ayah numbers are actual surah verse numbers; relative means ordinal position in the reference and does not renumber after clip."], "unitsTitle": ["الوحدات والأولوية والقص", "Units, priority and clipping"], "unitsIntro": ["السورة والصفحة والربع والحزب والجزء وحدات قابلة للتكرار. الأضيق بعدد الآيات يتقدم؛ لا توجد رتبة ثابتة لاسم الوحدة.", "Surah, page, rub, hizb and juz are repeatable units. Smaller ayah spans win; unit names do not determine rank."], "units": ["تكرار السور والوحدات", "Repeat surahs and units"], "unitsHelp": ["مجال السور يكرر كل سورة على حدة. قاعدة الوحدة الأضيق تستبدل الأوسع في منطقة التداخل دون ضرب أعداد الوحدات. قد تنقسم الوحدة الأوسع إلى مقاطع متتابعة.", "A surah range repeats each surah separately. Narrower unit rules replace broader rules in their intersection without multiplying unit counts. A broader unit may split into contiguous segments."], "clip": ["قص صريح فقط", "Explicit clipping only"], "clipHelp": ["مع in فقط، أضف clip بعد الحاوية وقبل speed الاختيارية. يُرفض التقاطع الجزئي بدونه. clip يتوافق مع each وrelative ولا يتوافق مع all. لا يغيّر القص هل التكرار للمقطع أو لكل آية. المقاطع المقتصة تتقدم على العادية، والأقصر بعد القص يتقدم؛ التطابق يتبع آخر سطر والتقاطع المتساوي دون احتواء تعارض.", "After an explicit in container, add clip before optional speed. Partial overlap is rejected without it. Clip works with each and relative, never all, and preserves block/per-ayah intent. Clipped blocks outrank ordinary blocks; smaller effective clips win. Identical targets use the last rule; equal-priority partial crossings are conflicts."], "eachTitle": ["المقطع وeach وall", "Blocks, each and all"], "eachIntro": ["مجال الآيات دون each مقطع متتابع. each يطبق التأثير على كل آية منفردة. الآية المفردة المخصصة أقوى من قاعدة each العامة بغض النظر عن ترتيب السطور.", "An ayah range without each is a contiguous block. Each applies the effect to individual ayahs. A direct single-ayah rule overrides an each range in either line order."], "block": ["إعادة المقطع", "Replay the block"], "blockHelp": ["تُقرأ الآيات 3 إلى 10 بالتسلسل، ثم يُعاد المقطع.", "Read ayahs 3 through 10 in order, then replay the block."], "each": ["كل آية على حدة", "Each ayah individually"], "eachHelp": ["تُكرر كل آية في المجال مرتين، باستثناء الآية 7 أربع مرات.", "Repeat each ayah in the range twice, except ayah 7 four times."], "all": ["كل التطابقات", "All matches"], "allHelp": ["بلا all يؤخذ أول تطابق. مع all تؤخذ جميع المجموعات المطابقة، أو المجال كله دون أرقام. repeat all ayah يعيد المجال كمقطع؛ repeat each all ayah يكرر آياته منفردة. all لا يجتمع مع relative أو clip.", "Without all use the first match. All selects every matching run, or the entire scope without numbers. repeat all ayah replays the scope as a block; repeat each all ayah repeats its ayahs individually. All cannot combine with relative or clip."], "relative": ["المواضع النسبية", "Ordinal ayah positions"], "relativeHelp": ["relative مستقل عن each. يعد من بداية المرجع المحدد، لا من بداية التقاطع بعد القص. use global; لا يغيّر معنى relative ayah.", "Relative is independent of each. Count from the declared reference, not from the post-clip intersection. use global; does not change relative ayah positions."], "pauseTitle": ["الفواصل والسرعة", "Pauses and speed"], "pauseIntro": ["reply بين إعادات الهدف نفسه؛ between عند الانتقال إلى هدف آخر. each يحدد الآيات المنفردة، وغيابه عن مجال الآيات يحدد المقطع. pause each القديمة مرفوضة.", "Reply pauses between replays of the same target; between pauses on transitions to another target. Each selects individual ayahs; an ayah range without it selects a block. The old pause each alias is rejected."], "reply": ["فاصل الإعادة", "Replay gap"], "replyHelp": ["انتظار ثانيتين بين إعادات كل آية. لا يضيف pause تكرارات، ولا توجد وقفة إعادة بعد آخر تكرار. للمقطع احذف each من repeat وpause reply.", "Wait two seconds between replays of each ayah. Pause creates no repeats and adds no replay gap after the final replay. For a block omit each from repeat and pause reply."], "between": ["فاصل الانتقال", "Transition gap"], "betweenHelp": ["مع each وقفة بين الآيات المتتابعة. دونها لا توجد وقفات داخل المقطع، بل عند مغادرته لهدف تالٍ. لا توجد وقفة انتقال إن لم يوجد هدف تالٍ.", "With each, pause between successive ayahs. Without it, do not pause inside a block: pause when leaving it for a next target. No next target means no transition pause."], "speed": ["السرعة", "Speed"], "speedHelp": ["السرعة من 0.75 إلى 1.5؛ القاعدة الأخص تتقدم على العامة.", "Speed ranges from 0.75 to 1.5; more specific rules override general ones."], "autoTitle": ["التكرار الآلي المستقل", "Independent automatic repeats"], "autoIntro": ["يعمل بين start/end ويأخذ السقف من قاعدة التكرار الفائزة عند كل آية. يحسب طول الآية بالنسبة لأطول آية في مجال السقف الفائز، ثم يقرب العدد للأعلى داخل السقف.", "Within start/end, take each ayah cap from its winning repeat rule. Compare its length with the longest ayah sharing that winning cap, round up, and never exceed the cap."], "auto": ["سقوف مختلفة", "Different caps"], "autoHelp": ["في الوضع الآلي الأعداد سقوف لكل آية، وليست دورات إضافية للمقطع. السقف 1 يمنع الزيادة ولا يُستبدل بسقف أعم. بلا سقف أكبر من 1 تمر الآية مرة واحدة.", "In automatic mode counts are per-ayah caps, not extra block cycles. A winning cap of one prevents increases and cannot fall back to a broader cap. Without a cap greater than one, play once."], "fixed": ["استثناء each الثابت", "Fixed each exception"], "fixedHelp": ["داخل مجال each تُعطل الآلية وتبقى الأعداد ثابتة. قاعدة آية مفردة أقوى من each تظل ثابتة داخل هذا الاستثناء. خارج each تبقى الآلية نشطة بحسب السقوف والأولويات.", "Disable adaptation inside each scopes and keep their fixed counts. A stronger single-ayah override remains fixed there. Outside each, automatic mode follows winning caps and priorities."]};
+    const guideCopy={"scopeTitle":["المجال والترقيم","Bounds and numbering"],"scopeIntro":["تُفحص حدود الورد ثم start/end ثم الحاوية in. الاحتواء الكامل إلزامي ما لم تطلب clip صراحةً. لا يوسّع أي أمر حدود الورد.","Validate Wird bounds, then start/end, then the in container. Require full containment unless clip is explicit. No command expands the Wird."],"bounds":["حدود الاستماع","Listening bounds"],"boundsHelp":["start/end قبل بقية الأوامر. يمكن تأهيل السورة برقم آية. غياب أحدهما يبقي حد الورد المقابل.","Place start/end before other commands. A surah boundary may specify an ayah. An omitted boundary keeps the corresponding Wird bound."],"numbers":["نسبي أم مطلق؟","Relative or absolute?"],"numbersHelp":["بدون use global; أرقام الوحدات نسبية للورد. معها أرقام المصحف. داخل in يبقى الهدف مرقمًا محليًا داخل الحاوية. رقم ayah العادي رقم الآية في سورتها؛ relative يحوله إلى موضع داخل المرجع، ولا يعاد ترقيمه بعد clip.","Unit numbers are Wird-relative unless use global; is first. Inside in, target indexes stay local to the container. Ordinary ayah numbers are actual surah verse numbers; relative means ordinal position in the reference and does not renumber after clip."],"unitsTitle":["الوحدات والأولوية والقص","Units, priority and clipping"],"unitsIntro":["السورة والصفحة والربع والحزب والجزء وحدات قابلة للتكرار. الأضيق بعدد الآيات يتقدم؛ لا توجد رتبة ثابتة لاسم الوحدة.","Surah, page, rub, hizb and juz are repeatable units. Smaller ayah spans win; unit names do not determine rank."],"units":["تكرار السور والوحدات","Repeat surahs and units"],"unitsHelp":["مجال السور يكرر كل سورة على حدة. قاعدة الوحدة الأضيق تستبدل الأوسع في منطقة التداخل دون ضرب أعداد الوحدات. قد تنقسم الوحدة الأوسع إلى مقاطع متتابعة.","A surah range repeats each surah separately. Narrower unit rules replace broader rules in their intersection without multiplying unit counts. A broader unit may split into contiguous segments."],"clip":["قص صريح فقط","Explicit clipping only"],"clipHelp":["مع in فقط، أضف clip بعد الحاوية وقبل speed الاختيارية. يُرفض التقاطع الجزئي بدونه. clip يتوافق مع each وrelative ولا يتوافق مع all. لا يغيّر القص هل التكرار للمقطع أو لكل آية. المقاطع المقتصة تتقدم على العادية، والأقصر بعد القص يتقدم؛ التطابق يتبع آخر سطر والتقاطع المتساوي دون احتواء تعارض.","After an explicit in container, add clip before optional speed. Partial overlap is rejected without it. Clip works with each and relative, never all, and preserves block/per-ayah intent. Clipped blocks outrank ordinary blocks; smaller effective clips win. Identical targets use the last rule; equal-priority partial crossings are conflicts."],"eachTitle":["المقطع وeach وall","Blocks, each and all"],"eachIntro":["مجال الآيات دون each مقطع متتابع. each يطبق التأثير على كل آية منفردة. الآية المفردة المخصصة أقوى من قاعدة each العامة بغض النظر عن ترتيب السطور.","An ayah range without each is a contiguous block. Each applies the effect to individual ayahs. A direct single-ayah rule overrides an each range in either line order."],"block":["إعادة المقطع","Replay the block"],"blockHelp":["تُقرأ الآيات 3 إلى 10 بالتسلسل، ثم يُعاد المقطع.","Read ayahs 3 through 10 in order, then replay the block."],"each":["كل آية على حدة","Each ayah individually"],"eachHelp":["تُكرر كل آية في المجال مرتين، باستثناء الآية 7 أربع مرات.","Repeat each ayah in the range twice, except ayah 7 four times."],"all":["كل التطابقات","All matches"],"allHelp":["بلا all يؤخذ أول تطابق. مع all تؤخذ جميع المجموعات المطابقة، أو المجال كله دون أرقام. repeat all ayah يعيد المجال كمقطع؛ repeat each all ayah يكرر آياته منفردة. all لا يجتمع مع relative أو clip.","Without all use the first match. All selects every matching run, or the entire scope without numbers. repeat all ayah replays the scope as a block; repeat each all ayah repeats its ayahs individually. All cannot combine with relative or clip."],"relative":["المواضع النسبية","Ordinal ayah positions"],"relativeHelp":["relative مستقل عن each. يعد من بداية المرجع المحدد، لا من بداية التقاطع بعد القص. use global; لا يغيّر معنى relative ayah.","Relative is independent of each. Count from the declared reference, not from the post-clip intersection. use global; does not change relative ayah positions."],"pauseTitle":["الفواصل والسرعة","Pauses and speed"],"pauseIntro":["reply بين إعادات الهدف نفسه؛ between عند الانتقال إلى هدف آخر. each يحدد الآيات المنفردة، وغيابه عن مجال الآيات يحدد المقطع. pause each القديمة مرفوضة.","Reply pauses between replays of the same target; between pauses on transitions to another target. Each selects individual ayahs; an ayah range without it selects a block. The old pause each alias is rejected."],"reply":["فاصل الإعادة","Replay gap"],"replyHelp":["انتظار ثانيتين بين إعادات كل آية. لا يضيف pause تكرارات، ولا توجد وقفة إعادة بعد آخر تكرار. للمقطع احذف each من repeat وpause reply.","Wait two seconds between replays of each ayah. Pause creates no repeats and adds no replay gap after the final replay. For a block omit each from repeat and pause reply."],"between":["فاصل الانتقال","Transition gap"],"betweenHelp":["مع each وقفة بين الآيات المتتابعة. دونها لا توجد وقفات داخل المقطع، بل عند مغادرته لهدف تالٍ. لا توجد وقفة انتقال إن لم يوجد هدف تالٍ.","With each, pause between successive ayahs. Without it, do not pause inside a block: pause when leaving it for a next target. No next target means no transition pause."],"speed":["السرعة","Speed"],"speedHelp":["السرعة من 0.75 إلى 1.5؛ القاعدة الأخص تتقدم على العامة.","Speed ranges from 0.75 to 1.5; more specific rules override general ones."],"autoTitle":["التكرار الآلي المستقل","Independent automatic repeats"],"autoIntro":["يتطلب التكرار الآلي سقفًا صريحًا من 1 إلى 10 في سطر automatic repeat ayah نفسه. يتكيف العدد مع طول الآية داخل حدود التشغيل، وتبقى قواعد الآيات الصريحة وتكرارات المقاطع مستقلة. يكفي الرقم؛ كلمة times اختيارية.","Automatic repeats require an explicit cap from 1 to 10 on the automatic repeat ayah line. Counts adapt to ayah length within playback bounds, while explicit ayah rules and block repeats remain independent. The number is enough; times is optional."],"auto":["تكرار بحسب طول الآية","Repeats by ayah length"],"autoHelp":["السقف 4 في هذا السطر نفسه: تتكرر أطول آية أربع مرات، والأقصر أقل بحسب طولها، وبحد أدنى مرة واحدة. لا تحتاج إلى قاعدة repeat أخرى لتحديد السقف.","This line itself sets a cap of 4: the longest ayah repeats four times, shorter ayahs fewer times according to length, with a minimum of once. No other repeat rule is needed to set the cap."],"fixed":["تكرار each يبقى ثابتًا","each remains fixed"],"fixedHelp":["الآيات 1–3 من السورة الأولى تتكرر مرتين بالضبط بسبب قاعدة each الصريحة؛ بقية الآيات تتكرر بحسب طولها حتى السقف 5.","Ayahs 1–3 of the first surah repeat exactly twice because of the explicit each rule. Other ayahs follow their length up to the cap of 5."],"i6":["اكتب سقف التكرار صراحة من 1 إلى 10. يتحدد عدد تكرار كل آية بحسب طولها مقارنة بأطول آية داخل حدود التشغيل. قواعد تكرار الآيات الصريحة تبقى ثابتة، وتكرار الصفحة أو المقطع يبقى مستقلًا. يكفي الرقم؛ كلمة times اختيارية.","Set an explicit cap from 1 to 10. Each ayah’s repeat count follows its length relative to the longest ayah within playback bounds. Explicit ayah repeat rules remain fixed; page and block repeats stay independent. The number is enough; times is optional."],"autoBlock":["سقف الآية وتكرار الصفحة مستقلان","Ayah cap and page repeats are independent"],"autoBlockHelp":["السقف الآلي لكل آية هو 4. تُعاد الصفحة الأولى كاملة مرتين، وفي كل دورة تتكرر آياتها بحسب طولها حتى 4. العدد 2 هو عدد دورات الصفحة، وليس سقف الآية.","The automatic cap for each ayah is 4. Page 1 plays twice as a whole; within each pass, its ayahs repeat by length up to 4. The number 2 counts page passes, not the ayah cap."],"m_automatic":["السقف الصريح {n}: عدد تكرار كل آية بحسب طولها داخل حدود التشغيل، ما لم تحدده قاعدة آية صريحة. تكرار المقاطع مستقل.","Explicit cap {n}: repeat each ayah according to its length within playback bounds, unless an explicit ayah rule fixes its count. Block repeats are independent."]};
     // Guide v2 (7 languages): written around how the parser decides; keys are new so stale locale text never overrides them.
-    const guideV2 = {"t1": {"ar": "حدود التلاوة والترقيم", "en": "Playback bounds and numbering", "fr": "Limites de lecture et numérotation", "tr": "Okuma sınırları ve numaralandırma", "ur": "تلاوت کی حدود اور نمبر", "bn": "তিলাওয়াতের সীমা ও নম্বর", "id": "Batas bacaan dan penomoran"}, "i1": {"ar": "كل أمر يعمل داخل وردك فقط. start و end يضيّقان مجال التشغيل، وأي حاوية in تُقص تلقائيًا على هذا المجال.", "en": "Every command works inside your Wird only. start and end narrow playback, and any in container is automatically clipped to that range.", "fr": "Chaque commande agit uniquement dans votre wird. start et end réduisent la lecture, et tout conteneur in est automatiquement limité à cette plage.", "tr": "Her komut yalnızca virdinizin içinde çalışır. start ve end okumayı daraltır; her in kabı bu aralığa otomatik olarak kırpılır.", "ur": "ہر حکم صرف آپ کے ورد کے اندر چلتا ہے۔ start اور end تلاوت کی حد تنگ کرتے ہیں، اور ہر in کنٹینر خود بخود اسی حد تک محدود ہو جاتا ہے۔", "bn": "প্রতিটি নির্দেশ শুধু আপনার উইরদের ভেতরে কাজ করে। start ও end পাঠের সীমা ছোট করে, আর যেকোনো in কন্টেইনার স্বয়ংক্রিয়ভাবে এই সীমায় কাটা হয়।", "id": "Setiap perintah hanya berlaku di dalam wirid Anda. start dan end mempersempit bacaan, dan setiap wadah in otomatis dipotong ke rentang itu."}, "bounds": {"ar": "البداية والنهاية", "en": "Start and end", "fr": "Début et fin", "tr": "Başlangıç ve bitiş", "ur": "آغاز اور اختتام", "bn": "শুরু ও শেষ", "id": "Awal dan akhir"}, "boundsHelp": {"ar": "يُكتبان قبل كل الأوامر الأخرى. رقم الآية يُذكر مع السورة فقط. إن غاب أحدهما بقي حد الورد كما هو.", "en": "Write them before every other command. An ayah number goes with a surah only. If one is missing, the Wird bound stays.", "fr": "À écrire avant toute autre commande. Un numéro de verset accompagne seulement une sourate. S’il en manque un, la limite du wird reste.", "tr": "Diğer tüm komutlardan önce yazılır. Ayet numarası yalnızca sureyle birlikte verilir. Biri yoksa virdin sınırı kalır.", "ur": "یہ باقی تمام احکام سے پہلے لکھے جاتے ہیں۔ آیت نمبر صرف سورت کے ساتھ آتا ہے۔ کوئی ایک نہ ہو تو ورد کی حد برقرار رہتی ہے۔", "bn": "অন্য সব নির্দেশের আগে লিখুন। আয়াত নম্বর শুধু সূরার সাথে দেওয়া যায়। একটি না থাকলে উইরদের সীমাই থাকে।", "id": "Ditulis sebelum perintah lain. Nomor ayat hanya bersama surah. Jika salah satunya tidak ada, batas wirid tetap."}, "numbers": {"ar": "الترقيم المطلق", "en": "Absolute numbering", "fr": "Numérotation absolue", "tr": "Mutlak numaralandırma", "ur": "مطلق نمبر", "bn": "পরম নম্বর", "id": "Penomoran mutlak"}, "numbersHelp": {"ar": "دون use global; تُعد الوحدات داخل وردك: surah 1 أول سورة فيه. معها تصبح أرقام المصحف. رقم الآية دائمًا رقمها الحقيقي في سورتها.", "en": "Without use global; units count inside your Wird: surah 1 is its first surah. With it, numbers are Mushaf numbers. An ayah number is always its real number in its surah.", "fr": "Sans use global;, les unités se comptent dans votre wird : surah 1 est sa première sourate. Avec, ce sont les numéros du Mushaf. Un numéro de verset est toujours son vrai numéro dans sa sourate.", "tr": "use global; olmadan birimler virdinizin içinde sayılır: surah 1 ilk suredir. Onunla Mushaf numaraları geçerlidir. Ayet numarası her zaman suresindeki gerçek numarasıdır.", "ur": "use global; کے بغیر اکائیاں آپ کے ورد کے اندر گنی جاتی ہیں: surah 1 اس کی پہلی سورت ہے۔ اس کے ساتھ مصحف کے نمبر ہوتے ہیں۔ آیت نمبر ہمیشہ اپنی سورت میں اصل نمبر ہے۔", "bn": "use global; ছাড়া একক গোনা হয় উইরদের ভেতরে: surah 1 মানে এর প্রথম সূরা। এটি থাকলে মুসহাফের নম্বর। আয়াত নম্বর সবসময় সূরার আসল নম্বর।", "id": "Tanpa use global; satuan dihitung di dalam wirid: surah 1 adalah surah pertamanya. Dengannya, nomor mengikuti mushaf. Nomor ayat selalu nomor aslinya dalam surah."}, "bounded": {"ar": "الحاوية داخل الحدود", "en": "Container within bounds", "fr": "Conteneur dans les limites", "tr": "Sınırlar içindeki kap", "ur": "حدود کے اندر کنٹینر", "bn": "সীমার ভেতরে কন্টেইনার", "id": "Wadah dalam batas"}, "boundedHelp": {"ar": "الحاوية in تتقاطع دائمًا مع حدود التلاوة: هنا تبدأ الصفحتان من الآية 5 لأن start يبدأ منها. هذا تلقائي ولا يمكن تغييره.", "en": "An in container always intersects the playback bounds: here both pages start at ayah 5 because start does. This is automatic and fixed.", "fr": "Un conteneur in croise toujours les limites de lecture : ici les deux pages commencent au verset 5, comme start. C’est automatique et fixe.", "tr": "in kabı her zaman okuma sınırlarıyla kesişir: burada iki sayfa da start gibi 5. ayetten başlar. Bu otomatiktir ve değiştirilemez.", "ur": "in کنٹینر ہمیشہ تلاوت کی حدود سے ملتا ہے: یہاں دونوں صفحے آیت 5 سے شروع ہوتے ہیں کیونکہ start وہیں سے ہے۔ یہ خودکار اور مستقل ہے۔", "bn": "in কন্টেইনার সবসময় পাঠের সীমার সাথে মিলে যায়: এখানে দুই পৃষ্ঠাই আয়াত ৫ থেকে শুরু, কারণ start সেখানে। এটি স্বয়ংক্রিয় ও স্থির।", "id": "Wadah in selalu berpotongan dengan batas bacaan: di sini kedua halaman mulai dari ayat 5 karena start dimulai di sana. Ini otomatis dan tetap."}, "t2": {"ar": "الوحدات والحاويات", "en": "Units and containers", "fr": "Unités et conteneurs", "tr": "Birimler ve kaplar", "ur": "اکائیاں اور کنٹینر", "bn": "একক ও কন্টেইনার", "id": "Satuan dan wadah"}, "i2": {"ar": "الصفحة والربع والحزب والجزء والسورة مجموعات من الآيات. نطاق الوحدات يُكرَّر وحدةً وحدة بالترتيب، والحاوية in تجعل الترقيم محليًا داخلها.", "en": "Page, rub, hizb, juz and surah are groups of ayahs. A range of units repeats one unit at a time, in order; an in container makes numbering local inside it.", "fr": "Page, rub, hizb, juz et sourate sont des groupes de versets. Une plage d’unités se répète unité par unité, dans l’ordre ; un conteneur in rend la numérotation locale.", "tr": "Sayfa, rub, hizb, cüz ve sure ayet gruplarıdır. Birim aralığı birer birer sırayla tekrarlanır; in kabı numaralandırmayı kendi içinde yerel yapar.", "ur": "صفحہ، ربع، حزب، جز اور سورت آیات کے مجموعے ہیں۔ اکائیوں کی حد ایک ایک کر کے ترتیب سے دہرائی جاتی ہے، اور in کنٹینر اپنے اندر نمبر مقامی بناتا ہے۔", "bn": "পৃষ্ঠা, রুব, হিজব, জুজ ও সূরা হলো আয়াতের গুচ্ছ। এককের পরিসর একটি একটি করে ক্রমানুসারে পুনরাবৃত্তি হয়; in কন্টেইনার ভেতরের নম্বর স্থানীয় করে।", "id": "Halaman, rub, hizb, juz, dan surah adalah kelompok ayat. Rentang satuan diulang satu per satu sesuai urutan; wadah in membuat penomoran lokal di dalamnya."}, "units": {"ar": "عدة وحدات", "en": "Several units", "fr": "Plusieurs unités", "tr": "Birden çok birim", "ur": "کئی اکائیاں", "bn": "একাধিক একক", "id": "Beberapa satuan"}, "unitsHelp": {"ar": "تُعاد الصفحة 1 كاملة مرتين، ثم الصفحة 2 مرتين. النطاق لا يُدمج في مقطع واحد.", "en": "Page 1 plays twice in full, then page 2 twice. The range is not merged into one passage.", "fr": "La page 1 est lue deux fois en entier, puis la page 2 deux fois. La plage n’est pas fusionnée en un seul passage.", "tr": "Sayfa 1 tamamen iki kez, sonra sayfa 2 iki kez okunur. Aralık tek bir parçada birleşmez.", "ur": "صفحہ 1 پورا دو بار، پھر صفحہ 2 دو بار چلتا ہے۔ حد ایک حصے میں نہیں ملتی۔", "bn": "পৃষ্ঠা ১ পুরোটা দুইবার, তারপর পৃষ্ঠা ২ দুইবার। পরিসর একটি অংশে মেশে না।", "id": "Halaman 1 diputar penuh dua kali, lalu halaman 2 dua kali. Rentang tidak digabung menjadi satu bagian."}, "local": {"ar": "ترقيم محلي", "en": "Local numbering", "fr": "Numérotation locale", "tr": "Yerel numara", "ur": "مقامی نمبر", "bn": "স্থানীয় নম্বর", "id": "Penomoran lokal"}, "localHelp": {"ar": "page 2 in rub 1..2 هي الصفحة الثانية داخل الربعين معًا، لا الصفحة 2 من الورد. نطاق الحاوية مكان واحد متصل.", "en": "page 2 in rub 1..2 is the second page inside both rubs together, not page 2 of the Wird. A container range is one continuous place.", "fr": "page 2 in rub 1..2 est la deuxième page à l’intérieur des deux rubs ensemble, pas la page 2 du wird. Une plage de conteneur est un seul lieu continu.", "tr": "page 2 in rub 1..2, iki rubun birlikte içindeki ikinci sayfadır, virdin 2. sayfası değil. Kap aralığı tek ve kesintisiz bir yerdir.", "ur": "page 2 in rub 1..2 دونوں ربعوں کے اندر دوسرا صفحہ ہے، ورد کا صفحہ 2 نہیں۔ کنٹینر کی حد ایک مسلسل جگہ ہے۔", "bn": "page 2 in rub 1..2 মানে দুই রুব মিলিয়ে ভেতরের দ্বিতীয় পৃষ্ঠা, উইরদের পৃষ্ঠা ২ নয়। কন্টেইনারের পরিসর একটি ধারাবাহিক জায়গা।", "id": "page 2 in rub 1..2 adalah halaman kedua di dalam kedua rub bersama, bukan halaman 2 wirid. Rentang wadah adalah satu tempat yang bersambung."}, "clip": {"ar": "القص بـ clip", "en": "Cutting with clip", "fr": "Couper avec clip", "tr": "clip ile kesme", "ur": "clip سے کاٹنا", "bn": "clip দিয়ে কাটা", "id": "Memotong dengan clip"}, "clipHelp": {"ar": "الصفحة 3 تعبر حدود السورة، فيأخذ clip جزءها الواقع داخلها فقط.", "en": "Page 3 crosses the surah boundary, so clip keeps only its part inside the surah.", "fr": "La page 3 franchit la limite de la sourate ; clip ne garde que sa partie à l’intérieur.", "tr": "Sayfa 3 sure sınırını geçer; clip yalnızca surenin içindeki kısmını alır.", "ur": "صفحہ 3 سورت کی حد سے گزرتا ہے، اس لیے clip صرف اندر والا حصہ لیتا ہے۔", "bn": "পৃষ্ঠা ৩ সূরার সীমা পার হয়, তাই clip শুধু ভেতরের অংশ রাখে।", "id": "Halaman 3 melewati batas surah, jadi clip hanya mengambil bagian di dalamnya."}, "noClip": {"ar": "بلا clip", "en": "Without clip", "fr": "Sans clip", "tr": "clip olmadan", "ur": "clip کے بغیر", "bn": "clip ছাড়া", "id": "Tanpa clip"}, "noClipHelp": {"ar": "السطر نفسه دون clip مرفوض برسالة تذكر الجزء الواقع داخل الحاوية. المحلل لا يقص أي وحدة بصمت.", "en": "The same line without clip is refused, and the message names the part inside the container. The parser never cuts a unit silently.", "fr": "La même ligne sans clip est refusée, et le message indique la partie à l’intérieur. L’analyseur ne coupe jamais une unité en silence.", "tr": "Aynı satır clip olmadan reddedilir; mesaj kabın içindeki kısmı söyler. Ayrıştırıcı hiçbir birimi sessizce kesmez.", "ur": "یہی سطر clip کے بغیر رد ہوتی ہے، اور پیغام کنٹینر کے اندر والا حصہ بتاتا ہے۔ تجزیہ کار کوئی اکائی خاموشی سے نہیں کاٹتا۔", "bn": "clip ছাড়া একই লাইন বাতিল হয়, আর বার্তা ভেতরের অংশটি জানায়। পার্সার কখনো চুপচাপ কোনো একক কাটে না।", "id": "Baris yang sama tanpa clip ditolak, dan pesannya menyebut bagian di dalam wadah. Parser tidak pernah memotong satuan diam-diam."}, "t3": {"ar": "المقطع وكل آية", "en": "Passage or each ayah", "fr": "Passage ou chaque verset", "tr": "Bölüm ya da her ayet", "ur": "حصہ یا ہر آیت", "bn": "অংশ নাকি প্রতিটি আয়াত", "id": "Bagian atau tiap ayat"}, "i3": {"ar": "نطاق الآيات بلا each مقطع واحد يُعاد كاملًا. مع each تُكرَّر كل آية وحدها قبل الانتقال إلى التالية.", "en": "An ayah range without each is one passage repeated in full. With each, every ayah repeats on its own before moving on.", "fr": "Une plage de versets sans each est un passage répété en entier. Avec each, chaque verset se répète seul avant de passer au suivant.", "tr": "each olmadan ayet aralığı tamamen tekrarlanan tek bir bölümdür. each ile her ayet sonrakine geçmeden önce tek başına tekrarlanır.", "ur": "each کے بغیر آیات کی حد ایک حصہ ہے جو پورا دہرایا جاتا ہے۔ each کے ساتھ ہر آیت اگلی سے پہلے الگ دہرائی جاتی ہے۔", "bn": "each ছাড়া আয়াতের পরিসর একটি অংশ, যা পুরোটা পুনরাবৃত্তি হয়। each থাকলে প্রতিটি আয়াত পরেরটিতে যাওয়ার আগে আলাদা পুনরাবৃত্তি হয়।", "id": "Rentang ayat tanpa each adalah satu bagian yang diulang penuh. Dengan each, tiap ayat diulang sendiri sebelum lanjut."}, "block": {"ar": "مقطع", "en": "Passage", "fr": "Passage", "tr": "Bölüm", "ur": "حصہ", "bn": "অংশ", "id": "Bagian"}, "blockHelp": {"ar": "تُقرأ الآيات 3 إلى 10 متتابعة، ثم تُعاد كلها مرة ثانية.", "en": "Ayahs 3 to 10 play in order, then the whole passage plays again.", "fr": "Les versets 3 à 10 sont lus à la suite, puis tout le passage recommence.", "tr": "3–10. ayetler sırayla okunur, sonra bölümün tamamı yeniden okunur.", "ur": "آیات 3 سے 10 ترتیب سے پڑھی جاتی ہیں، پھر پورا حصہ دوبارہ۔", "bn": "আয়াত ৩ থেকে ১০ ক্রমানুসারে, তারপর পুরো অংশ আবার।", "id": "Ayat 3 sampai 10 dibaca berurutan, lalu seluruh bagian diulang."}, "each": {"ar": "كل آية مع استثناء", "en": "Each ayah, one exception", "fr": "Chaque verset, une exception", "tr": "Her ayet, bir istisna", "ur": "ہر آیت، ایک استثنا", "bn": "প্রতিটি আয়াত, একটি ব্যতিক্রম", "id": "Tiap ayat, satu pengecualian"}, "eachHelp": {"ar": "كل آية من 3 إلى 10 تُقرأ مرتين قبل التالية، والآية 7 أربع مرات لأن السطر المخصص لها أدق.", "en": "Each ayah from 3 to 10 plays twice before the next; ayah 7 plays four times because its own line is more specific.", "fr": "Chaque verset de 3 à 10 est lu deux fois ; le verset 7 quatre fois, car sa ligne est plus précise.", "tr": "3–10 arasındaki her ayet ikişer kez okunur; 7. ayet dört kez, çünkü kendi satırı daha özeldir.", "ur": "3 سے 10 تک ہر آیت دو بار، اور آیت 7 چار بار کیونکہ اس کی اپنی سطر زیادہ مخصوص ہے۔", "bn": "৩ থেকে ১০ প্রতিটি আয়াত দুইবার; আয়াত ৭ চারবার, কারণ এর নিজস্ব লাইন বেশি নির্দিষ্ট।", "id": "Tiap ayat 3 sampai 10 dibaca dua kali; ayat 7 empat kali karena barisnya lebih spesifik."}, "relative": {"ar": "بالموضع لا بالرقم", "en": "By position, not number", "fr": "Par position, pas par numéro", "tr": "Numaraya değil, sıraya göre", "ur": "نمبر نہیں، ترتیب سے", "bn": "নম্বর নয়, অবস্থান অনুযায়ী", "id": "Menurut posisi, bukan nomor"}, "relativeHelp": {"ar": "relative تعدّ الآيات بترتيبها داخل المجال: الثالثة حتى العاشرة في السورة، أيًّا كانت أرقامها.", "en": "relative counts ayahs by their order in the scope: the third to the tenth in the surah, whatever their numbers.", "fr": "relative compte les versets selon leur ordre : du troisième au dixième de la sourate, quels que soient leurs numéros.", "tr": "relative ayetleri kapsamdaki sırasına göre sayar: suredeki üçüncüden onuncuya, numaraları ne olursa olsun.", "ur": "relative آیات کو دائرے میں ترتیب سے گنتا ہے: سورت میں تیسری سے دسویں تک، نمبر جو بھی ہوں۔", "bn": "relative আয়াত গোনে পরিসরের ক্রম অনুযায়ী: সূরায় তৃতীয় থেকে দশম, নম্বর যা-ই হোক।", "id": "relative menghitung ayat menurut urutannya: ketiga sampai kesepuluh dalam surah, apa pun nomornya."}, "all": {"ar": "كل آيات الورد", "en": "Every ayah of the Wird", "fr": "Tous les versets du wird", "tr": "Virdin tüm ayetleri", "ur": "ورد کی ہر آیت", "bn": "উইরদের প্রতিটি আয়াত", "id": "Semua ayat wirid"}, "allHelp": {"ar": "each all ayah تكرر كل آية في الورد مرتين. و all ayah دون each تعيد الورد كله كمقطع واحد.", "en": "each all ayah repeats every ayah of the Wird twice. all ayah without each repeats the whole Wird as one passage.", "fr": "each all ayah répète chaque verset du wird deux fois. all ayah sans each répète tout le wird comme un passage.", "tr": "each all ayah virdin her ayetini ikişer kez tekrarlar. each olmadan all ayah virdi tek bölüm olarak tekrarlar.", "ur": "each all ayah ورد کی ہر آیت دو بار دہراتا ہے۔ each کے بغیر all ayah پورا ورد ایک حصے کی طرح دہراتا ہے۔", "bn": "each all ayah উইরদের প্রতিটি আয়াত দুইবার। each ছাড়া all ayah পুরো উইরদ একটি অংশ হিসেবে।", "id": "each all ayah mengulang tiap ayat wirid dua kali. all ayah tanpa each mengulang seluruh wirid sebagai satu bagian."}, "ambiguity": {"ar": "رقم في أكثر من سورة", "en": "Number in several surahs", "fr": "Numéro dans plusieurs sourates", "tr": "Birden çok surede numara", "ur": "کئی سورتوں میں نمبر", "bn": "একাধিক সূরায় নম্বর", "id": "Nomor di beberapa surah"}, "ambiguityHelp": {"ar": "الصفحتان 3–4 تضمان الآية 28 من سورتين. دون all يُرفض السطر حتى تحدد السورة بـ in surah. مع all تُكرَّر كلتاهما.", "en": "Pages 3–4 contain ayah 28 of two surahs. Without all the line is refused until you name the surah with in surah; with all, both repeat.", "fr": "Les pages 3–4 contiennent le verset 28 de deux sourates. Sans all la ligne est refusée tant que la sourate n’est pas précisée avec in surah ; avec all, les deux sont répétés.", "tr": "3–4. sayfalar iki surenin 28. ayetini içerir. all olmadan sure in surah ile belirtilene kadar satır reddedilir; all ile ikisi de tekrarlanır.", "ur": "صفحات 3–4 میں دو سورتوں کی آیت 28 ہے۔ all کے بغیر سطر رد ہوگی جب تک in surah سے سورت نہ بتائیں؛ all کے ساتھ دونوں دہرائی جاتی ہیں۔", "bn": "পৃষ্ঠা ৩–৪-এ দুই সূরার আয়াত ২৮ আছে। all ছাড়া in surah দিয়ে সূরা না বলা পর্যন্ত লাইন বাতিল; all দিলে দুটোই পুনরাবৃত্তি হয়।", "id": "Halaman 3–4 memuat ayat 28 dari dua surah. Tanpa all baris ditolak sampai surah disebut dengan in surah; dengan all keduanya diulang."}, "t4": {"ar": "الوقفات والسرعة", "en": "Pauses and speed", "fr": "Pauses et vitesse", "tr": "Duraklamalar ve hız", "ur": "وقفے اور رفتار", "bn": "বিরতি ও গতি", "id": "Jeda dan kecepatan"}, "i4": {"ar": "reply وقفة بين تكرارات الشيء نفسه، و between وقفة عند الانتقال إلى التالي. تُكتب في سطر مستقل أو داخل سطر التكرار.", "en": "reply pauses between repetitions of the same thing; between pauses when moving to the next. Write them on their own line or inside the repeat line.", "fr": "reply fait une pause entre les répétitions d’un même élément ; between au passage au suivant. À écrire sur une ligne à part ou dans la ligne de répétition.", "tr": "reply aynı şeyin tekrarları arasında, between sonrakine geçerken duraklar. Ayrı satıra ya da tekrar satırının içine yazılır.", "ur": "reply ایک ہی چیز کی تکرار کے درمیان وقفہ ہے، اور between اگلے پر جاتے وقت۔ الگ سطر میں یا تکرار کی سطر کے اندر لکھیں۔", "bn": "reply একই জিনিসের পুনরাবৃত্তির মাঝে বিরতি, between পরেরটিতে যাওয়ার সময়। আলাদা লাইনে বা পুনরাবৃত্তির লাইনের ভেতরে লিখুন।", "id": "reply adalah jeda di antara pengulangan hal yang sama; between saat pindah ke berikutnya. Tulis di baris sendiri atau di dalam baris pengulangan."}, "reply": {"ar": "وقفة بين التكرارات", "en": "Pause between repeats", "fr": "Pause entre répétitions", "tr": "Tekrarlar arası duraklama", "ur": "تکرار کے درمیان وقفہ", "bn": "পুনরাবৃত্তির মাঝে বিরতি", "id": "Jeda antar-pengulangan"}, "replyHelp": {"ar": "ثانيتان بين قراءتي الآية نفسها، ولا وقفة بعد آخر قراءة.", "en": "Two seconds between the two readings of the same ayah; no pause after the last reading.", "fr": "Deux secondes entre les deux lectures du même verset ; pas de pause après la dernière.", "tr": "Aynı ayetin iki okuması arasında iki saniye; son okumadan sonra duraklama yok.", "ur": "ایک ہی آیت کی دو قراءتوں کے درمیان دو سیکنڈ؛ آخری کے بعد وقفہ نہیں۔", "bn": "একই আয়াতের দুই পাঠের মাঝে দুই সেকেন্ড; শেষ পাঠের পরে বিরতি নেই।", "id": "Dua detik di antara dua bacaan ayat yang sama; tanpa jeda setelah bacaan terakhir."}, "between": {"ar": "وقفة عند الانتقال", "en": "Pause when moving on", "fr": "Pause au passage", "tr": "Geçişte duraklama", "ur": "منتقلی پر وقفہ", "bn": "পরিবর্তনের সময় বিরতি", "id": "Jeda saat berpindah"}, "betweenHelp": {"ar": "ثانيتان بعد آخر قراءة لكل آية، قبل الانتقال إلى الآية التالية.", "en": "Two seconds after the last reading of each ayah, before moving to the next ayah.", "fr": "Deux secondes après la dernière lecture de chaque verset, avant le suivant.", "tr": "Her ayetin son okumasından sonra, sonrakine geçmeden iki saniye.", "ur": "ہر آیت کی آخری قراءت کے بعد، اگلی آیت سے پہلے دو سیکنڈ۔", "bn": "প্রতিটি আয়াতের শেষ পাঠের পর, পরের আয়াতের আগে দুই সেকেন্ড।", "id": "Dua detik setelah bacaan terakhir tiap ayat, sebelum pindah ke ayat berikutnya."}, "inline": {"ar": "داخل سطر التكرار", "en": "Inside the repeat line", "fr": "Dans la ligne de répétition", "tr": "Tekrar satırının içinde", "ur": "تکرار کی سطر کے اندر", "bn": "পুনরাবৃত্তির লাইনের ভেতরে", "id": "Di dalam baris pengulangan"}, "inlineHelp": {"ar": "بعد الهدف يمكن كتابة pause و speed و clip بأي ترتيب، كل منها كاملًا ومرة واحدة. الوقفة تعود على الهدف نفسه.", "en": "After the target you can write pause, speed and clip in any order, each complete and once. The pause applies to the same target.", "fr": "Après la cible, écrivez pause, speed et clip dans n’importe quel ordre, chacun complet et une seule fois. La pause s’applique à la même cible.", "tr": "Hedeften sonra pause, speed ve clip herhangi bir sırayla, her biri eksiksiz ve bir kez yazılabilir. Duraklama aynı hedefe uygulanır.", "ur": "ہدف کے بعد pause، speed اور clip کسی بھی ترتیب سے، ہر ایک مکمل اور ایک بار لکھ سکتے ہیں۔ وقفہ اسی ہدف پر لاگو ہوتا ہے۔", "bn": "লক্ষ্যের পরে pause, speed ও clip যেকোনো ক্রমে, প্রতিটি সম্পূর্ণ ও একবার লেখা যায়। বিরতি একই লক্ষ্যে প্রযোজ্য।", "id": "Setelah target, tulis pause, speed, dan clip dalam urutan apa pun, masing-masing lengkap dan sekali. Jeda berlaku untuk target yang sama."}, "speed": {"ar": "السرعة", "en": "Speed", "fr": "Vitesse", "tr": "Hız", "ur": "رفتار", "bn": "গতি", "id": "Kecepatan"}, "speedHelp": {"ar": "set speed للورد كله، و set مع هدف لسرعة خاصة به: الآية 7 بسرعة 1.1 وبقية الورد 1.2.", "en": "set speed sets the whole Wird; set with a target sets its own speed: ayah 7 at 1.1, the rest at 1.2.", "fr": "set speed règle tout le wird ; set avec une cible règle sa vitesse : verset 7 à 1,1, le reste à 1,2.", "tr": "set speed tüm virdi ayarlar; hedefle set kendi hızını ayarlar: 7. ayet 1.1, kalanı 1.2.", "ur": "set speed پورے ورد کی رفتار ہے؛ ہدف کے ساتھ set اس کی اپنی رفتار: آیت 7 پر 1.1، باقی 1.2۔", "bn": "set speed পুরো উইরদের গতি; লক্ষ্যসহ set তার নিজের গতি: আয়াত ৭ ১.১, বাকি ১.২।", "id": "set speed untuk seluruh wirid; set dengan target untuk kecepatannya sendiri: ayat 7 pada 1,1, sisanya 1,2."}, "t5": {"ar": "الأولوية", "en": "Priority", "fr": "Priorité", "tr": "Öncelik", "ur": "ترجیح", "bn": "অগ্রাধিকার", "id": "Prioritas"}, "i5": {"ar": "إذا غطّت قاعدتان الآية نفسها فالأخص يتقدم: الآية المفردة أخص من each، والمقطع الأصغر أخص من الأكبر، والسطر المستقل يتقدم على ما كُتب داخل سطر التكرار.", "en": "When two rules cover the same ayah, the more specific wins: a single ayah beats each, a smaller passage beats a larger one, and a dedicated line beats what is written inside a repeat line.", "fr": "Quand deux règles couvrent le même verset, la plus précise l’emporte : un verset seul bat each, un passage plus court bat un plus long, et une ligne dédiée bat ce qui est écrit dans une ligne de répétition.", "tr": "İki kural aynı ayeti kapsarsa daha özel olan kazanır: tek ayet each’i, küçük bölüm büyüğünü, ayrı satır da tekrar satırı içindekini geçer.", "ur": "جب دو قواعد ایک ہی آیت پر ہوں تو زیادہ مخصوص غالب ہے: اکیلی آیت each سے، چھوٹا حصہ بڑے سے، اور الگ سطر تکرار کی سطر کے اندر لکھے سے۔", "bn": "দুটি নিয়ম একই আয়াতে পড়লে বেশি নির্দিষ্টটি জেতে: একক আয়াত each-কে, ছোট অংশ বড়টিকে, আর আলাদা লাইন পুনরাবৃত্তির লাইনের ভেতরেরটিকে।", "id": "Jika dua aturan mencakup ayat yang sama, yang lebih spesifik menang: ayat tunggal mengalahkan each, bagian kecil mengalahkan yang besar, dan baris khusus mengalahkan yang ditulis di dalam baris pengulangan."}, "smaller": {"ar": "الأصغر يتقدم", "en": "Smaller wins", "fr": "Le plus petit l’emporte", "tr": "Küçük olan kazanır", "ur": "چھوٹا غالب", "bn": "ছোটটি জেতে", "id": "Yang kecil menang"}, "smallerHelp": {"ar": "الآيات 3–4 تُعاد 3 مرات، وبقية المقطع 1–6 تُعاد مرتين على قطعتين: 1–2 ثم 5–6. المقطع الأكبر لا يُسمع كاملًا.", "en": "Ayahs 3–4 repeat three times; the rest of passage 1–6 repeats twice in two pieces, 1–2 then 5–6. The larger passage is never heard whole.", "fr": "Les versets 3–4 sont répétés trois fois ; le reste du passage 1–6 deux fois, en deux morceaux : 1–2 puis 5–6. Le grand passage n’est jamais entendu entier.", "tr": "3–4. ayetler üç kez; 1–6 bölümünün kalanı iki parçada iki kez: 1–2, sonra 5–6. Büyük bölüm hiç bütün duyulmaz.", "ur": "آیات 3–4 تین بار؛ حصہ 1–6 کا باقی دو ٹکڑوں میں دو بار: 1–2 پھر 5–6۔ بڑا حصہ کبھی پورا نہیں سنا جاتا۔", "bn": "আয়াত ৩–৪ তিনবার; অংশ ১–৬-এর বাকিটা দুই টুকরায় দুইবার: ১–২, তারপর ৫–৬। বড় অংশটি কখনো পুরো শোনা যায় না।", "id": "Ayat 3–4 diulang tiga kali; sisa bagian 1–6 dua kali dalam dua potong: 1–2 lalu 5–6. Bagian besar tidak pernah terdengar utuh."}, "lineWins": {"ar": "السطر المستقل يتقدم", "en": "Dedicated line wins", "fr": "La ligne dédiée l’emporte", "tr": "Ayrı satır kazanır", "ur": "الگ سطر غالب", "bn": "আলাদা লাইন জেতে", "id": "Baris khusus menang"}, "lineWinsHelp": {"ar": "الوقفة المستقلة 5 ثوانٍ تلغي وقفة الثانيتين المكتوبة داخل سطر التكرار. والأمر نفسه للسرعة.", "en": "The dedicated 5-second pause overrides the 2-second pause written inside the repeat line. The same holds for speed.", "fr": "La pause dédiée de 5 secondes remplace celle de 2 secondes écrite dans la ligne de répétition. Pareil pour la vitesse.", "tr": "Ayrı 5 saniyelik duraklama, tekrar satırındaki 2 saniyeyi geçersiz kılar. Hız için de aynıdır.", "ur": "الگ 5 سیکنڈ کا وقفہ تکرار کی سطر کے اندر لکھے 2 سیکنڈ کو منسوخ کرتا ہے۔ رفتار کے لیے بھی یہی۔", "bn": "আলাদা ৫ সেকেন্ডের বিরতি পুনরাবৃত্তির লাইনের ভেতরের ২ সেকেন্ডকে বাতিল করে। গতির ক্ষেত্রেও একই।", "id": "Jeda khusus 5 detik menggantikan jeda 2 detik di dalam baris pengulangan. Sama untuk kecepatan."}, "multiply": {"ar": "التكرار يتضاعف", "en": "Repeats multiply", "fr": "Les répétitions se multiplient", "tr": "Tekrarlar çarpılır", "ur": "تکرار ضرب ہوتی ہے", "bn": "পুনরাবৃত্তি গুণিত হয়", "id": "Pengulangan berlipat"}, "multiplyHelp": {"ar": "تكرار الآية يُضرب في تكرار مقطعها: الآية 2 تُقرأ 3 مرات في كل مرور على المقطع 1–4، أي 6 مرات.", "en": "An ayah’s repeat multiplies with its passage’s repeat: ayah 2 plays three times on each pass of 1–4, six times in all.", "fr": "La répétition d’un verset se multiplie avec celle de son passage : le verset 2 est lu trois fois à chaque passage de 1–4, soit six fois.", "tr": "Ayet tekrarı bölümünün tekrarıyla çarpılır: 2. ayet 1–4 bölümünün her geçişinde üç kez, toplam altı kez okunur.", "ur": "آیت کی تکرار اپنے حصے کی تکرار سے ضرب ہوتی ہے: حصہ 1–4 کے ہر دور میں آیت 2 تین بار، کل چھ بار۔", "bn": "আয়াতের পুনরাবৃত্তি তার অংশের পুনরাবৃত্তির সাথে গুণ হয়: ১–৪ অংশের প্রতি পাঠে আয়াত ২ তিনবার, মোট ছয়বার।", "id": "Pengulangan ayat dikalikan dengan pengulangan bagiannya: ayat 2 dibaca tiga kali di tiap putaran 1–4, total enam kali."}, "t6": {"ar": "التكرار التلقائي", "en": "Automatic repeat", "fr": "Répétition automatique", "tr": "Otomatik tekrar", "ur": "خودکار تکرار", "bn": "স্বয়ংক্রিয় পুনরাবৃত্তি", "id": "Pengulangan otomatis"}, "i6": {"ar": "يحسب عدد تكرار كل آية من طولها مقارنة بأطول آية في القاعدة نفسها، وعدد القاعدة هو السقف. الأطول يأخذ السقف، والأقصر أقل منه، ومرة واحدة على الأقل.", "en": "Each ayah’s count comes from its length compared with the longest ayah of the same rule; the rule’s count is the cap. The longest gets the cap, shorter ones fewer, at least once.", "fr": "Le nombre de chaque verset dépend de sa longueur par rapport au plus long verset de la même règle ; le nombre de la règle est le plafond. Le plus long l’atteint, les plus courts moins, au moins une fois.", "tr": "Her ayetin sayısı, aynı kuraldaki en uzun ayete göre uzunluğundan hesaplanır; kuralın sayısı tavandır. En uzun tavana ulaşır, kısalar daha az, en az bir kez.", "ur": "ہر آیت کی تعداد اسی قاعدے کی سب سے لمبی آیت کے مقابلے میں اس کی لمبائی سے آتی ہے؛ قاعدے کی تعداد حد ہے۔ سب سے لمبی حد تک، چھوٹی کم، کم از کم ایک بار۔", "bn": "প্রতিটি আয়াতের সংখ্যা একই নিয়মের দীর্ঘতম আয়াতের তুলনায় তার দৈর্ঘ্য থেকে আসে; নিয়মের সংখ্যাই সর্বোচ্চ। দীর্ঘতমটি সর্বোচ্চ, ছোটগুলো কম, অন্তত একবার।", "id": "Jumlah tiap ayat dihitung dari panjangnya dibanding ayat terpanjang dalam aturan yang sama; jumlah aturan adalah batas atas. Yang terpanjang mencapai batas, yang pendek lebih sedikit, minimal sekali."}, "auto": {"ar": "توزيع تلقائي", "en": "Automatic spread", "fr": "Répartition automatique", "tr": "Otomatik dağılım", "ur": "خودکار تقسیم", "bn": "স্বয়ংক্রিয় বণ্টন", "id": "Sebaran otomatis"}, "autoHelp": {"ar": "يتوزع التكرار بحسب الطول حتى 4 مرات في الورد، وحتى 6 في الصفحة 1 لأن قاعدتها أخص.", "en": "Repeats spread by length up to 4 across the Wird, and up to 6 on page 1 because its rule is more specific.", "fr": "Les répétitions se répartissent selon la longueur jusqu’à 4 dans le wird, et jusqu’à 6 en page 1 car sa règle est plus précise.", "tr": "Tekrarlar uzunluğa göre virdde en fazla 4, sayfa 1’de en fazla 6 olarak dağılır, çünkü kuralı daha özeldir.", "ur": "تکرار لمبائی کے مطابق ورد میں 4 تک، اور صفحہ 1 میں 6 تک تقسیم ہوتی ہے کیونکہ اس کا قاعدہ زیادہ مخصوص ہے۔", "bn": "দৈর্ঘ্য অনুযায়ী পুনরাবৃত্তি উইরদে ৪ পর্যন্ত, আর পৃষ্ঠা ১-এ ৬ পর্যন্ত, কারণ এর নিয়ম বেশি নির্দিষ্ট।", "id": "Pengulangan tersebar menurut panjang hingga 4 di seluruh wirid, dan hingga 6 di halaman 1 karena aturannya lebih spesifik."}, "fixed": {"ar": "each يبقى ثابتًا", "en": "each stays fixed", "fr": "each reste fixe", "tr": "each sabit kalır", "ur": "each مستقل رہتا ہے", "bn": "each স্থির থাকে", "id": "each tetap"}, "fixedHelp": {"ar": "مجالات each لا يغيّرها التكرار التلقائي: الآيات 1–3 مرتان بالضبط، والبقية بحسب الطول.", "en": "Automatic repeat does not change each ranges: ayahs 1–3 play exactly twice, the rest by length.", "fr": "La répétition automatique ne modifie pas les plages each : versets 1–3 exactement deux fois, le reste selon la longueur.", "tr": "Otomatik tekrar each aralıklarını değiştirmez: 1–3. ayetler tam iki kez, kalanı uzunluğa göre.", "ur": "خودکار تکرار each کی حدود نہیں بدلتی: آیات 1–3 ٹھیک دو بار، باقی لمبائی کے مطابق۔", "bn": "স্বয়ংক্রিয় পুনরাবৃত্তি each পরিসর বদলায় না: আয়াত ১–৩ ঠিক দুইবার, বাকিগুলো দৈর্ঘ্য অনুযায়ী।", "id": "Pengulangan otomatis tidak mengubah rentang each: ayat 1–3 tepat dua kali, sisanya menurut panjang."}, "t0": {"ar": "مقدمة", "en": "Introduction", "fr": "Introduction", "tr": "Giriş", "ur": "تعارف", "bn": "ভূমিকা", "id": "Pengantar"}, "i0": {"ar": "لغة التكرار طريقة قصيرة ودقيقة لتقول لمحراب كيف تريد أن تستمع: أي جزء من وردك، وكم مرة، وبأي وقفات وسرعة. كل سطر قاعدة واحدة، والمحلل يفحص الكود قبل التشغيل فلا يُشغَّل شيء خاطئ بصمت، ونبرة يكتبه لك إن وصفت ما تريد بكلماتك. مرّر على أي كلمة في الأمثلة لترى معناها.", "en": "The repeat language is a short, precise way to tell Mihrab how you want to listen: which part of your Wird, how many times, with which pauses and speed. Each line is one rule; the parser checks the code before playback, so nothing wrong plays silently, and Nabra writes it for you if you describe what you want in your own words. Hover any word in the examples to see what it means.", "fr": "Le langage de répétition est une façon courte et précise de dire à Mihrab comment écouter : quelle partie du wird, combien de fois, avec quelles pauses et quelle vitesse. Chaque ligne est une règle ; l’analyseur vérifie le code avant la lecture, rien de faux n’est joué en silence, et Nabra l’écrit pour vous si vous décrivez votre besoin. Survolez un mot des exemples pour voir son sens.", "tr": "Tekrar dili, Mihrab’a nasıl dinlemek istediğinizi kısa ve kesin söylemenin yoludur: virdin hangi kısmı, kaç kez, hangi duraklama ve hızla. Her satır bir kuraldır; ayrıştırıcı kodu çalmadan önce denetler, hatalı hiçbir şey sessizce çalınmaz, ve isteğinizi kendi sözlerinizle anlatırsanız Nabra yazar. Anlamını görmek için örneklerdeki bir kelimenin üzerine gelin.", "ur": "تکرار کی زبان محراب کو یہ بتانے کا مختصر اور درست طریقہ ہے کہ آپ کیسے سننا چاہتے ہیں: ورد کا کون سا حصہ، کتنی بار، کن وقفوں اور رفتار سے۔ ہر سطر ایک قاعدہ ہے؛ تجزیہ کار چلانے سے پہلے کوڈ جانچتا ہے، کوئی غلطی خاموشی سے نہیں چلتی، اور اپنی بات اپنے الفاظ میں بتائیں تو نبرہ لکھ دیتا ہے۔ معنی دیکھنے کے لیے مثالوں کے کسی لفظ پر ماؤس لے جائیں۔", "bn": "পুনরাবৃত্তির ভাষা হলো মিহরাবকে আপনি কীভাবে শুনতে চান তা সংক্ষেপে ও নির্ভুলভাবে বলার উপায়: উইরদের কোন অংশ, কতবার, কোন বিরতি ও গতিতে। প্রতিটি লাইন একটি নিয়ম; পার্সার বাজানোর আগে কোড যাচাই করে, তাই ভুল কিছু চুপচাপ বাজে না, আর নিজের ভাষায় বললে নাবরা লিখে দেয়। অর্থ দেখতে উদাহরণের যেকোনো শব্দে মাউস রাখুন।", "id": "Bahasa pengulangan adalah cara singkat dan tepat untuk memberi tahu Mihrab cara Anda ingin mendengar: bagian wirid mana, berapa kali, dengan jeda dan kecepatan apa. Setiap baris adalah satu aturan; parser memeriksa kode sebelum diputar sehingga tidak ada yang salah diputar diam-diam, dan Nabra menuliskannya jika Anda menjelaskan keinginan Anda. Arahkan kursor ke kata mana pun dalam contoh untuk melihat artinya."}, "first": {"ar": "أول سطر", "en": "A first line", "fr": "Une première ligne", "tr": "İlk satır", "ur": "پہلی سطر", "bn": "প্রথম লাইন", "id": "Baris pertama"}, "firstHelp": {"ar": "فعل، ثم هدف، ثم عدد: كرر الصفحة الأولى من وردك ثلاث مرات. هذا كل ما تحتاجه للبداية.", "en": "A verb, a target, a count: repeat the first page of your Wird three times. That is all you need to start.", "fr": "Un verbe, une cible, un nombre : répéter la première page du wird trois fois. C’est tout pour commencer.", "tr": "Bir fiil, bir hedef, bir sayı: virdinizin ilk sayfasını üç kez tekrarla. Başlamak için bu kadarı yeter.", "ur": "فعل، ہدف، تعداد: اپنے ورد کا پہلا صفحہ تین بار دہرائیں۔ شروع کرنے کے لیے یہی کافی ہے۔", "bn": "ক্রিয়া, লক্ষ্য, সংখ্যা: উইরদের প্রথম পৃষ্ঠা তিনবার। শুরু করতে এটুকুই যথেষ্ট।", "id": "Kata kerja, target, jumlah: ulangi halaman pertama wirid tiga kali. Itu saja untuk mulai."}, "together": {"ar": "جلسة كاملة", "en": "A full session", "fr": "Une séance complète", "tr": "Tam bir oturum", "ur": "مکمل نشست", "bn": "পূর্ণ একটি সেশন", "id": "Satu sesi lengkap"}, "togetherHelp": {"ar": "أسطر قليلة تصنع جلسة حفظ: من الآية 1 إلى 10، كل آية ثلاث مرات مع ثانية بين القراءتين، والآية 5 خمس مرات، وسرعة أهدأ قليلًا.", "en": "A few lines make a memorization session: ayahs 1 to 10, each three times with a second between readings, ayah 5 five times, and a slightly calmer speed.", "fr": "Quelques lignes font une séance de mémorisation : versets 1 à 10, chacun trois fois avec une seconde entre les lectures, le verset 5 cinq fois, et une vitesse un peu plus calme.", "tr": "Birkaç satır bir ezber oturumu kurar: 1–10. ayetler, her biri okumalar arasında bir saniyeyle üç kez, 5. ayet beş kez ve biraz daha sakin bir hız.", "ur": "چند سطریں حفظ کی نشست بناتی ہیں: آیات 1 تا 10، ہر آیت تین بار اور قراءتوں کے درمیان ایک سیکنڈ، آیت 5 پانچ بار، اور قدرے پرسکون رفتار۔", "bn": "কয়েকটি লাইনেই মুখস্থের সেশন: আয়াত ১ থেকে ১০, প্রতিটি তিনবার, দুই পাঠের মাঝে এক সেকেন্ড, আয়াত ৫ পাঁচবার, আর একটু ধীর গতি।", "id": "Beberapa baris membentuk sesi hafalan: ayat 1 sampai 10, tiap ayat tiga kali dengan satu detik di antara bacaan, ayat 5 lima kali, dan kecepatan sedikit lebih tenang."}, "hoverHint": {"ar": "مرّر على أي كلمة (أو المسها) لترى معناها في السطر.", "en": "Hover (or tap) any word to see what it means in the line.", "fr": "Survolez (ou touchez) un mot pour voir son sens dans la ligne.", "tr": "Satırdaki anlamını görmek için bir kelimenin üzerine gelin (ya da dokunun).", "ur": "سطر میں معنی دیکھنے کے لیے کسی لفظ پر ماؤس لے جائیں (یا چھوئیں)۔", "bn": "লাইনে অর্থ দেখতে যেকোনো শব্দে মাউস রাখুন (বা স্পর্শ করুন)।", "id": "Arahkan kursor (atau ketuk) kata mana pun untuk melihat artinya dalam baris."}, "m_repeat": {"ar": "repeat: يحدد ما يُعاد، وعدده في آخر السطر.", "en": "repeat: says what to play again; the count ends the line.", "fr": "repeat : indique ce qui est répété ; le nombre termine la ligne.", "tr": "repeat: neyin tekrarlanacağını söyler; sayı satırın sonundadır.", "ur": "repeat: بتاتا ہے کیا دہرانا ہے؛ تعداد سطر کے آخر میں ہے۔", "bn": "repeat: কী পুনরাবৃত্তি হবে তা বলে; সংখ্যা লাইনের শেষে।", "id": "repeat: menyatakan apa yang diulang; jumlahnya di akhir baris."}, "m_pauseLine": {"ar": "pause: لا يكرر شيئًا، بل يضيف صمتًا في موضع محدد.", "en": "pause: repeats nothing; it adds silence at a set place.", "fr": "pause : ne répète rien ; ajoute un silence à un endroit précis.", "tr": "pause: hiçbir şeyi tekrarlamaz; belirli bir yere sessizlik ekler.", "ur": "pause: کچھ نہیں دہراتا؛ مقررہ جگہ پر خاموشی ڈالتا ہے۔", "bn": "pause: কিছু পুনরাবৃত্তি করে না; নির্দিষ্ট জায়গায় নীরবতা যোগ করে।", "id": "pause: tidak mengulang apa pun; menambah hening di tempat tertentu."}, "m_set": {"ar": "set: يضبط السرعة لهدف محدد.", "en": "set: sets the speed for a target.", "fr": "set : règle la vitesse d’une cible.", "tr": "set: bir hedefin hızını ayarlar.", "ur": "set: کسی ہدف کی رفتار مقرر کرتا ہے۔", "bn": "set: একটি লক্ষ্যের গতি ঠিক করে।", "id": "set: mengatur kecepatan untuk satu target."}, "m_each": {"ar": "each: كل آية وحدها، لا المقطع كاملًا.", "en": "each: every ayah on its own, not the whole passage.", "fr": "each : chaque verset seul, pas le passage entier.", "tr": "each: tüm bölüm değil, her ayet tek başına.", "ur": "each: ہر آیت الگ، پورا حصہ نہیں۔", "bn": "each: পুরো অংশ নয়, প্রতিটি আয়াত আলাদা।", "id": "each: tiap ayat sendiri, bukan seluruh bagian."}, "m_all": {"ar": "all: كل ما يطابق داخل المجال.", "en": "all: everything that matches in the scope.", "fr": "all : tout ce qui correspond dans la portée.", "tr": "all: kapsamdaki eşleşen her şey.", "ur": "all: دائرے میں ملنے والی ہر چیز۔", "bn": "all: পরিসরে মেলে এমন সবকিছু।", "id": "all: semua yang cocok dalam cakupan."}, "m_relative": {"ar": "relative: بالترتيب داخل المجال، لا برقم الآية.", "en": "relative: by order in the scope, not by ayah number.", "fr": "relative : par ordre dans la portée, pas par numéro.", "tr": "relative: ayet numarasına değil, kapsamdaki sıraya göre.", "ur": "relative: آیت نمبر نہیں، دائرے میں ترتیب سے۔", "bn": "relative: আয়াত নম্বর নয়, পরিসরের ক্রম অনুযায়ী।", "id": "relative: menurut urutan dalam cakupan, bukan nomor ayat."}, "m_clip": {"ar": "clip: يأخذ الجزء الواقع داخل الحاوية فقط.", "en": "clip: keeps only the part inside the container.", "fr": "clip : ne garde que la partie dans le conteneur.", "tr": "clip: yalnızca kabın içindeki kısmı alır.", "ur": "clip: صرف کنٹینر کے اندر والا حصہ لیتا ہے۔", "bn": "clip: শুধু কন্টেইনারের ভেতরের অংশ রাখে।", "id": "clip: hanya mengambil bagian di dalam wadah."}, "m_target": {"ar": "الهدف: {what}.", "en": "Target: {what}.", "fr": "Cible : {what}.", "tr": "Hedef: {what}.", "ur": "ہدف: {what}۔", "bn": "লক্ষ্য: {what}।", "id": "Target: {what}."}, "m_container": {"ar": "الحاوية: داخل {what}. ترقيم الهدف قبلها محلي داخلها، وتُقص على حدود التلاوة تلقائيًا.", "en": "Container: inside {what}. Numbering before it is local, and it is clipped to the playback bounds automatically.", "fr": "Conteneur : dans {what}. La numérotation y est locale et il est limité automatiquement à la lecture.", "tr": "Kap: {what} içinde. Numaralandırma yereldir ve okuma sınırlarına otomatik kırpılır.", "ur": "کنٹینر: {what} کے اندر۔ نمبر مقامی ہیں، اور یہ خود بخود تلاوت کی حد تک کٹ جاتا ہے۔", "bn": "কন্টেইনার: {what}-এর ভেতরে। নম্বর স্থানীয়, আর এটি স্বয়ংক্রিয়ভাবে পাঠের সীমায় কাটা হয়।", "id": "Wadah: di dalam {what}. Penomorannya lokal, dan otomatis dipotong ke batas bacaan."}, "m_inlineSpeed": {"ar": "سرعة هذا التكرار: {x}. سطر set مستقل يتقدم عليها.", "en": "Speed of this repeat: {x}. A separate set line overrides it.", "fr": "Vitesse de cette répétition : {x}. Une ligne set séparée la remplace.", "tr": "Bu tekrarın hızı: {x}. Ayrı bir set satırı onu geçersiz kılar.", "ur": "اس تکرار کی رفتار: {x}۔ الگ set سطر اس پر غالب ہے۔", "bn": "এই পুনরাবৃত্তির গতি: {x}। আলাদা set লাইন এটিকে ছাপিয়ে যায়।", "id": "Kecepatan pengulangan ini: {x}. Baris set terpisah menggantikannya."}, "m_reply": {"ar": "وقفة {d} بين تكرارات الهدف نفسه.", "en": "A {d} pause between repetitions of the same target.", "fr": "Pause de {d} entre les répétitions de la même cible.", "tr": "Aynı hedefin tekrarları arasında {d} duraklama.", "ur": "ایک ہی ہدف کی تکرار کے درمیان {d} وقفہ۔", "bn": "একই লক্ষ্যের পুনরাবৃত্তির মাঝে {d} বিরতি।", "id": "Jeda {d} di antara pengulangan target yang sama."}, "m_between": {"ar": "وقفة {d} عند الانتقال إلى التالي.", "en": "A {d} pause when moving to the next one.", "fr": "Pause de {d} au passage au suivant.", "tr": "Sonrakine geçerken {d} duraklama.", "ur": "اگلے پر جاتے وقت {d} وقفہ۔", "bn": "পরেরটিতে যাওয়ার সময় {d} বিরতি।", "id": "Jeda {d} saat pindah ke berikutnya."}, "m_count": {"ar": "عدد التكرار: {n}.", "en": "Repeat count: {n}.", "fr": "Nombre de répétitions : {n}.", "tr": "Tekrar sayısı: {n}.", "ur": "تکرار کی تعداد: {n}۔", "bn": "পুনরাবৃত্তির সংখ্যা: {n}।", "id": "Jumlah pengulangan: {n}."}, "m_duration": {"ar": "مدة الوقفة: {d}.", "en": "Pause length: {d}.", "fr": "Durée de la pause : {d}.", "tr": "Duraklama süresi: {d}.", "ur": "وقفے کی مدت: {d}۔", "bn": "বিরতির দৈর্ঘ্য: {d}।", "id": "Lama jeda: {d}."}, "m_speedValue": {"ar": "السرعة: {x}.", "en": "Speed: {x}.", "fr": "Vitesse : {x}.", "tr": "Hız: {x}.", "ur": "رفتار: {x}۔", "bn": "গতি: {x}।", "id": "Kecepatan: {x}."}, "m_start": {"ar": "بداية التشغيل: {what}.", "en": "Playback starts at {what}.", "fr": "La lecture commence à {what}.", "tr": "Okuma {what} ile başlar.", "ur": "تلاوت {what} سے شروع۔", "bn": "পাঠ শুরু: {what}।", "id": "Bacaan dimulai dari {what}."}, "m_end": {"ar": "نهاية التشغيل: {what}.", "en": "Playback ends at {what}.", "fr": "La lecture se termine à {what}.", "tr": "Okuma {what} ile biter.", "ur": "تلاوت {what} پر ختم۔", "bn": "পাঠ শেষ: {what}।", "id": "Bacaan berakhir di {what}."}, "m_global": {"ar": "أرقام الوحدات بعد هذا السطر أرقام المصحف، لا ترتيبها في وردك.", "en": "Unit numbers after this line are Mushaf numbers, not their order in your Wird.", "fr": "Après cette ligne, les numéros d’unités sont ceux du Mushaf, pas leur ordre dans le wird.", "tr": "Bu satırdan sonra birim numaraları virddeki sıra değil, Mushaf numaralarıdır.", "ur": "اس سطر کے بعد اکائیوں کے نمبر مصحف کے ہیں، ورد کی ترتیب نہیں۔", "bn": "এই লাইনের পরে এককের নম্বর মুসহাফের, উইরদের ক্রম নয়।", "id": "Setelah baris ini, nomor satuan adalah nomor mushaf, bukan urutan di wirid."}, "m_automatic": {"ar": "تكرار تلقائي: عدد كل آية بحسب طولها، وعدد القاعدة سقف.", "en": "Automatic repeat: each ayah’s count follows its length; the rule’s count is the cap.", "fr": "Répétition automatique : le nombre de chaque verset suit sa longueur ; celui de la règle est le plafond.", "tr": "Otomatik tekrar: her ayetin sayısı uzunluğuna göre; kuralın sayısı tavandır.", "ur": "خودکار تکرار: ہر آیت کی تعداد اس کی لمبائی کے مطابق؛ قاعدے کی تعداد حد ہے۔", "bn": "স্বয়ংক্রিয় পুনরাবৃত্তি: প্রতিটি আয়াতের সংখ্যা দৈর্ঘ্য অনুযায়ী; নিয়মের সংখ্যা সর্বোচ্চ।", "id": "Pengulangan otomatis: jumlah tiap ayat mengikuti panjangnya; jumlah aturan adalah batas atas."}, "u_ayah": {"ar": "الآية", "en": "ayah", "fr": "verset", "tr": "ayet", "ur": "آیت", "bn": "আয়াত", "id": "ayat"}, "u_ayahs": {"ar": "الآيات", "en": "ayahs", "fr": "versets", "tr": "ayetler", "ur": "آیات", "bn": "আয়াত", "id": "ayat"}, "u_surah": {"ar": "السورة", "en": "surah", "fr": "sourate", "tr": "sure", "ur": "سورت", "bn": "সূরা", "id": "surah"}, "u_page": {"ar": "الصفحة", "en": "page", "fr": "page", "tr": "sayfa", "ur": "صفحہ", "bn": "পৃষ্ঠা", "id": "halaman"}, "u_rub": {"ar": "الربع", "en": "rub", "fr": "rub", "tr": "rub", "ur": "ربع", "bn": "রুব", "id": "rub"}, "u_hizb": {"ar": "الحزب", "en": "hizb", "fr": "hizb", "tr": "hizb", "ur": "حزب", "bn": "হিজব", "id": "hizb"}, "u_juz": {"ar": "الجزء", "en": "juz", "fr": "juz", "tr": "cüz", "ur": "جز", "bn": "জুজ", "id": "juz"}, "u_wird": {"ar": "الورد", "en": "the Wird", "fr": "le wird", "tr": "vird", "ur": "ورد", "bn": "উইরদ", "id": "wirid"}, "u_to": {"ar": " إلى ", "en": " to ", "fr": " à ", "tr": "–", "ur": " سے ", "bn": " থেকে ", "id": " sampai "}, "u_whole": {"ar": "كل {unit}", "en": "every {unit}", "fr": "chaque {unit}", "tr": "her {unit}", "ur": "ہر {unit}", "bn": "প্রতিটি {unit}", "id": "setiap {unit}"}, "t7": {"ar": "البلوكات", "en": "Blocks", "fr": "Blocs", "tr": "Bloklar", "ur": "بلاک", "bn": "ব্লক", "id": "Blok"}, "i7": {"ar": "البلوك يكرر نمطًا على عدة وحدات بالترتيب: repeat <هدف> { … } = n. كل نسخة (كل صفحة، كل آية مع each، كل سورة) تُعامل كأنها الورد كله والأرقام داخلها محلية. تُشغَّل البلوكات بترتيب كتابتها، وأي سطر خارجها يُتجاهل مع تنبيه.", "en": "A block repeats a pattern over several units in order: repeat <target> { … } = n. Each instance (every page, every ayah with each, every surah) acts as the whole Wird, with local numbers. Blocks play in the order written; any line outside them is ignored with a warning.", "fr": "Un bloc répète un modèle sur plusieurs unités dans l’ordre : repeat <cible> { … } = n. Chaque instance (chaque page, chaque verset avec each, chaque sourate) agit comme tout le wird, avec des numéros locaux. Les blocs se jouent dans l’ordre écrit ; toute ligne hors bloc est ignorée avec un avertissement.", "tr": "Blok bir kalıbı birkaç birim üzerinde sırayla tekrarlar: repeat <hedef> { … } = n. Her örnek (her sayfa, each ile her ayet, her sure) tüm vird gibi davranır, numaralar yereldir. Bloklar yazıldığı sırayla çalar; dışındaki her satır uyarıyla yok sayılır.", "ur": "بلاک ایک ہی انداز کو کئی اکائیوں پر ترتیب سے دہراتا ہے: repeat <ہدف> { … } = n۔ ہر حصہ (ہر صفحہ، each کے ساتھ ہر آیت، ہر سورت) پورے ورد کی طرح ہے اور نمبر مقامی ہیں۔ بلاک لکھی گئی ترتیب سے چلتے ہیں؛ باہر کی ہر سطر انتباہ کے ساتھ نظرانداز ہوتی ہے۔", "bn": "ব্লক একটি ধরন কয়েকটি এককে ক্রমানুসারে পুনরাবৃত্তি করে: repeat <লক্ষ্য> { … } = n। প্রতিটি অংশ (প্রতিটি পৃষ্ঠা, each দিলে প্রতিটি আয়াত, প্রতিটি সূরা) পুরো উইরদের মতো, নম্বর স্থানীয়। ব্লক লেখার ক্রমে বাজে; বাইরের যেকোনো লাইন সতর্কতাসহ উপেক্ষিত হয়।", "id": "Blok mengulang satu pola pada beberapa satuan secara berurutan: repeat <target> { … } = n. Setiap bagian (tiap halaman, tiap ayat dengan each, tiap surah) berlaku seperti seluruh wirid, dengan nomor lokal. Blok diputar sesuai urutan tulisan; baris di luar blok diabaikan dengan peringatan."}, "blockPages": {"ar": "صفحة بعد صفحة", "en": "Page after page", "fr": "Page après page", "tr": "Sayfa sayfa", "ur": "صفحہ بہ صفحہ", "bn": "পৃষ্ঠার পর পৃষ্ঠা", "id": "Halaman demi halaman"}, "blockPagesHelp": {"ar": "الصفحة 1 بنمطها مرتين، ثم الصفحة 2 بالنمط نفسه مرتين: كل آية مرتين مع ثانية بين قراءتيها، و3 ثوانٍ قبل الصفحة التالية.", "en": "Page 1 with its pattern twice, then page 2 the same way: each ayah twice with a second between readings, and 3 s before the next page.", "fr": "La page 1 avec son modèle deux fois, puis la page 2 de même : chaque verset deux fois avec une seconde entre les lectures, et 3 s avant la page suivante.", "tr": "Sayfa 1 kalıbıyla iki kez, sonra sayfa 2 aynı şekilde: her ayet iki kez, okumalar arasında bir saniye, sonraki sayfadan önce 3 sn.", "ur": "صفحہ 1 اپنے انداز سے دو بار، پھر صفحہ 2 اسی طرح: ہر آیت دو بار، قراءتوں کے درمیان ایک سیکنڈ، اور اگلے صفحے سے پہلے 3 سیکنڈ۔", "bn": "পৃষ্ঠা ১ তার ধরনে দুইবার, তারপর পৃষ্ঠা ২ একইভাবে: প্রতিটি আয়াত দুইবার, দুই পাঠের মাঝে এক সেকেন্ড, পরের পৃষ্ঠার আগে ৩ সেকেন্ড।", "id": "Halaman 1 dengan polanya dua kali, lalu halaman 2 dengan cara yang sama: tiap ayat dua kali dengan satu detik di antara bacaan, dan 3 detik sebelum halaman berikutnya."}, "blockEach": {"ar": "آية آية", "en": "Ayah by ayah", "fr": "Verset par verset", "tr": "Ayet ayet", "ur": "آیت بہ آیت", "bn": "আয়াত ধরে ধরে", "id": "Ayat demi ayat"}, "blockEachHelp": {"ar": "مع each تصبح كل آية نسخة مستقلة: الآية 1 ثلاث مرات، ثم ثانيتان، ثم الآية 2 ثلاث مرات…", "en": "With each, every ayah is its own instance: ayah 1 three times, then 2 s, then ayah 2 three times…", "fr": "Avec each, chaque verset est une instance : verset 1 trois fois, puis 2 s, puis verset 2 trois fois…", "tr": "each ile her ayet ayrı bir örnektir: 1. ayet üç kez, sonra 2 sn, sonra 2. ayet üç kez…", "ur": "each کے ساتھ ہر آیت الگ حصہ ہے: آیت 1 تین بار، پھر 2 سیکنڈ، پھر آیت 2 تین بار…", "bn": "each দিলে প্রতিটি আয়াত আলাদা অংশ: আয়াত ১ তিনবার, তারপর ২ সেকেন্ড, তারপর আয়াত ২ তিনবার…", "id": "Dengan each, tiap ayat menjadi bagian sendiri: ayat 1 tiga kali, lalu 2 detik, lalu ayat 2 tiga kali…"}, "blockOutside": {"ar": "سطر خارج البلوك", "en": "A line outside", "fr": "Une ligne hors bloc", "tr": "Dışarıdaki satır", "ur": "باہر کی سطر", "bn": "বাইরের লাইন", "id": "Baris di luar"}, "blockOutsideHelp": {"ar": "عند وجود بلوكات يُتجاهل كل سطر خارجها، ويظهر تنبيه يطلب كتابته داخل البلوك الذي ينتمي إليه. يُستثنى use global; وسطر الحدود قبل البلوكات.", "en": "With blocks present, every line outside them is ignored and a warning asks you to write it inside the block it belongs to. use global; and a bounds line before the blocks are allowed.", "fr": "En présence de blocs, toute ligne hors bloc est ignorée et un avertissement demande de l’écrire dans son bloc. use global; et une ligne bounds avant les blocs sont permis.", "tr": "Bloklar varken dışarıdaki her satır yok sayılır ve uyarı onu ait olduğu bloğun içine yazmanızı ister. use global; ve bloklardan önceki bounds satırı serbesttir.", "ur": "بلاک موجود ہوں تو باہر کی ہر سطر نظرانداز ہوتی ہے اور انتباہ اسے متعلقہ بلاک میں لکھنے کو کہتا ہے۔ use global; اور بلاکوں سے پہلے bounds کی سطر جائز ہیں۔", "bn": "ব্লক থাকলে বাইরের প্রতিটি লাইন উপেক্ষিত হয় এবং সতর্কতা সেটি সংশ্লিষ্ট ব্লকে লিখতে বলে। use global; ও ব্লকের আগের bounds লাইন অনুমোদিত।", "id": "Jika ada blok, setiap baris di luarnya diabaikan dan peringatan meminta menulisnya di blok yang sesuai. use global; dan baris bounds sebelum blok diperbolehkan."}, "boundsHelp2": {"ar": "سطر واحد للبداية والنهاية بالوحدة نفسها على الطرفين. صيغة start/end القديمة ما زالت مقبولة.", "en": "One line for start and end, with the same unit on both sides. The older start/end lines still work.", "fr": "Une ligne pour le début et la fin, même unité des deux côtés. Les anciennes lignes start/end restent valides.", "tr": "Başlangıç ve bitiş için tek satır, iki tarafta aynı birim. Eski start/end satırları da geçerlidir.", "ur": "آغاز اور اختتام کے لیے ایک سطر، دونوں طرف ایک ہی اکائی۔ پرانی start/end سطریں بھی چلتی ہیں۔", "bn": "শুরু ও শেষের জন্য এক লাইন, দুই পাশে একই একক। পুরনো start/end লাইনও চলে।", "id": "Satu baris untuk awal dan akhir, satuan yang sama di kedua sisi. Baris start/end lama tetap berlaku."}, "surahWins": {"ar": "السورة أولًا", "en": "Surah first", "fr": "La sourate d’abord", "tr": "Önce sure", "ur": "پہلے سورت", "bn": "আগে সূরা", "id": "Surah dulu"}, "surahWinsHelp": {"ar": "السورة تتقدم على أي صفحة أو ربع أو حزب أو جزء يتقاطع معها، مهما كان حجمها، ويظهر تنبيه بذلك. نطاق آيات داخلها يتقدم عليها.", "en": "A surah beats any page, rub, hizb or juz it overlaps, whatever its size, and a warning says so. An ayah range inside it still wins.", "fr": "Une sourate l’emporte sur toute page, rub, hizb ou juz qu’elle croise, quelle que soit sa taille, avec un avertissement. Une plage de versets à l’intérieur l’emporte encore.", "tr": "Sure, boyutu ne olursa olsun kesiştiği her sayfa, rub, hizb veya cüzü geçer; bir uyarı bunu söyler. İçindeki ayet aralığı yine kazanır.", "ur": "سورت ہر اس صفحے، ربع، حزب یا جز پر غالب ہے جس سے ملتی ہے، حجم جو بھی ہو، اور انتباہ یہ بتاتا ہے۔ اس کے اندر آیات کی حد پھر بھی غالب ہے۔", "bn": "সূরা যে পৃষ্ঠা, রুব, হিজব বা জুজের সাথে মেলে তার ওপর অগ্রাধিকার পায়, আকার যা-ই হোক, সতর্কতাসহ। ভেতরের আয়াতের পরিসর তবুও জেতে।", "id": "Surah mengalahkan halaman, rub, hizb, atau juz yang bersinggungan, berapa pun ukurannya, dengan peringatan. Rentang ayat di dalamnya tetap menang."}, "m_bounds": {"ar": "حدود التلاوة: {what}.", "en": "Playback bounds: {what}.", "fr": "Limites de lecture : {what}.", "tr": "Okuma sınırları: {what}.", "ur": "تلاوت کی حدود: {what}۔", "bn": "পাঠের সীমা: {what}।", "id": "Batas bacaan: {what}."}, "m_blockOpen": {"ar": "بداية بلوك: لكل نسخة من {what} بالترتيب تُطبَّق الأسطر التالية حتى }، والأرقام داخله محلية.", "en": "Block start: for each instance of {what}, in order, the lines up to } apply; numbers inside are local.", "fr": "Début de bloc : pour chaque instance de {what}, dans l’ordre, les lignes jusqu’à } s’appliquent ; numéros locaux.", "tr": "Blok başlangıcı: {what} öğesinin her örneği için sırayla } işaretine kadar satırlar uygulanır; numaralar yereldir.", "ur": "بلاک کا آغاز: {what} کے ہر حصے پر ترتیب سے } تک کی سطریں لاگو ہوتی ہیں؛ نمبر مقامی ہیں۔", "bn": "ব্লকের শুরু: {what}-এর প্রতিটি অংশে ক্রমানুসারে } পর্যন্ত লাইন প্রযোজ্য; নম্বর স্থানীয়।", "id": "Awal blok: untuk setiap bagian {what}, berurutan, baris sampai } berlaku; nomor di dalamnya lokal."}, "m_blockClose": {"ar": "نهاية البلوك.", "en": "End of the block.", "fr": "Fin du bloc.", "tr": "Bloğun sonu.", "ur": "بلاک کا اختتام۔", "bn": "ব্লকের শেষ।", "id": "Akhir blok."}};
-    const guideText=key=>{const v=guideV2[key];if(v){const l=(document.documentElement.lang||"ar").split("-")[0];return v[l]||v.en;}return loc("recitation.guide."+key,guideCopy[key][document.documentElement.lang==="ar"?0:1]);};
+    const guideV2 = {"t1":{"ar":"حدود التلاوة والترقيم","en":"Playback bounds and numbering","fr":"Limites de lecture et numérotation","tr":"Okuma sınırları ve numaralandırma","ur":"تلاوت کی حدود اور نمبر","bn":"তিলাওয়াতের সীমা ও নম্বর","id":"Batas bacaan dan penomoran"},"i1":{"ar":"كل أمر يعمل داخل وردك فقط. start و end يضيّقان مجال التشغيل، وأي حاوية in تُقص تلقائيًا على هذا المجال.","en":"Every command works inside your Wird only. start and end narrow playback, and any in container is automatically clipped to that range.","fr":"Chaque commande agit uniquement dans votre wird. start et end réduisent la lecture, et tout conteneur in est automatiquement limité à cette plage.","tr":"Her komut yalnızca virdinizin içinde çalışır. start ve end okumayı daraltır; her in kabı bu aralığa otomatik olarak kırpılır.","ur":"ہر حکم صرف آپ کے ورد کے اندر چلتا ہے۔ start اور end تلاوت کی حد تنگ کرتے ہیں، اور ہر in کنٹینر خود بخود اسی حد تک محدود ہو جاتا ہے۔","bn":"প্রতিটি নির্দেশ শুধু আপনার উইরদের ভেতরে কাজ করে। start ও end পাঠের সীমা ছোট করে, আর যেকোনো in কন্টেইনার স্বয়ংক্রিয়ভাবে এই সীমায় কাটা হয়।","id":"Setiap perintah hanya berlaku di dalam wirid Anda. start dan end mempersempit bacaan, dan setiap wadah in otomatis dipotong ke rentang itu."},"bounds":{"ar":"البداية والنهاية","en":"Start and end","fr":"Début et fin","tr":"Başlangıç ve bitiş","ur":"آغاز اور اختتام","bn":"শুরু ও শেষ","id":"Awal dan akhir"},"boundsHelp":{"ar":"يُكتبان قبل كل الأوامر الأخرى. رقم الآية يُذكر مع السورة فقط. إن غاب أحدهما بقي حد الورد كما هو.","en":"Write them before every other command. An ayah number goes with a surah only. If one is missing, the Wird bound stays.","fr":"À écrire avant toute autre commande. Un numéro de verset accompagne seulement une sourate. S’il en manque un, la limite du wird reste.","tr":"Diğer tüm komutlardan önce yazılır. Ayet numarası yalnızca sureyle birlikte verilir. Biri yoksa virdin sınırı kalır.","ur":"یہ باقی تمام احکام سے پہلے لکھے جاتے ہیں۔ آیت نمبر صرف سورت کے ساتھ آتا ہے۔ کوئی ایک نہ ہو تو ورد کی حد برقرار رہتی ہے۔","bn":"অন্য সব নির্দেশের আগে লিখুন। আয়াত নম্বর শুধু সূরার সাথে দেওয়া যায়। একটি না থাকলে উইরদের সীমাই থাকে।","id":"Ditulis sebelum perintah lain. Nomor ayat hanya bersama surah. Jika salah satunya tidak ada, batas wirid tetap."},"numbers":{"ar":"الترقيم المطلق","en":"Absolute numbering","fr":"Numérotation absolue","tr":"Mutlak numaralandırma","ur":"مطلق نمبر","bn":"পরম নম্বর","id":"Penomoran mutlak"},"numbersHelp":{"ar":"دون use global; تُعد الوحدات داخل وردك: surah 1 أول سورة فيه. معها تصبح أرقام المصحف. رقم الآية دائمًا رقمها الحقيقي في سورتها.","en":"Without use global; units count inside your Wird: surah 1 is its first surah. With it, numbers are Mushaf numbers. An ayah number is always its real number in its surah.","fr":"Sans use global;, les unités se comptent dans votre wird : surah 1 est sa première sourate. Avec, ce sont les numéros du Mushaf. Un numéro de verset est toujours son vrai numéro dans sa sourate.","tr":"use global; olmadan birimler virdinizin içinde sayılır: surah 1 ilk suredir. Onunla Mushaf numaraları geçerlidir. Ayet numarası her zaman suresindeki gerçek numarasıdır.","ur":"use global; کے بغیر اکائیاں آپ کے ورد کے اندر گنی جاتی ہیں: surah 1 اس کی پہلی سورت ہے۔ اس کے ساتھ مصحف کے نمبر ہوتے ہیں۔ آیت نمبر ہمیشہ اپنی سورت میں اصل نمبر ہے۔","bn":"use global; ছাড়া একক গোনা হয় উইরদের ভেতরে: surah 1 মানে এর প্রথম সূরা। এটি থাকলে মুসহাফের নম্বর। আয়াত নম্বর সবসময় সূরার আসল নম্বর।","id":"Tanpa use global; satuan dihitung di dalam wirid: surah 1 adalah surah pertamanya. Dengannya, nomor mengikuti mushaf. Nomor ayat selalu nomor aslinya dalam surah."},"bounded":{"ar":"الحاوية داخل الحدود","en":"Container within bounds","fr":"Conteneur dans les limites","tr":"Sınırlar içindeki kap","ur":"حدود کے اندر کنٹینر","bn":"সীমার ভেতরে কন্টেইনার","id":"Wadah dalam batas"},"boundedHelp":{"ar":"الحاوية in تتقاطع دائمًا مع حدود التلاوة: هنا تبدأ الصفحتان من الآية 5 لأن start يبدأ منها. هذا تلقائي ولا يمكن تغييره.","en":"An in container always intersects the playback bounds: here both pages start at ayah 5 because start does. This is automatic and fixed.","fr":"Un conteneur in croise toujours les limites de lecture : ici les deux pages commencent au verset 5, comme start. C’est automatique et fixe.","tr":"in kabı her zaman okuma sınırlarıyla kesişir: burada iki sayfa da start gibi 5. ayetten başlar. Bu otomatiktir ve değiştirilemez.","ur":"in کنٹینر ہمیشہ تلاوت کی حدود سے ملتا ہے: یہاں دونوں صفحے آیت 5 سے شروع ہوتے ہیں کیونکہ start وہیں سے ہے۔ یہ خودکار اور مستقل ہے۔","bn":"in কন্টেইনার সবসময় পাঠের সীমার সাথে মিলে যায়: এখানে দুই পৃষ্ঠাই আয়াত ৫ থেকে শুরু, কারণ start সেখানে। এটি স্বয়ংক্রিয় ও স্থির।","id":"Wadah in selalu berpotongan dengan batas bacaan: di sini kedua halaman mulai dari ayat 5 karena start dimulai di sana. Ini otomatis dan tetap."},"t2":{"ar":"الوحدات والحاويات","en":"Units and containers","fr":"Unités et conteneurs","tr":"Birimler ve kaplar","ur":"اکائیاں اور کنٹینر","bn":"একক ও কন্টেইনার","id":"Satuan dan wadah"},"i2":{"ar":"الصفحة والربع والحزب والجزء والسورة مجموعات من الآيات. نطاق الوحدات يُكرَّر وحدةً وحدة بالترتيب، والحاوية in تجعل الترقيم محليًا داخلها.","en":"Page, rub, hizb, juz and surah are groups of ayahs. A range of units repeats one unit at a time, in order; an in container makes numbering local inside it.","fr":"Page, rub, hizb, juz et sourate sont des groupes de versets. Une plage d’unités se répète unité par unité, dans l’ordre ; un conteneur in rend la numérotation locale.","tr":"Sayfa, rub, hizb, cüz ve sure ayet gruplarıdır. Birim aralığı birer birer sırayla tekrarlanır; in kabı numaralandırmayı kendi içinde yerel yapar.","ur":"صفحہ، ربع، حزب، جز اور سورت آیات کے مجموعے ہیں۔ اکائیوں کی حد ایک ایک کر کے ترتیب سے دہرائی جاتی ہے، اور in کنٹینر اپنے اندر نمبر مقامی بناتا ہے۔","bn":"পৃষ্ঠা, রুব, হিজব, জুজ ও সূরা হলো আয়াতের গুচ্ছ। এককের পরিসর একটি একটি করে ক্রমানুসারে পুনরাবৃত্তি হয়; in কন্টেইনার ভেতরের নম্বর স্থানীয় করে।","id":"Halaman, rub, hizb, juz, dan surah adalah kelompok ayat. Rentang satuan diulang satu per satu sesuai urutan; wadah in membuat penomoran lokal di dalamnya."},"units":{"ar":"عدة وحدات","en":"Several units","fr":"Plusieurs unités","tr":"Birden çok birim","ur":"کئی اکائیاں","bn":"একাধিক একক","id":"Beberapa satuan"},"unitsHelp":{"ar":"تُعاد الصفحة 1 كاملة مرتين، ثم الصفحة 2 مرتين. النطاق لا يُدمج في مقطع واحد.","en":"Page 1 plays twice in full, then page 2 twice. The range is not merged into one passage.","fr":"La page 1 est lue deux fois en entier, puis la page 2 deux fois. La plage n’est pas fusionnée en un seul passage.","tr":"Sayfa 1 tamamen iki kez, sonra sayfa 2 iki kez okunur. Aralık tek bir parçada birleşmez.","ur":"صفحہ 1 پورا دو بار، پھر صفحہ 2 دو بار چلتا ہے۔ حد ایک حصے میں نہیں ملتی۔","bn":"পৃষ্ঠা ১ পুরোটা দুইবার, তারপর পৃষ্ঠা ২ দুইবার। পরিসর একটি অংশে মেশে না।","id":"Halaman 1 diputar penuh dua kali, lalu halaman 2 dua kali. Rentang tidak digabung menjadi satu bagian."},"local":{"ar":"ترقيم محلي","en":"Local numbering","fr":"Numérotation locale","tr":"Yerel numara","ur":"مقامی نمبر","bn":"স্থানীয় নম্বর","id":"Penomoran lokal"},"localHelp":{"ar":"page 2 in rub 1..2 هي الصفحة الثانية داخل الربعين معًا، لا الصفحة 2 من الورد. نطاق الحاوية مكان واحد متصل.","en":"page 2 in rub 1..2 is the second page inside both rubs together, not page 2 of the Wird. A container range is one continuous place.","fr":"page 2 in rub 1..2 est la deuxième page à l’intérieur des deux rubs ensemble, pas la page 2 du wird. Une plage de conteneur est un seul lieu continu.","tr":"page 2 in rub 1..2, iki rubun birlikte içindeki ikinci sayfadır, virdin 2. sayfası değil. Kap aralığı tek ve kesintisiz bir yerdir.","ur":"page 2 in rub 1..2 دونوں ربعوں کے اندر دوسرا صفحہ ہے، ورد کا صفحہ 2 نہیں۔ کنٹینر کی حد ایک مسلسل جگہ ہے۔","bn":"page 2 in rub 1..2 মানে দুই রুব মিলিয়ে ভেতরের দ্বিতীয় পৃষ্ঠা, উইরদের পৃষ্ঠা ২ নয়। কন্টেইনারের পরিসর একটি ধারাবাহিক জায়গা।","id":"page 2 in rub 1..2 adalah halaman kedua di dalam kedua rub bersama, bukan halaman 2 wirid. Rentang wadah adalah satu tempat yang bersambung."},"clip":{"ar":"القص بـ clip","en":"Cutting with clip","fr":"Couper avec clip","tr":"clip ile kesme","ur":"clip سے کاٹنا","bn":"clip দিয়ে কাটা","id":"Memotong dengan clip"},"clipHelp":{"ar":"الصفحة 3 تعبر حدود السورة، فيأخذ clip جزءها الواقع داخلها فقط.","en":"Page 3 crosses the surah boundary, so clip keeps only its part inside the surah.","fr":"La page 3 franchit la limite de la sourate ; clip ne garde que sa partie à l’intérieur.","tr":"Sayfa 3 sure sınırını geçer; clip yalnızca surenin içindeki kısmını alır.","ur":"صفحہ 3 سورت کی حد سے گزرتا ہے، اس لیے clip صرف اندر والا حصہ لیتا ہے۔","bn":"পৃষ্ঠা ৩ সূরার সীমা পার হয়, তাই clip শুধু ভেতরের অংশ রাখে।","id":"Halaman 3 melewati batas surah, jadi clip hanya mengambil bagian di dalamnya."},"noClip":{"ar":"بلا clip","en":"Without clip","fr":"Sans clip","tr":"clip olmadan","ur":"clip کے بغیر","bn":"clip ছাড়া","id":"Tanpa clip"},"noClipHelp":{"ar":"السطر نفسه دون clip مرفوض برسالة تذكر الجزء الواقع داخل الحاوية. المحلل لا يقص أي وحدة بصمت.","en":"The same line without clip is refused, and the message names the part inside the container. The parser never cuts a unit silently.","fr":"La même ligne sans clip est refusée, et le message indique la partie à l’intérieur. L’analyseur ne coupe jamais une unité en silence.","tr":"Aynı satır clip olmadan reddedilir; mesaj kabın içindeki kısmı söyler. Ayrıştırıcı hiçbir birimi sessizce kesmez.","ur":"یہی سطر clip کے بغیر رد ہوتی ہے، اور پیغام کنٹینر کے اندر والا حصہ بتاتا ہے۔ تجزیہ کار کوئی اکائی خاموشی سے نہیں کاٹتا۔","bn":"clip ছাড়া একই লাইন বাতিল হয়, আর বার্তা ভেতরের অংশটি জানায়। পার্সার কখনো চুপচাপ কোনো একক কাটে না।","id":"Baris yang sama tanpa clip ditolak, dan pesannya menyebut bagian di dalam wadah. Parser tidak pernah memotong satuan diam-diam."},"t3":{"ar":"المقطع وكل آية","en":"Passage or each ayah","fr":"Passage ou chaque verset","tr":"Bölüm ya da her ayet","ur":"حصہ یا ہر آیت","bn":"অংশ নাকি প্রতিটি আয়াত","id":"Bagian atau tiap ayat"},"i3":{"ar":"نطاق الآيات بلا each مقطع واحد يُعاد كاملًا. مع each تُكرَّر كل آية وحدها قبل الانتقال إلى التالية.","en":"An ayah range without each is one passage repeated in full. With each, every ayah repeats on its own before moving on.","fr":"Une plage de versets sans each est un passage répété en entier. Avec each, chaque verset se répète seul avant de passer au suivant.","tr":"each olmadan ayet aralığı tamamen tekrarlanan tek bir bölümdür. each ile her ayet sonrakine geçmeden önce tek başına tekrarlanır.","ur":"each کے بغیر آیات کی حد ایک حصہ ہے جو پورا دہرایا جاتا ہے۔ each کے ساتھ ہر آیت اگلی سے پہلے الگ دہرائی جاتی ہے۔","bn":"each ছাড়া আয়াতের পরিসর একটি অংশ, যা পুরোটা পুনরাবৃত্তি হয়। each থাকলে প্রতিটি আয়াত পরেরটিতে যাওয়ার আগে আলাদা পুনরাবৃত্তি হয়।","id":"Rentang ayat tanpa each adalah satu bagian yang diulang penuh. Dengan each, tiap ayat diulang sendiri sebelum lanjut."},"block":{"ar":"مقطع","en":"Passage","fr":"Passage","tr":"Bölüm","ur":"حصہ","bn":"অংশ","id":"Bagian"},"blockHelp":{"ar":"تُقرأ الآيات 3 إلى 10 متتابعة، ثم تُعاد كلها مرة ثانية.","en":"Ayahs 3 to 10 play in order, then the whole passage plays again.","fr":"Les versets 3 à 10 sont lus à la suite, puis tout le passage recommence.","tr":"3–10. ayetler sırayla okunur, sonra bölümün tamamı yeniden okunur.","ur":"آیات 3 سے 10 ترتیب سے پڑھی جاتی ہیں، پھر پورا حصہ دوبارہ۔","bn":"আয়াত ৩ থেকে ১০ ক্রমানুসারে, তারপর পুরো অংশ আবার।","id":"Ayat 3 sampai 10 dibaca berurutan, lalu seluruh bagian diulang."},"each":{"ar":"كل آية مع استثناء","en":"Each ayah, one exception","fr":"Chaque verset, une exception","tr":"Her ayet, bir istisna","ur":"ہر آیت، ایک استثنا","bn":"প্রতিটি আয়াত, একটি ব্যতিক্রম","id":"Tiap ayat, satu pengecualian"},"eachHelp":{"ar":"كل آية من 3 إلى 10 تُقرأ مرتين قبل التالية، والآية 7 أربع مرات لأن السطر المخصص لها أدق.","en":"Each ayah from 3 to 10 plays twice before the next; ayah 7 plays four times because its own line is more specific.","fr":"Chaque verset de 3 à 10 est lu deux fois ; le verset 7 quatre fois, car sa ligne est plus précise.","tr":"3–10 arasındaki her ayet ikişer kez okunur; 7. ayet dört kez, çünkü kendi satırı daha özeldir.","ur":"3 سے 10 تک ہر آیت دو بار، اور آیت 7 چار بار کیونکہ اس کی اپنی سطر زیادہ مخصوص ہے۔","bn":"৩ থেকে ১০ প্রতিটি আয়াত দুইবার; আয়াত ৭ চারবার, কারণ এর নিজস্ব লাইন বেশি নির্দিষ্ট।","id":"Tiap ayat 3 sampai 10 dibaca dua kali; ayat 7 empat kali karena barisnya lebih spesifik."},"relative":{"ar":"بالموضع لا بالرقم","en":"By position, not number","fr":"Par position, pas par numéro","tr":"Numaraya değil, sıraya göre","ur":"نمبر نہیں، ترتیب سے","bn":"নম্বর নয়, অবস্থান অনুযায়ী","id":"Menurut posisi, bukan nomor"},"relativeHelp":{"ar":"relative تعدّ الآيات بترتيبها داخل المجال: الثالثة حتى العاشرة في السورة، أيًّا كانت أرقامها.","en":"relative counts ayahs by their order in the scope: the third to the tenth in the surah, whatever their numbers.","fr":"relative compte les versets selon leur ordre : du troisième au dixième de la sourate, quels que soient leurs numéros.","tr":"relative ayetleri kapsamdaki sırasına göre sayar: suredeki üçüncüden onuncuya, numaraları ne olursa olsun.","ur":"relative آیات کو دائرے میں ترتیب سے گنتا ہے: سورت میں تیسری سے دسویں تک، نمبر جو بھی ہوں۔","bn":"relative আয়াত গোনে পরিসরের ক্রম অনুযায়ী: সূরায় তৃতীয় থেকে দশম, নম্বর যা-ই হোক।","id":"relative menghitung ayat menurut urutannya: ketiga sampai kesepuluh dalam surah, apa pun nomornya."},"all":{"ar":"كل آيات الورد","en":"Every ayah of the Wird","fr":"Tous les versets du wird","tr":"Virdin tüm ayetleri","ur":"ورد کی ہر آیت","bn":"উইরদের প্রতিটি আয়াত","id":"Semua ayat wirid"},"allHelp":{"ar":"each all ayah تكرر كل آية في الورد مرتين. و all ayah دون each تعيد الورد كله كمقطع واحد.","en":"each all ayah repeats every ayah of the Wird twice. all ayah without each repeats the whole Wird as one passage.","fr":"each all ayah répète chaque verset du wird deux fois. all ayah sans each répète tout le wird comme un passage.","tr":"each all ayah virdin her ayetini ikişer kez tekrarlar. each olmadan all ayah virdi tek bölüm olarak tekrarlar.","ur":"each all ayah ورد کی ہر آیت دو بار دہراتا ہے۔ each کے بغیر all ayah پورا ورد ایک حصے کی طرح دہراتا ہے۔","bn":"each all ayah উইরদের প্রতিটি আয়াত দুইবার। each ছাড়া all ayah পুরো উইরদ একটি অংশ হিসেবে।","id":"each all ayah mengulang tiap ayat wirid dua kali. all ayah tanpa each mengulang seluruh wirid sebagai satu bagian."},"ambiguity":{"ar":"رقم في أكثر من سورة","en":"Number in several surahs","fr":"Numéro dans plusieurs sourates","tr":"Birden çok surede numara","ur":"کئی سورتوں میں نمبر","bn":"একাধিক সূরায় নম্বর","id":"Nomor di beberapa surah"},"ambiguityHelp":{"ar":"الصفحتان 3–4 تضمان الآية 28 من سورتين. دون all يُرفض السطر حتى تحدد السورة بـ in surah. مع all تُكرَّر كلتاهما.","en":"Pages 3–4 contain ayah 28 of two surahs. Without all the line is refused until you name the surah with in surah; with all, both repeat.","fr":"Les pages 3–4 contiennent le verset 28 de deux sourates. Sans all la ligne est refusée tant que la sourate n’est pas précisée avec in surah ; avec all, les deux sont répétés.","tr":"3–4. sayfalar iki surenin 28. ayetini içerir. all olmadan sure in surah ile belirtilene kadar satır reddedilir; all ile ikisi de tekrarlanır.","ur":"صفحات 3–4 میں دو سورتوں کی آیت 28 ہے۔ all کے بغیر سطر رد ہوگی جب تک in surah سے سورت نہ بتائیں؛ all کے ساتھ دونوں دہرائی جاتی ہیں۔","bn":"পৃষ্ঠা ৩–৪-এ দুই সূরার আয়াত ২৮ আছে। all ছাড়া in surah দিয়ে সূরা না বলা পর্যন্ত লাইন বাতিল; all দিলে দুটোই পুনরাবৃত্তি হয়।","id":"Halaman 3–4 memuat ayat 28 dari dua surah. Tanpa all baris ditolak sampai surah disebut dengan in surah; dengan all keduanya diulang."},"t4":{"ar":"الوقفات والسرعة","en":"Pauses and speed","fr":"Pauses et vitesse","tr":"Duraklamalar ve hız","ur":"وقفے اور رفتار","bn":"বিরতি ও গতি","id":"Jeda dan kecepatan"},"i4":{"ar":"reply وقفة بين تكرارات الشيء نفسه، و between وقفة عند الانتقال إلى التالي. تُكتب في سطر مستقل أو داخل سطر التكرار.","en":"reply pauses between repetitions of the same thing; between pauses when moving to the next. Write them on their own line or inside the repeat line.","fr":"reply fait une pause entre les répétitions d’un même élément ; between au passage au suivant. À écrire sur une ligne à part ou dans la ligne de répétition.","tr":"reply aynı şeyin tekrarları arasında, between sonrakine geçerken duraklar. Ayrı satıra ya da tekrar satırının içine yazılır.","ur":"reply ایک ہی چیز کی تکرار کے درمیان وقفہ ہے، اور between اگلے پر جاتے وقت۔ الگ سطر میں یا تکرار کی سطر کے اندر لکھیں۔","bn":"reply একই জিনিসের পুনরাবৃত্তির মাঝে বিরতি, between পরেরটিতে যাওয়ার সময়। আলাদা লাইনে বা পুনরাবৃত্তির লাইনের ভেতরে লিখুন।","id":"reply adalah jeda di antara pengulangan hal yang sama; between saat pindah ke berikutnya. Tulis di baris sendiri atau di dalam baris pengulangan."},"reply":{"ar":"وقفة بين التكرارات","en":"Pause between repeats","fr":"Pause entre répétitions","tr":"Tekrarlar arası duraklama","ur":"تکرار کے درمیان وقفہ","bn":"পুনরাবৃত্তির মাঝে বিরতি","id":"Jeda antar-pengulangan"},"replyHelp":{"ar":"ثانيتان بين قراءتي الآية نفسها، ولا وقفة بعد آخر قراءة.","en":"Two seconds between the two readings of the same ayah; no pause after the last reading.","fr":"Deux secondes entre les deux lectures du même verset ; pas de pause après la dernière.","tr":"Aynı ayetin iki okuması arasında iki saniye; son okumadan sonra duraklama yok.","ur":"ایک ہی آیت کی دو قراءتوں کے درمیان دو سیکنڈ؛ آخری کے بعد وقفہ نہیں۔","bn":"একই আয়াতের দুই পাঠের মাঝে দুই সেকেন্ড; শেষ পাঠের পরে বিরতি নেই।","id":"Dua detik di antara dua bacaan ayat yang sama; tanpa jeda setelah bacaan terakhir."},"between":{"ar":"وقفة عند الانتقال","en":"Pause when moving on","fr":"Pause au passage","tr":"Geçişte duraklama","ur":"منتقلی پر وقفہ","bn":"পরিবর্তনের সময় বিরতি","id":"Jeda saat berpindah"},"betweenHelp":{"ar":"ثانيتان بعد آخر قراءة لكل آية، قبل الانتقال إلى الآية التالية.","en":"Two seconds after the last reading of each ayah, before moving to the next ayah.","fr":"Deux secondes après la dernière lecture de chaque verset, avant le suivant.","tr":"Her ayetin son okumasından sonra, sonrakine geçmeden iki saniye.","ur":"ہر آیت کی آخری قراءت کے بعد، اگلی آیت سے پہلے دو سیکنڈ۔","bn":"প্রতিটি আয়াতের শেষ পাঠের পর, পরের আয়াতের আগে দুই সেকেন্ড।","id":"Dua detik setelah bacaan terakhir tiap ayat, sebelum pindah ke ayat berikutnya."},"inline":{"ar":"داخل سطر التكرار","en":"Inside the repeat line","fr":"Dans la ligne de répétition","tr":"Tekrar satırının içinde","ur":"تکرار کی سطر کے اندر","bn":"পুনরাবৃত্তির লাইনের ভেতরে","id":"Di dalam baris pengulangan"},"inlineHelp":{"ar":"بعد الهدف يمكن كتابة pause و speed و clip بأي ترتيب، كل منها كاملًا ومرة واحدة. الوقفة تعود على الهدف نفسه.","en":"After the target you can write pause, speed and clip in any order, each complete and once. The pause applies to the same target.","fr":"Après la cible, écrivez pause, speed et clip dans n’importe quel ordre, chacun complet et une seule fois. La pause s’applique à la même cible.","tr":"Hedeften sonra pause, speed ve clip herhangi bir sırayla, her biri eksiksiz ve bir kez yazılabilir. Duraklama aynı hedefe uygulanır.","ur":"ہدف کے بعد pause، speed اور clip کسی بھی ترتیب سے، ہر ایک مکمل اور ایک بار لکھ سکتے ہیں۔ وقفہ اسی ہدف پر لاگو ہوتا ہے۔","bn":"লক্ষ্যের পরে pause, speed ও clip যেকোনো ক্রমে, প্রতিটি সম্পূর্ণ ও একবার লেখা যায়। বিরতি একই লক্ষ্যে প্রযোজ্য।","id":"Setelah target, tulis pause, speed, dan clip dalam urutan apa pun, masing-masing lengkap dan sekali. Jeda berlaku untuk target yang sama."},"speed":{"ar":"السرعة","en":"Speed","fr":"Vitesse","tr":"Hız","ur":"رفتار","bn":"গতি","id":"Kecepatan"},"speedHelp":{"ar":"set speed للورد كله، و set مع هدف لسرعة خاصة به: الآية 7 بسرعة 1.1 وبقية الورد 1.2.","en":"set speed sets the whole Wird; set with a target sets its own speed: ayah 7 at 1.1, the rest at 1.2.","fr":"set speed règle tout le wird ; set avec une cible règle sa vitesse : verset 7 à 1,1, le reste à 1,2.","tr":"set speed tüm virdi ayarlar; hedefle set kendi hızını ayarlar: 7. ayet 1.1, kalanı 1.2.","ur":"set speed پورے ورد کی رفتار ہے؛ ہدف کے ساتھ set اس کی اپنی رفتار: آیت 7 پر 1.1، باقی 1.2۔","bn":"set speed পুরো উইরদের গতি; লক্ষ্যসহ set তার নিজের গতি: আয়াত ৭ ১.১, বাকি ১.২।","id":"set speed untuk seluruh wirid; set dengan target untuk kecepatannya sendiri: ayat 7 pada 1,1, sisanya 1,2."},"t5":{"ar":"الأولوية","en":"Priority","fr":"Priorité","tr":"Öncelik","ur":"ترجیح","bn":"অগ্রাধিকার","id":"Prioritas"},"i5":{"ar":"إذا غطّت قاعدتان الآية نفسها فالأخص يتقدم: الآية المفردة أخص من each، والمقطع الأصغر أخص من الأكبر، والسطر المستقل يتقدم على ما كُتب داخل سطر التكرار.","en":"When two rules cover the same ayah, the more specific wins: a single ayah beats each, a smaller passage beats a larger one, and a dedicated line beats what is written inside a repeat line.","fr":"Quand deux règles couvrent le même verset, la plus précise l’emporte : un verset seul bat each, un passage plus court bat un plus long, et une ligne dédiée bat ce qui est écrit dans une ligne de répétition.","tr":"İki kural aynı ayeti kapsarsa daha özel olan kazanır: tek ayet each’i, küçük bölüm büyüğünü, ayrı satır da tekrar satırı içindekini geçer.","ur":"جب دو قواعد ایک ہی آیت پر ہوں تو زیادہ مخصوص غالب ہے: اکیلی آیت each سے، چھوٹا حصہ بڑے سے، اور الگ سطر تکرار کی سطر کے اندر لکھے سے۔","bn":"দুটি নিয়ম একই আয়াতে পড়লে বেশি নির্দিষ্টটি জেতে: একক আয়াত each-কে, ছোট অংশ বড়টিকে, আর আলাদা লাইন পুনরাবৃত্তির লাইনের ভেতরেরটিকে।","id":"Jika dua aturan mencakup ayat yang sama, yang lebih spesifik menang: ayat tunggal mengalahkan each, bagian kecil mengalahkan yang besar, dan baris khusus mengalahkan yang ditulis di dalam baris pengulangan."},"smaller":{"ar":"الأصغر يتقدم","en":"Smaller wins","fr":"Le plus petit l’emporte","tr":"Küçük olan kazanır","ur":"چھوٹا غالب","bn":"ছোটটি জেতে","id":"Yang kecil menang"},"smallerHelp":{"ar":"الآيات 3–4 تُعاد 3 مرات، وبقية المقطع 1–6 تُعاد مرتين على قطعتين: 1–2 ثم 5–6. المقطع الأكبر لا يُسمع كاملًا.","en":"Ayahs 3–4 repeat three times; the rest of passage 1–6 repeats twice in two pieces, 1–2 then 5–6. The larger passage is never heard whole.","fr":"Les versets 3–4 sont répétés trois fois ; le reste du passage 1–6 deux fois, en deux morceaux : 1–2 puis 5–6. Le grand passage n’est jamais entendu entier.","tr":"3–4. ayetler üç kez; 1–6 bölümünün kalanı iki parçada iki kez: 1–2, sonra 5–6. Büyük bölüm hiç bütün duyulmaz.","ur":"آیات 3–4 تین بار؛ حصہ 1–6 کا باقی دو ٹکڑوں میں دو بار: 1–2 پھر 5–6۔ بڑا حصہ کبھی پورا نہیں سنا جاتا۔","bn":"আয়াত ৩–৪ তিনবার; অংশ ১–৬-এর বাকিটা দুই টুকরায় দুইবার: ১–২, তারপর ৫–৬। বড় অংশটি কখনো পুরো শোনা যায় না।","id":"Ayat 3–4 diulang tiga kali; sisa bagian 1–6 dua kali dalam dua potong: 1–2 lalu 5–6. Bagian besar tidak pernah terdengar utuh."},"lineWins":{"ar":"السطر المستقل يتقدم","en":"Dedicated line wins","fr":"La ligne dédiée l’emporte","tr":"Ayrı satır kazanır","ur":"الگ سطر غالب","bn":"আলাদা লাইন জেতে","id":"Baris khusus menang"},"lineWinsHelp":{"ar":"الوقفة المستقلة 5 ثوانٍ تلغي وقفة الثانيتين المكتوبة داخل سطر التكرار. والأمر نفسه للسرعة.","en":"The dedicated 5-second pause overrides the 2-second pause written inside the repeat line. The same holds for speed.","fr":"La pause dédiée de 5 secondes remplace celle de 2 secondes écrite dans la ligne de répétition. Pareil pour la vitesse.","tr":"Ayrı 5 saniyelik duraklama, tekrar satırındaki 2 saniyeyi geçersiz kılar. Hız için de aynıdır.","ur":"الگ 5 سیکنڈ کا وقفہ تکرار کی سطر کے اندر لکھے 2 سیکنڈ کو منسوخ کرتا ہے۔ رفتار کے لیے بھی یہی۔","bn":"আলাদা ৫ সেকেন্ডের বিরতি পুনরাবৃত্তির লাইনের ভেতরের ২ সেকেন্ডকে বাতিল করে। গতির ক্ষেত্রেও একই।","id":"Jeda khusus 5 detik menggantikan jeda 2 detik di dalam baris pengulangan. Sama untuk kecepatan."},"multiply":{"ar":"التكرار يتضاعف","en":"Repeats multiply","fr":"Les répétitions se multiplient","tr":"Tekrarlar çarpılır","ur":"تکرار ضرب ہوتی ہے","bn":"পুনরাবৃত্তি গুণিত হয়","id":"Pengulangan berlipat"},"multiplyHelp":{"ar":"تكرار الآية يُضرب في تكرار مقطعها: الآية 2 تُقرأ 3 مرات في كل مرور على المقطع 1–4، أي 6 مرات.","en":"An ayah’s repeat multiplies with its passage’s repeat: ayah 2 plays three times on each pass of 1–4, six times in all.","fr":"La répétition d’un verset se multiplie avec celle de son passage : le verset 2 est lu trois fois à chaque passage de 1–4, soit six fois.","tr":"Ayet tekrarı bölümünün tekrarıyla çarpılır: 2. ayet 1–4 bölümünün her geçişinde üç kez, toplam altı kez okunur.","ur":"آیت کی تکرار اپنے حصے کی تکرار سے ضرب ہوتی ہے: حصہ 1–4 کے ہر دور میں آیت 2 تین بار، کل چھ بار۔","bn":"আয়াতের পুনরাবৃত্তি তার অংশের পুনরাবৃত্তির সাথে গুণ হয়: ১–৪ অংশের প্রতি পাঠে আয়াত ২ তিনবার, মোট ছয়বার।","id":"Pengulangan ayat dikalikan dengan pengulangan bagiannya: ayat 2 dibaca tiga kali di tiap putaran 1–4, total enam kali."},"t6":{"ar":"التكرار التلقائي","en":"Automatic repeat","fr":"Répétition automatique","tr":"Otomatik tekrar","ur":"خودکار تکرار","bn":"স্বয়ংক্রিয় পুনরাবৃত্তি","id":"Pengulangan otomatis"},"i6":{"ar":"اكتب سقف التكرار صراحة من 1 إلى 10. يتحدد عدد تكرار كل آية بحسب طولها مقارنة بأطول آية داخل حدود التشغيل. قواعد تكرار الآيات الصريحة تبقى ثابتة، وتكرار الصفحة أو المقطع يبقى مستقلًا. يكفي الرقم؛ كلمة times اختيارية.","en":"Set an explicit cap from 1 to 10. Each ayah’s repeat count follows its length relative to the longest ayah within playback bounds. Explicit ayah repeat rules remain fixed; page and block repeats stay independent. The number is enough; times is optional.","fr":"Définissez un plafond explicite de 1 à 10. Le nombre de répétitions de chaque verset dépend de sa longueur par rapport au verset le plus long dans les limites de lecture. Les règles de répétition explicites des versets restent fixes ; les répétitions de page ou de bloc restent indépendantes. Le nombre suffit ; times est facultatif.","tr":"1 ile 10 arasında açık bir üst sınır belirleyin. Her ayetin tekrar sayısı, oynatma sınırları içindeki en uzun ayete göre uzunluğuna bağlıdır. Açık ayet tekrar kuralları sabit kalır; sayfa veya blok tekrarları bağımsız kalır. Sayı yeterlidir; times isteğe bağlıdır.","id":"Tetapkan batas eksplisit dari 1 hingga 10. Jumlah pengulangan setiap ayat mengikuti panjangnya relatif terhadap ayat terpanjang dalam batas pemutaran. Aturan pengulangan ayat eksplisit tetap; pengulangan halaman atau blok tetap independen. Angka saja cukup; times bersifat opsional.","bn":"১ থেকে ১০ এর মধ্যে একটি স্পষ্ট ক্যাপ সেট করুন। প্লেব্যাকের সীমার মধ্যে দীর্ঘতম আয়াতের সাপেক্ষে প্রতিটি আয়াতের দৈর্ঘ্যের ওপর ভিত্তি করে তার পুনরাবৃত্তির সংখ্যা নির্ধারিত হয়। স্পষ্ট আয়াতের পুনরাবৃত্তি নিয়মগুলো স্থির থাকে; পৃষ্ঠা বা ব্লকের পুনরাবৃত্তি স্বাধীন থাকে। শুধু সংখ্যাই যথেষ্ট; times ঐচ্ছিক।","ur":"1 سے 10 تک ایک واضح حد مقرر کریں۔ ہر آیت کی تکرار کی تعداد پلے بیک کی حد کے اندر سب سے طبیعی آیت کے مقابلے میں اس کی لمبائی کے لحاظ سے طے ہوتی ہے۔ واضح آیت کی تکرار کے اصول مستقل رہتے ہیں؛ صفحہ یا بلاک کی تکرار آزاد رہتی ہے۔ صرف عدد کافی ہے؛ times اختیاری ہے۔"},"auto":{"ar":"تكرار بحسب طول الآية","en":"Repeats by ayah length","fr":"Répétitions selon la longueur du verset","tr":"Ayet uzunluğuna göre tekrarlar","id":"Pengulangan berdasarkan panjang ayat","bn":"আয়াতের দৈর্ঘ্য অনুযায়ী পুনরাবৃত্তি","ur":"آیت کی لمبائی کے لحاظ سے تکرار"},"autoHelp":{"ar":"السقف 4 في هذا السطر نفسه: تتكرر أطول آية أربع مرات، والأقصر أقل بحسب طولها، وبحد أدنى مرة واحدة. لا تحتاج إلى قاعدة repeat أخرى لتحديد السقف.","en":"This line itself sets a cap of 4: the longest ayah repeats four times, shorter ayahs fewer times according to length, with a minimum of once. No other repeat rule is needed to set the cap.","fr":"Cette ligne définit elle-même un plafond de 4 : le verset le plus long est répété quatre fois, les plus courts le sont moins selon leur longueur, avec un minimum d'une fois. Aucune autre règle de répétition n'est nécessaire pour définir le plafond.","tr":"Bu satırin kendisi 4'lük bir üst sınır belirler: en uzun ayet dört kez, daha kısa ayetler ise uzunluklarına göre daha az ve en az bir kez tekrarlanır. Üst sınırı belirlemek için başka bir repeat kuralına gerek yoktur.","id":"Baris ini sendiri menetapkan batas 4: ayat terpanjang diulang empat kali, ayat yang lebih pendek lebih sedikit sesuai panjangnya, dengan minimum sekali. Tidak memerlukan aturan repeat lain untuk menetapkan batas.","bn":"এই লাইন নিজেই ৪ এর একটি ক্যাপ সেট করে: দীর্ঘতম আয়াতটি চারবার পুনরাবৃত্তি হয়, এবং ছোট আয়াতগুলো দৈর্ঘ্যের অনুপատ অনুযায়ী কমবার এবং কমপক্ষে একবার পুনরাবৃত্তি হয়। ক্যাপ নির্ধারণের জন্য অন্য কোনো repeat নিয়মের প্রয়োজন নেই।","ur":"یہ سطر خود 4 کی حد مقرر کرتی ہے: سب سے لمبی آیت چار بار دہرائی جاتی ہے، اور چھوٹی آیات لمبائی کے لحاظ سے کم بار، کم از کم ایک بار۔ حد مقرر کرنے کے لیے کسی دوسرے repeat اصول کی ضرورت نہیں ہے۔"},"fixed":{"ar":"تكرار each يبقى ثابتًا","en":"each remains fixed","fr":"La répétition each reste fixe","tr":"each tekrarı sabit kalır","id":"each tetap konstan","bn":"each অপরিবর্তিত থাকে","ur":"each مستقل رہتا ہے"},"fixedHelp":{"ar":"الآيات 1–3 من السورة الأولى تتكرر مرتين بالضبط بسبب قاعدة each الصريحة؛ بقية الآيات تتكرر بحسب طولها حتى السقف 5.","en":"Ayahs 1–3 of the first surah repeat exactly twice because of the explicit each rule. Other ayahs follow their length up to the cap of 5.","fr":"Les versets 1 à 3 de la première sourate sont répétés exactement deux fois en raison de la règle each explicite ; les autres versets suivent leur longueur jusqu'au plafond de 5.","tr":"Birinci surenin 1-3. ayetleri, açık each kuralı nedeniyle tam olarak iki kez tekrarlanır; diğer ayetler 5 sınırına kadar uzunluklarına göre tekrarlanır.","id":"Ayat 1-3 dari surah pertama diulang tepat dua kali karena aturan each yang eksplisit; ayat lainnya mengikuti panjangnya hingga batas 5.","bn":"প্রথম সূরার ১-৩ নং আয়াতগুলো স্পষ্ট each নিয়মের কারণে ঠিক দু'বার পুনরাবৃত্তি হয়; বাকি আয়াতগুলো ৫ এর ক্যাপ পর্যন্ত তাদের দৈর্ঘ্য অনুযায়ী পুনরাবৃত্তি হয়।","ur":"پہلی سورت کی آیات 1-3 واضح each اصول کی وجہ سے بالکل دو بار دہرائی جاتی ہیں؛ باقی آیات 5 کی حد تک اپنی لمبائی کے مطابق دہرائی جاتی ہیں۔"},"t0":{"ar":"مقدمة","en":"Introduction","fr":"Introduction","tr":"Giriş","ur":"تعارف","bn":"ভূমিকা","id":"Pengantar"},"i0":{"ar":"لغة التكرار طريقة قصيرة ودقيقة لتقول لمحراب كيف تريد أن تستمع: أي جزء من وردك، وكم مرة، وبأي وقفات وسرعة. كل سطر قاعدة واحدة، والمحلل يفحص الكود قبل التشغيل فلا يُشغَّل شيء خاطئ بصمت، ونبرة يكتبه لك إن وصفت ما تريد بكلماتك. مرّر على أي كلمة في الأمثلة لترى معناها.","en":"The repeat language is a short, precise way to tell Mihrab how you want to listen: which part of your Wird, how many times, with which pauses and speed. Each line is one rule; the parser checks the code before playback, so nothing wrong plays silently, and Nabra writes it for you if you describe what you want in your own words. Hover any word in the examples to see what it means.","fr":"Le langage de répétition est une façon courte et précise de dire à Mihrab comment écouter : quelle partie du wird, combien de fois, avec quelles pauses et quelle vitesse. Chaque ligne est une règle ; l’analyseur vérifie le code avant la lecture, rien de faux n’est joué en silence, et Nabra l’écrit pour vous si vous décrivez votre besoin. Survolez un mot des exemples pour voir son sens.","tr":"Tekrar dili, Mihrab’a nasıl dinlemek istediğinizi kısa ve kesin söylemenin yoludur: virdin hangi kısmı, kaç kez, hangi duraklama ve hızla. Her satır bir kuraldır; ayrıştırıcı kodu çalmadan önce denetler, hatalı hiçbir şey sessizce çalınmaz, ve isteğinizi kendi sözlerinizle anlatırsanız Nabra yazar. Anlamını görmek için örneklerdeki bir kelimenin üzerine gelin.","ur":"تکرار کی زبان محراب کو یہ بتانے کا مختصر اور درست طریقہ ہے کہ آپ کیسے سننا چاہتے ہیں: ورد کا کون سا حصہ، کتنی بار، کن وقفوں اور رفتار سے۔ ہر سطر ایک قاعدہ ہے؛ تجزیہ کار چلانے سے پہلے کوڈ جانچتا ہے، کوئی غلطی خاموشی سے نہیں چلتی، اور اپنی بات اپنے الفاظ میں بتائیں تو نبرہ لکھ دیتا ہے۔ معنی دیکھنے کے لیے مثالوں کے کسی لفظ پر ماؤس لے جائیں۔","bn":"পুনরাবৃত্তির ভাষা হলো মিহরাবকে আপনি কীভাবে শুনতে চান তা সংক্ষেপে ও নির্ভুলভাবে বলার উপায়: উইরদের কোন অংশ, কতবার, কোন বিরতি ও গতিতে। প্রতিটি লাইন একটি নিয়ম; পার্সার বাজানোর আগে কোড যাচাই করে, তাই ভুল কিছু চুপচাপ বাজে না, আর নিজের ভাষায় বললে নাবরা লিখে দেয়। অর্থ দেখতে উদাহরণের যেকোনো শব্দে মাউস রাখুন।","id":"Bahasa pengulangan adalah cara singkat dan tepat untuk memberi tahu Mihrab cara Anda ingin mendengar: bagian wirid mana, berapa kali, dengan jeda dan kecepatan apa. Setiap baris adalah satu aturan; parser memeriksa kode sebelum diputar sehingga tidak ada yang salah diputar diam-diam, dan Nabra menuliskannya jika Anda menjelaskan keinginan Anda. Arahkan kursor ke kata mana pun dalam contoh untuk melihat artinya."},"first":{"ar":"أول سطر","en":"A first line","fr":"Une première ligne","tr":"İlk satır","ur":"پہلی سطر","bn":"প্রথম লাইন","id":"Baris pertama"},"firstHelp":{"ar":"فعل، ثم هدف، ثم عدد: كرر الصفحة الأولى من وردك ثلاث مرات. هذا كل ما تحتاجه للبداية.","en":"A verb, a target, a count: repeat the first page of your Wird three times. That is all you need to start.","fr":"Un verbe, une cible, un nombre : répéter la première page du wird trois fois. C’est tout pour commencer.","tr":"Bir fiil, bir hedef, bir sayı: virdinizin ilk sayfasını üç kez tekrarla. Başlamak için bu kadarı yeter.","ur":"فعل، ہدف، تعداد: اپنے ورد کا پہلا صفحہ تین بار دہرائیں۔ شروع کرنے کے لیے یہی کافی ہے۔","bn":"ক্রিয়া, লক্ষ্য, সংখ্যা: উইরদের প্রথম পৃষ্ঠা তিনবার। শুরু করতে এটুকুই যথেষ্ট।","id":"Kata kerja, target, jumlah: ulangi halaman pertama wirid tiga kali. Itu saja untuk mulai."},"together":{"ar":"جلسة كاملة","en":"A full session","fr":"Une séance complète","tr":"Tam bir oturum","ur":"مکمل نشست","bn":"পূর্ণ একটি সেশন","id":"Satu sesi lengkap"},"togetherHelp":{"ar":"أسطر قليلة تصنع جلسة حفظ: من الآية 1 إلى 10، كل آية ثلاث مرات مع ثانية بين القراءتين، والآية 5 خمس مرات، وسرعة أهدأ قليلًا.","en":"A few lines make a memorization session: ayahs 1 to 10, each three times with a second between readings, ayah 5 five times, and a slightly calmer speed.","fr":"Quelques lignes font une séance de mémorisation : versets 1 à 10, chacun trois fois avec une seconde entre les lectures, le verset 5 cinq fois, et une vitesse un peu plus calme.","tr":"Birkaç satır bir ezber oturumu kurar: 1–10. ayetler, her biri okumalar arasında bir saniyeyle üç kez, 5. ayet beş kez ve biraz daha sakin bir hız.","ur":"چند سطریں حفظ کی نشست بناتی ہیں: آیات 1 تا 10، ہر آیت تین بار اور قراءتوں کے درمیان ایک سیکنڈ، آیت 5 پانچ بار، اور قدرے پرسکون رفتار۔","bn":"কয়েকটি লাইনেই মুখস্থের সেশন: আয়াত ১ থেকে ১০, প্রতিটি তিনবার, দুই পাঠের মাঝে এক সেকেন্ড, আয়াত ৫ পাঁচবার, আর একটু ধীর গতি।","id":"Beberapa baris membentuk sesi hafalan: ayat 1 sampai 10, tiap ayat tiga kali dengan satu detik di antara bacaan, ayat 5 lima kali, dan kecepatan sedikit lebih tenang."},"hoverHint":{"ar":"مرّر على أي كلمة (أو المسها) لترى معناها في السطر.","en":"Hover (or tap) any word to see what it means in the line.","fr":"Survolez (ou touchez) un mot pour voir son sens dans la ligne.","tr":"Satırdaki anlamını görmek için bir kelimenin üzerine gelin (ya da dokunun).","ur":"سطر میں معنی دیکھنے کے لیے کسی لفظ پر ماؤس لے جائیں (یا چھوئیں)۔","bn":"লাইনে অর্থ দেখতে যেকোনো শব্দে মাউস রাখুন (বা স্পর্শ করুন)।","id":"Arahkan kursor (atau ketuk) kata mana pun untuk melihat artinya dalam baris."},"m_repeat":{"ar":"repeat: يحدد ما يُعاد، وعدده في آخر السطر.","en":"repeat: says what to play again; the count ends the line.","fr":"repeat : indique ce qui est répété ; le nombre termine la ligne.","tr":"repeat: neyin tekrarlanacağını söyler; sayı satırın sonundadır.","ur":"repeat: بتاتا ہے کیا دہرانا ہے؛ تعداد سطر کے آخر میں ہے۔","bn":"repeat: কী পুনরাবৃত্তি হবে তা বলে; সংখ্যা লাইনের শেষে।","id":"repeat: menyatakan apa yang diulang; jumlahnya di akhir baris."},"m_pauseLine":{"ar":"pause: لا يكرر شيئًا، بل يضيف صمتًا في موضع محدد.","en":"pause: repeats nothing; it adds silence at a set place.","fr":"pause : ne répète rien ; ajoute un silence à un endroit précis.","tr":"pause: hiçbir şeyi tekrarlamaz; belirli bir yere sessizlik ekler.","ur":"pause: کچھ نہیں دہراتا؛ مقررہ جگہ پر خاموشی ڈالتا ہے۔","bn":"pause: কিছু পুনরাবৃত্তি করে না; নির্দিষ্ট জায়গায় নীরবতা যোগ করে।","id":"pause: tidak mengulang apa pun; menambah hening di tempat tertentu."},"m_set":{"ar":"set: يضبط السرعة لهدف محدد.","en":"set: sets the speed for a target.","fr":"set : règle la vitesse d’une cible.","tr":"set: bir hedefin hızını ayarlar.","ur":"set: کسی ہدف کی رفتار مقرر کرتا ہے۔","bn":"set: একটি লক্ষ্যের গতি ঠিক করে।","id":"set: mengatur kecepatan untuk satu target."},"m_each":{"ar":"each: كل آية وحدها، لا المقطع كاملًا.","en":"each: every ayah on its own, not the whole passage.","fr":"each : chaque verset seul, pas le passage entier.","tr":"each: tüm bölüm değil, her ayet tek başına.","ur":"each: ہر آیت الگ، پورا حصہ نہیں۔","bn":"each: পুরো অংশ নয়, প্রতিটি আয়াত আলাদা।","id":"each: tiap ayat sendiri, bukan seluruh bagian."},"m_all":{"ar":"all: كل ما يطابق داخل المجال.","en":"all: everything that matches in the scope.","fr":"all : tout ce qui correspond dans la portée.","tr":"all: kapsamdaki eşleşen her şey.","ur":"all: دائرے میں ملنے والی ہر چیز۔","bn":"all: পরিসরে মেলে এমন সবকিছু।","id":"all: semua yang cocok dalam cakupan."},"m_relative":{"ar":"relative: بالترتيب داخل المجال، لا برقم الآية.","en":"relative: by order in the scope, not by ayah number.","fr":"relative : par ordre dans la portée, pas par numéro.","tr":"relative: ayet numarasına değil, kapsamdaki sıraya göre.","ur":"relative: آیت نمبر نہیں، دائرے میں ترتیب سے۔","bn":"relative: আয়াত নম্বর নয়, পরিসরের ক্রম অনুযায়ী।","id":"relative: menurut urutan dalam cakupan, bukan nomor ayat."},"m_clip":{"ar":"clip: يأخذ الجزء الواقع داخل الحاوية فقط.","en":"clip: keeps only the part inside the container.","fr":"clip : ne garde que la partie dans le conteneur.","tr":"clip: yalnızca kabın içindeki kısmı alır.","ur":"clip: صرف کنٹینر کے اندر والا حصہ لیتا ہے۔","bn":"clip: শুধু কন্টেইনারের ভেতরের অংশ রাখে।","id":"clip: hanya mengambil bagian di dalam wadah."},"m_target":{"ar":"الهدف: {what}.","en":"Target: {what}.","fr":"Cible : {what}.","tr":"Hedef: {what}.","ur":"ہدف: {what}۔","bn":"লক্ষ্য: {what}।","id":"Target: {what}."},"m_container":{"ar":"الحاوية: داخل {what}. ترقيم الهدف قبلها محلي داخلها، وتُقص على حدود التلاوة تلقائيًا.","en":"Container: inside {what}. Numbering before it is local, and it is clipped to the playback bounds automatically.","fr":"Conteneur : dans {what}. La numérotation y est locale et il est limité automatiquement à la lecture.","tr":"Kap: {what} içinde. Numaralandırma yereldir ve okuma sınırlarına otomatik kırpılır.","ur":"کنٹینر: {what} کے اندر۔ نمبر مقامی ہیں، اور یہ خود بخود تلاوت کی حد تک کٹ جاتا ہے۔","bn":"কন্টেইনার: {what}-এর ভেতরে। নম্বর স্থানীয়, আর এটি স্বয়ংক্রিয়ভাবে পাঠের সীমায় কাটা হয়।","id":"Wadah: di dalam {what}. Penomorannya lokal, dan otomatis dipotong ke batas bacaan."},"m_inlineSpeed":{"ar":"سرعة هذا التكرار: {x}. سطر set مستقل يتقدم عليها.","en":"Speed of this repeat: {x}. A separate set line overrides it.","fr":"Vitesse de cette répétition : {x}. Une ligne set séparée la remplace.","tr":"Bu tekrarın hızı: {x}. Ayrı bir set satırı onu geçersiz kılar.","ur":"اس تکرار کی رفتار: {x}۔ الگ set سطر اس پر غالب ہے۔","bn":"এই পুনরাবৃত্তির গতি: {x}। আলাদা set লাইন এটিকে ছাপিয়ে যায়।","id":"Kecepatan pengulangan ini: {x}. Baris set terpisah menggantikannya."},"m_reply":{"ar":"وقفة {d} بين تكرارات الهدف نفسه.","en":"A {d} pause between repetitions of the same target.","fr":"Pause de {d} entre les répétitions de la même cible.","tr":"Aynı hedefin tekrarları arasında {d} duraklama.","ur":"ایک ہی ہدف کی تکرار کے درمیان {d} وقفہ۔","bn":"একই লক্ষ্যের পুনরাবৃত্তির মাঝে {d} বিরতি।","id":"Jeda {d} di antara pengulangan target yang sama."},"m_between":{"ar":"وقفة {d} عند الانتقال إلى التالي.","en":"A {d} pause when moving to the next one.","fr":"Pause de {d} au passage au suivant.","tr":"Sonrakine geçerken {d} duraklama.","ur":"اگلے پر جاتے وقت {d} وقفہ۔","bn":"পরেরটিতে যাওয়ার সময় {d} বিরতি।","id":"Jeda {d} saat pindah ke berikutnya."},"m_count":{"ar":"عدد التكرار: {n}.","en":"Repeat count: {n}.","fr":"Nombre de répétitions : {n}.","tr":"Tekrar sayısı: {n}.","ur":"تکرار کی تعداد: {n}۔","bn":"পুনরাবৃত্তির সংখ্যা: {n}।","id":"Jumlah pengulangan: {n}."},"m_duration":{"ar":"مدة الوقفة: {d}.","en":"Pause length: {d}.","fr":"Durée de la pause : {d}.","tr":"Duraklama süresi: {d}.","ur":"وقفے کی مدت: {d}۔","bn":"বিরতির দৈর্ঘ্য: {d}।","id":"Lama jeda: {d}."},"m_speedValue":{"ar":"السرعة: {x}.","en":"Speed: {x}.","fr":"Vitesse : {x}.","tr":"Hız: {x}.","ur":"رفتار: {x}۔","bn":"গতি: {x}।","id":"Kecepatan: {x}."},"m_start":{"ar":"بداية التشغيل: {what}.","en":"Playback starts at {what}.","fr":"La lecture commence à {what}.","tr":"Okuma {what} ile başlar.","ur":"تلاوت {what} سے شروع۔","bn":"পাঠ শুরু: {what}।","id":"Bacaan dimulai dari {what}."},"m_end":{"ar":"نهاية التشغيل: {what}.","en":"Playback ends at {what}.","fr":"La lecture se termine à {what}.","tr":"Okuma {what} ile biter.","ur":"تلاوت {what} پر ختم۔","bn":"পাঠ শেষ: {what}।","id":"Bacaan berakhir di {what}."},"m_global":{"ar":"أرقام الوحدات بعد هذا السطر أرقام المصحف، لا ترتيبها في وردك.","en":"Unit numbers after this line are Mushaf numbers, not their order in your Wird.","fr":"Après cette ligne, les numéros d’unités sont ceux du Mushaf, pas leur ordre dans le wird.","tr":"Bu satırdan sonra birim numaraları virddeki sıra değil, Mushaf numaralarıdır.","ur":"اس سطر کے بعد اکائیوں کے نمبر مصحف کے ہیں، ورد کی ترتیب نہیں۔","bn":"এই লাইনের পরে এককের নম্বর মুসহাফের, উইরদের ক্রম নয়।","id":"Setelah baris ini, nomor satuan adalah nomor mushaf, bukan urutan di wirid."},"m_automatic":{"ar":"السقف الصريح {n}: عدد تكرار كل آية بحسب طولها داخل حدود التشغيل، ما لم تحدده قاعدة آية صريحة. تكرار المقاطع مستقل.","en":"Explicit cap {n}: repeat each ayah according to its length within playback bounds, unless an explicit ayah rule fixes its count. Block repeats are independent.","fr":"Plafond explicite {n} : répéter chaque verset selon sa longueur dans les limites de lecture, sauf si une règle de verset explicite fixe son compte. Les répétitions de blocs sont indépendantes.","tr":"Açık sınır {n}: Oynatma sınırları içinde açık bir ayet kuralı sayısını sabitlemediği sürece her ayeti uzunluğuna göre tekrarlayın. Blok tekrarları bağımsızdır.","id":"Batas eksplisit {n}: ulangi setiap ayat sesuai panjangnya dalam batas pemutaran, kecuali aturan ayat eksplisit menetapkan jumlahnya. Pengulangan blok bersifat independen.","bn":"স্পষ্ট সীমা {n}: প্লেব্যাক সীমার মধ্যে প্রতিটি আয়তকে তার দৈর্ঘ্য অনুযায়ী পুনরাবৃত্তি করুন, যদি না কোনো স্পষ্ট আয়াত নিয়ম তার সংখ্যা নির্দিষ্ট করে। ব্লক পুনরাবৃত্তিগুলো স্বাধীন।","ur":"واضح حد {n}: پلے بیک کی حدود میں ہر آیت کو اس کی لمبائی کے مطابق دہرائیں، جب تک کہ کوئی واضح آیت کا اصول اس کی گنتی طے نہ کر دے۔ بلاک کی تکرار آزاد ہیں۔"},"u_ayah":{"ar":"الآية","en":"ayah","fr":"verset","tr":"ayet","ur":"آیت","bn":"আয়াত","id":"ayat"},"u_ayahs":{"ar":"الآيات","en":"ayahs","fr":"versets","tr":"ayetler","ur":"آیات","bn":"আয়াত","id":"ayat"},"u_surah":{"ar":"السورة","en":"surah","fr":"sourate","tr":"sure","ur":"سورت","bn":"সূরা","id":"surah"},"u_page":{"ar":"الصفحة","en":"page","fr":"page","tr":"sayfa","ur":"صفحہ","bn":"পৃষ্ঠা","id":"halaman"},"u_rub":{"ar":"الربع","en":"rub","fr":"rub","tr":"rub","ur":"ربع","bn":"রুব","id":"rub"},"u_hizb":{"ar":"الحزب","en":"hizb","fr":"hizb","tr":"hizb","ur":"حزب","bn":"হিজব","id":"hizb"},"u_juz":{"ar":"الجزء","en":"juz","fr":"juz","tr":"cüz","ur":"جز","bn":"জুজ","id":"juz"},"u_wird":{"ar":"الورد","en":"the Wird","fr":"le wird","tr":"vird","ur":"ورد","bn":"উইরদ","id":"wirid"},"u_to":{"ar":" إلى ","en":" to ","fr":" à ","tr":"–","ur":" سے ","bn":" থেকে ","id":" sampai "},"u_whole":{"ar":"كل {unit}","en":"every {unit}","fr":"chaque {unit}","tr":"her {unit}","ur":"ہر {unit}","bn":"প্রতিটি {unit}","id":"setiap {unit}"},"t7":{"ar":"البلوكات","en":"Blocks","fr":"Blocs","tr":"Bloklar","ur":"بلاک","bn":"ব্লক","id":"Blok"},"i7":{"ar":"البلوك يطبّق الأسطر بين { و } داخل هدف محدد. نطاق الصفحات أو السور ينشئ نسخة لكل وحدة، أما نطاق الآيات فيبقى مقطعًا واحدًا. لا تضع each في رأس البلوك؛ يمكن استخدامها في قاعدة الآية داخله. الأرقام داخل البلوك محلية وتُنفذ البلوكات بالترتيب.","en":"A block applies the lines between { and } within a target. A page or surah range creates one instance per unit; an ayah range stays one contiguous segment. Do not put each on a block header; use it on an ayah rule inside. Numbers inside are local, and blocks run in written order.","fr":"Un bloc applique les lignes entre { et } dans une cible. Une plage de pages ou de sourates crée une instance par unité ; une plage d'ayahs reste un segment continu. Ne mettez pas each dans l'en-tête du bloc ; utilisez-le sur une règle d'ayah à l'intérieur. Les nombres à l'intérieur sont locaux et les blocs s'exécutent dans l'ordre d'écriture.","tr":"Bir blok, { ve } arasındaki satırları bir hedef içinde uygular. Bir sayfa veya sure aralığı birim başına bir örnek oluşturur; bir ayet aralığı tek bir bitişik parça olarak kalır. Blok başlığına each koymayın; içindeki bir ayet kuralında kullanın. İçindeki sayılar yereldir ve bloklar yazılı sırayla çalışır.","id":"Sebuah blok menerapkan baris antara { dan } dalam target tertentu. Rentang halaman atau surah membuat satu instans per unit; rentang ayah tetap menjadi satu segmen utuh. Jangan letakkan each pada header blok; gunakan pada aturan ayah di dalamnya. Angka di dalamnya bersifat lokal, dan blok berjalan sesuai urutan penulisan.","bn":"একটি ব্লক নির্দিষ্ট লক্ষ্যের মধ্যে { এবং } এর মধ্যবর্তী লাইনগুলো প্রয়োগ করে। একটি পৃষ্ঠা বা সূরা রেঞ্জ প্রতি ইউনিটে একটি ইনস্ট্যান্স তৈরি করে; একটি আয়াত রেঞ্জ একটি অবিচ্ছিন্ন অংশ থাকে। ব্লকের হেডার-এ each রাখবেন না; এর ভেତরের একটি আয়াত নিয়মে এটি ব্যবহার করুন। ভেତরের সংখ্যাগুলো স্থানীয় এবং ব্লকগুলো লিখিত ক্রমানুসারে চলে।","ur":"ایک بلاک کسی ہدف کے اندر { اور } کے درمیان کی لائنوں کا اطلاق کرتا ہے۔ صفحہ یا سورہ کی حد فی یونٹ ایک انسٹانس بناتی ہے؛ آیت کی حد ایک متصل حصہ رہتی ہے۔ بلاک ہیڈر پر each مت رکھیں؛ اسے اندر ایک آیت کے اصول پر استعمال کریں۔ اندر کے نمبر مقامی ہوتے ہیں اور بلاکس لکھی ہوئی ترتیب میں چلتے ہیں۔"},"blockPages":{"ar":"صفحة بعد صفحة","en":"Page after page","fr":"Page après page","tr":"Sayfa sayfa","ur":"صفحہ بہ صفحہ","bn":"পৃষ্ঠার পর পৃষ্ঠা","id":"Halaman demi halaman"},"blockPagesHelp":{"ar":"الصفحة 1 بنمطها مرتين، ثم الصفحة 2 بالنمط نفسه مرتين: كل آية مرتين مع ثانية بين قراءتيها، و3 ثوانٍ قبل الصفحة التالية.","en":"Page 1 with its pattern twice, then page 2 the same way: each ayah twice with a second between readings, and 3 s before the next page.","fr":"La page 1 avec son modèle deux fois, puis la page 2 de même : chaque verset deux fois avec une seconde entre les lectures, et 3 s avant la page suivante.","tr":"Sayfa 1 kalıbıyla iki kez, sonra sayfa 2 aynı şekilde: her ayet iki kez, okumalar arasında bir saniye, sonraki sayfadan önce 3 sn.","ur":"صفحہ 1 اپنے انداز سے دو بار، پھر صفحہ 2 اسی طرح: ہر آیت دو بار، قراءتوں کے درمیان ایک سیکنڈ، اور اگلے صفحے سے پہلے 3 سیکنڈ۔","bn":"পৃষ্ঠা ১ তার ধরনে দুইবার, তারপর পৃষ্ঠা ২ একইভাবে: প্রতিটি আয়াত দুইবার, দুই পাঠের মাঝে এক সেকেন্ড, পরের পৃষ্ঠার আগে ৩ সেকেন্ড।","id":"Halaman 1 dengan polanya dua kali, lalu halaman 2 dengan cara yang sama: tiap ayat dua kali dengan satu detik di antara bacaan, dan 3 detik sebelum halaman berikutnya."},"blockEach":{"ar":"آية آية","en":"Ayah by ayah","fr":"Verset par verset","tr":"Ayet ayet","ur":"آیت بہ آیت","bn":"আয়াত ধরে ধরে","id":"Ayat demi ayat"},"blockEachHelp":{"ar":"الآيات 1–3 مقطع واحد في رأس البلوك. داخله، تكرّر قاعدة each كل آية ثلاث مرات، وتضيف قاعدة pause between each وقفة ثانيتين قبل الآية التالية.","en":"Ayahs 1–3 form one segment in the block header. Inside, the each rule repeats each ayah three times, and pause between each adds two seconds before the next ayah.","fr":"Les ayahs 1–3 forment un seul segment dans l'en-tête du bloc. À l'intérieur, la règle each répète chaque ayah trois fois, et pause between each ajoute deux secondes avant l'ayah suivante.","tr":"1–3. ayetler blok başlığında tek bir parça oluşturur. İçinde, each kuralı her ayeti üç kez tekrarlar ve pause between each bir sonraki ayetten önce iki saniye ekler.","id":"Ayat 1–3 membentuk satu segmen di header blok. Di dalamnya, aturan each mengulangi setiap ayat tiga kali, dan pause between each menambahkan dua detik sebelum ayat berikutnya.","bn":"আয়াত ১–৩ ব্লকের হেডারে একটি অংশ গঠন করে। এর ভেতরে, each নিয়মটি প্রতিটি আয়াত তিনবার পুনরাবৃত্তি করে এবং pause between each পরবর্তী আয়াতের আগে দুই সেকেন্ড যোগ করে।","ur":"آیات 1–3 بلاک ہیڈر میں ایک حصہ بناتی ہیں۔ اندر، each کا اصول ہر آیت کو تین بار دہراتا ہے، اور pause between each اگلی آیت سے پہلے دو سیکنڈ کا وقفہ جوڑتا ہے۔"},"blockOutside":{"ar":"سطر خارج البلوك","en":"A line outside","fr":"Une ligne hors bloc","tr":"Dışarıdaki satır","ur":"باہر کی سطر","bn":"বাইরের লাইন","id":"Baris di luar"},"blockOutsideHelp":{"ar":"عند وجود بلوكات يُتجاهل كل سطر خارجها، ويظهر تنبيه يطلب كتابته داخل البلوك الذي ينتمي إليه. يُستثنى use global; وسطر الحدود قبل البلوكات.","en":"With blocks present, every line outside them is ignored and a warning asks you to write it inside the block it belongs to. use global; and a bounds line before the blocks are allowed.","fr":"En présence de blocs, toute ligne hors bloc est ignorée et un avertissement demande de l’écrire dans son bloc. use global; et une ligne bounds avant les blocs sont permis.","tr":"Bloklar varken dışarıdaki her satır yok sayılır ve uyarı onu ait olduğu bloğun içine yazmanızı ister. use global; ve bloklardan önceki bounds satırı serbesttir.","ur":"بلاک موجود ہوں تو باہر کی ہر سطر نظرانداز ہوتی ہے اور انتباہ اسے متعلقہ بلاک میں لکھنے کو کہتا ہے۔ use global; اور بلاکوں سے پہلے bounds کی سطر جائز ہیں۔","bn":"ব্লক থাকলে বাইরের প্রতিটি লাইন উপেক্ষিত হয় এবং সতর্কতা সেটি সংশ্লিষ্ট ব্লকে লিখতে বলে। use global; ও ব্লকের আগের bounds লাইন অনুমোদিত।","id":"Jika ada blok, setiap baris di luarnya diabaikan dan peringatan meminta menulisnya di blok yang sesuai. use global; dan baris bounds sebelum blok diperbolehkan."},"boundsHelp2":{"ar":"سطر واحد للبداية والنهاية بالوحدة نفسها على الطرفين. صيغة start/end القديمة ما زالت مقبولة.","en":"One line for start and end, with the same unit on both sides. The older start/end lines still work.","fr":"Une ligne pour le début et la fin, même unité des deux côtés. Les anciennes lignes start/end restent valides.","tr":"Başlangıç ve bitiş için tek satır, iki tarafta aynı birim. Eski start/end satırları da geçerlidir.","ur":"آغاز اور اختتام کے لیے ایک سطر، دونوں طرف ایک ہی اکائی۔ پرانی start/end سطریں بھی چلتی ہیں۔","bn":"শুরু ও শেষের জন্য এক লাইন, দুই পাশে একই একক। পুরনো start/end লাইনও চলে।","id":"Satu baris untuk awal dan akhir, satuan yang sama di kedua sisi. Baris start/end lama tetap berlaku."},"surahWins":{"ar":"السورة أولًا","en":"Surah first","fr":"La sourate d’abord","tr":"Önce sure","ur":"پہلے سورت","bn":"আগে সূরা","id":"Surah dulu"},"surahWinsHelp":{"ar":"السورة تتقدم على أي صفحة أو ربع أو حزب أو جزء يتقاطع معها، مهما كان حجمها، ويظهر تنبيه بذلك. نطاق آيات داخلها يتقدم عليها.","en":"A surah beats any page, rub, hizb or juz it overlaps, whatever its size, and a warning says so. An ayah range inside it still wins.","fr":"Une sourate l’emporte sur toute page, rub, hizb ou juz qu’elle croise, quelle que soit sa taille, avec un avertissement. Une plage de versets à l’intérieur l’emporte encore.","tr":"Sure, boyutu ne olursa olsun kesiştiği her sayfa, rub, hizb veya cüzü geçer; bir uyarı bunu söyler. İçindeki ayet aralığı yine kazanır.","ur":"سورت ہر اس صفحے، ربع، حزب یا جز پر غالب ہے جس سے ملتی ہے، حجم جو بھی ہو، اور انتباہ یہ بتاتا ہے۔ اس کے اندر آیات کی حد پھر بھی غالب ہے۔","bn":"সূরা যে পৃষ্ঠা, রুব, হিজব বা জুজের সাথে মেলে তার ওপর অগ্রাধিকার পায়, আকার যা-ই হোক, সতর্কতাসহ। ভেতরের আয়াতের পরিসর তবুও জেতে।","id":"Surah mengalahkan halaman, rub, hizb, atau juz yang bersinggungan, berapa pun ukurannya, dengan peringatan. Rentang ayat di dalamnya tetap menang."},"m_bounds":{"ar":"حدود التلاوة: {what}.","en":"Playback bounds: {what}.","fr":"Limites de lecture : {what}.","tr":"Okuma sınırları: {what}.","ur":"تلاوت کی حدود: {what}۔","bn":"পাঠের সীমা: {what}।","id":"Batas bacaan: {what}."},"m_blockOpen":{"ar":"بداية بلوك: لكل نسخة من {what} بالترتيب تُطبَّق الأسطر التالية حتى }، والأرقام داخله محلية.","en":"Block start: for each instance of {what}, in order, the lines up to } apply; numbers inside are local.","fr":"Début de bloc : pour chaque instance de {what}, dans l’ordre, les lignes jusqu’à } s’appliquent ; numéros locaux.","tr":"Blok başlangıcı: {what} öğesinin her örneği için sırayla } işaretine kadar satırlar uygulanır; numaralar yereldir.","ur":"بلاک کا آغاز: {what} کے ہر حصے پر ترتیب سے } تک کی سطریں لاگو ہوتی ہیں؛ نمبر مقامی ہیں۔","bn":"ব্লকের শুরু: {what}-এর প্রতিটি অংশে ক্রমানুসারে } পর্যন্ত লাইন প্রযোজ্য; নম্বর স্থানীয়।","id":"Awal blok: untuk setiap bagian {what}, berurutan, baris sampai } berlaku; nomor di dalamnya lokal."},"m_blockClose":{"ar":"نهاية البلوك.","en":"End of the block.","fr":"Fin du bloc.","tr":"Bloğun sonu.","ur":"بلاک کا اختتام۔","bn":"ব্লকের শেষ।","id":"Akhir blok."},"autoBlock":{"ar":"سقف الآية وتكرار الصفحة مستقلان","en":"Ayah cap and page repeats are independent","fr":"Le plafond des versets et les répétitions de pages sont indépendants","tr":"Ayet sınırı ve sayfa tekrarları bağımsızdır","id":"Batas ayat dan pengulangan halaman bersifat independen","bn":"আয়াতের সর্বোচ্চ সীমা এবং পৃষ্ঠার পুনরাবৃত্তি স্বাধীন","ur":"آیت کی حد اور صفحے کی تکرار آزاد ہیں"},"autoBlockHelp":{"ar":"السقف الآلي لكل آية هو 4. تُعاد الصفحة الأولى كاملة مرتين، وفي كل دورة تتكرر آياتها بحسب طولها حتى 4. العدد 2 هو عدد دورات الصفحة، وليس سقف الآية.","en":"The automatic cap for each ayah is 4. Page 1 plays twice as a whole; within each pass, its ayahs repeat by length up to 4. The number 2 counts page passes, not the ayah cap.","fr":"Le plafond automatique pour chaque verset est de 4. La page 1 est lue deux fois en entier ; à chaque passage, ses versets se répètent selon leur longueur jusqu'à 4. Le nombre 2 compte les passages de page, pas le plafond du verset.","tr":"Her ayet için otomatik sınır 4'tür. 1. sayfa bütünüyle iki kez çalınır; her turda ayetler uzunluklarına göre 4'e kadar tekrarlanır. 2 sayısı sayfa turu sayısını belirtir, ayet sınırını değil.","id":"Batas otomatis untuk setiap ayat adalah 4. Halaman 1 diputar dua kali secara utuh; dalam setiap putaran, ayat-ayatnya berulang sesuai panjangnya hingga 4. Angka 2 menghitung putaran halaman, bukan batas ayat.","bn":"প্রতিটি আয়াতের জন্য স্বয়ংক্রিয় সীমা হলো ৪। পৃষ্ঠা ১ সম্পূর্ণ দুইবার বাজানো হয়; প্রতি দফায় এর আয়াতগুলো দৈর্ঘ্য অনুযায়ী ৪ পর্যন্ত পুনরাবৃত্তি হয়। সংখ্যাটি পৃষ্ঠা আবর্তনের সংখ্যা নির্দেশ করে, আয়াতের সীমা নয়।","ur":"ہر آیت کی خودکار حد 4 ہے۔ صفحہ 1 پورا دو بار چلتا ہے؛ ہر دور میں اس کی آیات اپنی لمبائی کے لحاظ سے 4 تک دہرائی جاتی ہیں۔ نمبر 2 صفحے کے دوروں کی گنتی کرتا ہے، آیت کی حد نہیں۔"},"autoIntro":{"ar":"يتطلب التكرار الآلي سقفًا صريحًا من 1 إلى 10 في سطر automatic repeat ayah نفسه. يتكيف العدد مع طول الآية داخل حدود التشغيل، وتبقى قواعد الآيات الصريحة وتكرارات المقاطع مستقلة. يكفي الرقم؛ كلمة times اختيارية.","en":"Automatic repeats require an explicit cap from 1 to 10 on the automatic repeat ayah line. Counts adapt to ayah length within playback bounds, while explicit ayah rules and block repeats remain independent. The number is enough; times is optional.","fr":"Les répétitions automatiques nécessitent un plafond explicite de 1 à 10 sur la ligne automatic repeat ayah elle-même. Les comptes s'adaptent à la longueur du verset dans les limites de lecture, tandis que les règles de versets explicites et les répétitions de blocs restent indépendantes. Le nombre suffit ; times est facultatif.","tr":"Otomatik tekrarlar, automatic repeat ayah satırında 1 ile 10 arasında açık bir sınır gerektirir. Sayılar oynatma sınırları içinde ayet uzunluğuna uyarlanırken, açık ayet kuralları ve blok tekrarları bağımsız kalır. Sayı yeterlidir; times isteğe bağlıdır.","id":"Pengulangan otomatis memerlukan batas eksplisit dari 1 hingga 10 pada baris automatic repeat ayah itu sendiri. Jumlah disesuaikan dengan panjang ayat dalam batas pemutaran, sementara aturan ayat eksplisit dan pengulangan blok tetap independen. Angka saja cukup; times bersifat opsional.","bn":"স্বয়ংক্রিয় পুনরাবৃত্তির জন্য automatic repeat ayah লাইনে ১ থেকে ১০ পর্যন্ত একটি স্পষ্ট সীমা প্রয়োজন। প্লেব্যাক সীমার মধ্যে আয়াতের দৈর্ঘ্যের সাথে গণনা খাপ খায়, অন্যদিকে স্পষ্ট আয়াতের নিয়ম এবং ব্লক পুনরাবৃত্তি স্বাধীন থাকে। শুধু সংখ্যাই যথেষ্ট; times ঐচ্ছিক।","ur":"خودکار تکرار کے لیے automatic repeat ayah کی سطر پر 1 سے 10 تک کی واضح حد درکار ہوتی ہے۔ گنتی پلے بیک کی حدود میں آیت کی لمبائی کے مطابق ڈھل جاتی ہے، جبکہ واضح آیات کے اصول اور بلاک کی تکرار آزاد رہتی ہیں۔ صرف عدد کافی ہے؛ times اختیاری ہے۔"}};
+    const guideText=key=>{const id='recitation.guide.'+key;if(window.mihrabLocale?.has(id))return window.mihrabLocale.t(id);const v=guideV2[key];if(v){const l=(document.documentElement.lang||"ar").split("-")[0];return v[l]||v.en;}return loc("recitation.guide."+key,guideCopy[key][document.documentElement.lang==="ar"?0:1]);};
     // ---- Recitation guide: topics, related examples, copy/try/preview on the current Wird.
     Object.assign(guideCopy, {"noClip": ["بلا clip", "Without clip"], "noClipHelp": ["الحاوية نفسها دون clip: إن لم تقع السورة كاملة داخل الصفحة يُرفض السطر بدل قصه بصمت.", "The same container without clip: if the surah is not fully inside the page, the line is rejected instead of silently clipped."]});
     const guideUiCopy = {"home": ["كل الأقسام", "All topics"], "examples": ["أمثلة مترابطة", "Related examples"], "count": ["{count} أمثلة", "{count} examples"], "step": ["القسم {n} من {total}", "Topic {n} of {total}"], "copy": ["نسخ", "Copy"], "copied": ["نُسخ", "Copied"], "copyFailed": ["تعذر النسخ", "Copy failed"], "insert": ["جرّب في المحرر", "Try in editor"], "preview": ["ماذا يفعل في وردي؟", "What it does on my Wird"], "noWird": ["حدد وردًا أولًا لمعاينة المثال عليه.", "Choose a Wird first to preview this example."], "fits": ["يناسب وردك الحالي:", "Fits your current Wird:"], "invalid": ["لا يناسب وردك الحالي:", "Does not fit your current Wird:"], "unsaved": ["في المحرر نص لم يُطبّق بعد. كيف تريد إدراج المثال؟", "The editor has text that is not applied yet. How should the example be added?"], "replace": ["استبدال النص", "Replace text"], "append": ["إضافة في النهاية", "Append at end"], "cancel": ["إلغاء", "Cancel"], "appendInvalid": ["الإضافة تجعل السكريبت غير صالح:", "Appending would make the script invalid:"], "inserted": ["أُدرج المثال في المحرر دون تشغيله.", "Example inserted without running it."], "changed": ["الأجزاء المميزة تغيرت عن المثال السابق.", "Highlighted parts changed from the previous example."]};
@@ -3478,8 +4028,8 @@
       ["t3", "i3", [["block", "repeat ayah 3..10 in surah 1 = 2", "blockHelp"], ["each", "repeat each ayah 3..10 in surah 1 = 2\nrepeat ayah 7 in surah 1 = 4", "eachHelp"], ["relative", "repeat each relative ayah 3..10 in surah 1 = 2", "relativeHelp"], ["all", "repeat each all ayah = 2", "allHelp"], ["ambiguity", "repeat all ayah 28 in page 3..4 = 2", "ambiguityHelp"]]],
       ["t4", "i4", [["reply", "repeat each ayah 3..10 in surah 1 = 2\npause reply each ayah 3..10 in surah 1 = 2s", "replyHelp"], ["between", "repeat each ayah 3..10 in surah 1 = 2\npause between each ayah 3..10 in surah 1 = 2s", "betweenHelp"], ["inline", "repeat each ayah 3..10 in surah 1 pause reply 2s speed 0.9 = 2", "inlineHelp"], ["speed", "set speed = 1.2\nset ayah 7 in surah 1 speed = 1.1", "speedHelp"]]],
       ["t5", "i5", [["smaller", "repeat ayah 1..6 in surah 1 = 2\nrepeat ayah 3..4 in surah 1 = 3", "smallerHelp"], ["lineWins", "repeat ayah 1..3 in surah 1 pause reply 2s = 2\npause reply ayah 1..3 in surah 1 = 5s", "lineWinsHelp"], ["multiply", "repeat ayah 1..4 in surah 1 = 2\nrepeat ayah 2 in surah 1 = 3", "multiplyHelp"], ["surahWins", "repeat surah 1 = 2\nrepeat page 1 = 3", "surahWinsHelp"]]],
-      ["t7", "i7", [["blockPages", "repeat page 1..2 {\nrepeat each all ayah pause reply 1s = 2\n} = 2 pause between 3s", "blockPagesHelp"], ["blockEach", "repeat each ayah 1..3 in surah 1 {\nrepeat all ayah = 3\n} pause between 2s", "blockEachHelp"], ["blockOutside", "repeat page 1 {\nrepeat all ayah = 2\n}\nrepeat page 2 = 5", "blockOutsideHelp"]]],
-      ["t6", "i6", [["auto", "automatic repeat ayah\nrepeat all ayah = 4\nrepeat page 1 = 6", "autoHelp"], ["fixed", "automatic repeat ayah\nrepeat all ayah = 5\nrepeat each ayah 1..3 in surah 1 = 2", "fixedHelp"]]]
+      ["t7", "i7", [["blockPages", "repeat page 1..2 {\nrepeat each all ayah pause reply 1s = 2\n} = 2 pause between 3s", "blockPagesHelp"], ["blockEach", "repeat ayah 1..3 in surah 1 {\nrepeat each all ayah = 3\npause between each all ayah = 2s\n}", "blockEachHelp"], ["blockOutside", "repeat page 1 {\nrepeat all ayah = 2\n}\nrepeat page 2 = 5", "blockOutsideHelp"]]],
+      ["t6", "i6", [["auto", "automatic repeat ayah 4", "autoHelp"], ["fixed", "automatic repeat ayah 5 times\nrepeat each ayah 1..3 in surah 1 = 2", "fixedHelp"], ["autoBlock", "automatic repeat ayah 4 times\nrepeat page 1 = 2", "autoBlockHelp"]]]
     ].map(([title, intro, examples]) => [guideText(title), guideText(intro), examples.map(([name, code, note]) => [guideText(name), code, guideText(note)])]);
     const guideIcons = {
       copy: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),
@@ -3506,7 +4056,7 @@
       if (words.at(-1)?.t === '{') { take({ a: 0, b: words.length }, 'm_blockOpen', { what: words.slice(1, -1).map(w => w.t).join(' ') }); return groups; }
       if (words[0].t === '}') { take({ a: 0, b: 1 }, 'm_blockClose'); words.shift(); if (!words.length) return groups; head = words[0].l; }
       if (head === 'use') { take({ a: 0, b: words.length }, 'm_global'); return groups; }
-      if (head === 'automatic') { take({ a: 0, b: words.length }, 'm_automatic'); return groups; }
+      if (head === 'automatic') { take({ a: 0, b: words.length }, 'm_automatic', { n: words.find(word => /^\d+$/.test(word.t))?.t || '?' }); return groups; }
       if (head === 'start' || head === 'end') { take({ a: 0, b: words.length }, head === 'start' ? 'm_start' : 'm_end', { what: words.slice(1).map(w => w.t).join(' ') }); return groups; }
       let k = 0, pauseLine = false;
       if (head === 'set' && words[1]?.l === 'speed') { take({ a: 0, b: words.length }, 'm_speedValue', { x: words.at(-1).t }); return groups; }
@@ -3547,6 +4097,8 @@
       code.split('\n').forEach((line, index) => {
         const row = document.createElement('span');
         row.className = 'recitation-guide-line';
+        row.setAttribute('data-no-ui-translation', '');
+        row.setAttribute('translate', 'no');
         const tokens = guideTokens(line), groups = guideGroups(tokens), groupOf = new Map();
         pre._meanings = pre._meanings || {};
         groups.forEach((g, gi) => { const id = index + '-' + gi; pre._meanings[id] = guideText(g.kind).replace(/\{(\w+)\}/g, (_, n) => g.vars[n] ?? ''); g.idx.forEach(i => groupOf.set(i, id)); });
@@ -3780,7 +4332,49 @@
       const progress = document.createElement('small');
       progress.className = 'recitation-guide-progress';
       progress.textContent = guideUi('step', { n: digits(index + 1), total: digits(pages.length) });
-      article.replaceChildren(heading, progress, description, tabs, card);
+      if (index === 0) {
+        const ar = (document.documentElement.lang || 'ar').startsWith('ar');
+        const overview = document.createElement('div');
+        overview.className = 'recitation-guide-overview';
+        const cardsData = [
+          {
+            icon: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 6v6c0 4 3 7 8 10 5-3 8-6 8-10V6Z"/></svg>',
+            title: 'تعمل داخل وردك فقط',
+            body: 'كل قاعدة تكتبها أو تطلبها تبقى محصورة داخل حدود الورد المفتوح أمامك، فلا تتجاوزه ولا تغيّر ترتيب المصحف.'
+          },
+          {
+            icon: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+            title: 'تكرار، وقفات، وسرعة مخصصة',
+            body: 'كرّر آية أو صفحة أو سورة بالعدد الذي يناسبك، وأضف وقفات للترديد أو بين الآيات، وتحكّم بسرعة القارئ بدقة.'
+          },
+          {
+            icon: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>',
+            title: 'المحلل يحميك قبل التشغيل',
+            body: 'يُفحص كل سطر قبل بدء الصوت؛ إن وُجد خطأ أو تعارض يخبرك به فورًا بوضوح فلا يعمل أي شيء خاطئ بصمت.'
+          },
+          {
+            icon: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.8L19 9.5l-4.2 3.2 1.4 5.3L12 15l-4.2 3 1.4-5.3L5 9.5l5.2-1.7Z"/></svg>',
+            title: 'صف ما تريد بكلماتك مع «نبرة»',
+            body: 'لست مضطرًا لحفظ أي صيغة؛ اكتب ما تريد سماعه بلغتك العادية، وستتولى «نبرة» تجهيز الخطة وفحصها لك.'
+          }
+        ].map((card, index) => { const id = ['scoped','controls','validation','nabra'][index]; return { ...card, title: loc('recitation.guide.overview.' + id + '.title', card.title), body: loc('recitation.guide.overview.' + id + '.body', card.body) }; });
+        overview.innerHTML = `
+          <div class="recitation-guide-hero">
+            <p>${loc('recitation.guide.overview.hero', '')}</p>
+          </div>
+          <div class="recitation-guide-pillars">
+            ${cardsData.map(c => `
+              <div class="recitation-guide-pillar">
+                <span class="recitation-guide-pillar-icon" aria-hidden="true">${c.icon}</span>
+                <h4>${c.title}</h4>
+                <p>${c.body}</p>
+              </div>`).join('')}
+          </div>
+          <div class="recitation-guide-note">${loc('recitation.guide.overview.next', '')}</div>`;
+        article.replaceChildren(heading, progress, overview);
+      } else {
+        article.replaceChildren(heading, progress, description, tabs, card);
+      }
       nav.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       help.scrollTop = 0;
       const nav2 = (text, action, className) => guideButton(text, '', action, className);
@@ -3799,6 +4393,7 @@
       codeMirror.scrollLeft = codeInput.scrollLeft;
     });
     function openEditor(focusCode = true) {
+      if (context()?.kind === 'reading') return;
       for (const detail of panels) detail.open = false;
       codeInput.value = ruleText;
       checkEditor();
@@ -3813,6 +4408,7 @@
     find('[data-terminal]').addEventListener('click', () => openEditor());
     // Keyboard toggle (desktop E): opens without focusing the code, so the same key closes it again.
     root.addEventListener('recitation-toggle-editor', () => {
+      if (context()?.kind === 'reading') return;
       if (editor.open) editor.close();
       else openEditor(false);
     });
@@ -3933,7 +4529,10 @@
     const assistantTools = window.createMihrabAssistantTools?.({
       getApi: () => window.mihrabApi,
       readWirdContext: args => window.MihrabNabraContext.query(assistantScope(),args),
-      lookupTajweed: async query => { const kit=await tajweedKit(true); return kit.engine.answer(String(query||''),{lang:uiLang(),data:kit.data,riwaya:context()?.edition||'hafs'}); },
+      lookupTajweed: async query => { const kit=await tajweedKit(true),q=String(query||'');
+        const r=kit.engine.answer(q,{lang:uiLang(),data:kit.data,riwaya:context()?.edition||'hafs'});
+        if(['none','unknown'].includes(r?.kind)){const words=q.replace(/[«»"“”'()]/g,' ').trim(),occurrences=kit.engine.findWord(kit.data,words,3,uiLang());if(occurrences.length)return {kind:'word',word:words,occurrences};}
+        return r; },
       readCurrentCode: () => {
         const state=context();
         return {code:codeInput.value,scope:assistantScope(),readOnly:true,executed:false};
@@ -3947,16 +4546,63 @@
         return {first:parsed.first,last:parsed.last,ruleCount:parsed.parsed.length,automatic:Boolean(parsed.automatic)};
       }
     });
+    async function playSingleAyah(verseIndex) {
+      const state = context();
+      if (!state || verseIndex == null) return;
+      const chapter = state.chapterAt(verseIndex);
+      if (!chapter) return;
+      // Ensure the audio panel (data-audio-panel) is open so the native download dialog is always visible & interactive!
+      const readerDlg = root.closest('#quran-reader-dialog');
+      if (readerDlg && !readerDlg.hasAttribute('data-audio-panel')) {
+        readerDlg.setAttribute('data-audio-panel', '');
+        document.getElementById('quran-reader-audio-toggle')?.setAttribute('aria-expanded', 'true');
+      }
+      root.hidden = false;
+      stop();
+      const id = ++request;
+      notice.textContent = '';
+      try {
+        const requested = { first: verseIndex, last: verseIndex, parsed: [], automatic: false, speed: 1 };
+        const media = await loadWird(state, requested, id);
+        if (!media || id !== request) {
+          if (id === request) finishPlayback();
+          return;
+        }
+        loadedWird = media;
+        loadedWird.signature = [state.identity, 'single', verseIndex].join(':');
+        const item = media.get(chapter.number);
+        const timing = item?.ayahs?.[state.verseNumber(verseIndex) - 1];
+        if (!item || !timing) { finishPlayback(); return; }
+        sequence = [{ ayah: verseIndex, media: item, start: timing[0], end: timing[1], speed: 1, pause: 0, pauseKind: null }];
+        cursor = 0;
+        configuring = false;
+        if (editor.open) editor.close();
+        seekPart();
+        applyRate();
+        await audio.play();
+      } catch (error) {
+        if (id === request) {
+          finishPlayback();
+          notice.textContent = language()[11];
+        }
+      } finally {
+        if (id === request) sync();
+      }
+    }
     return {
       assistantTools,
       appendAssistantReply,
       setAssistantGenerating,
       sync() {
-        if (loadedWird && !loadedWird.signature.startsWith(context()?.identity + ':')) stop();
+        const st = context();
+        root.dataset.readerKind = st?.kind || 'hifz';
+        if (st?.kind === 'reading' && editor.open) editor.close();
+        if (loadedWird && !loadedWird.signature.startsWith(st?.identity + ':')) stop();
         sync();
       },
       stop,
       openSetup,
+      playSingleAyah,
     };
   };
 })();

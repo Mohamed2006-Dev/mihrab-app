@@ -10,28 +10,28 @@ const adhkarIcons = {
   rug: '<rect x="5" y="4" width="14" height="16" rx="1.5"/><path d="M7 2v2m5-2v2m5-2v2M7 20v2m5-2v2m5-2v2M8 17v-5l4-4 4 4v5Z"/>',
   kaaba: '<path d="M3 7l9-4 9 4v12l-9 3-9-3V7Zm0 0 9 3 9-3m-9 3v12m-9-11 9 3 9-3m-5 9v-4l2-.7v4"/>',
   morning: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
-  evening: '<path d="M20 16A9 9 0 0 1 8 4a9 9 0 1 0 12 12Z"/><path d="M16 3v6m-3-3h6"/>',
+  evening: '<path d="M20 16A9 9 0 0 1 8 4a9 9 0 1 0 12 12Z"/><path d="M17 4l.8 2.2L20 7l-2.2.8L17 10l-.8-2.2L14 7l2.2-.8Z"/>',
   daily: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   worship: '<path d="M4 22V11c0-5 5-6 8-10 3 4 8 5 8 10v11M2 22h20M8 22V12c0-3 2-4 4-6 2 2 4 3 4 6v10"/>',
   dua: '<path d="M10 21H7l-4-5-1-6a1.1 1.1 0 0 1 2-.7l2 5 2 1.5-1.2-2a1.1 1.1 0 0 1 1.8-1.2l1.4 2 1 2.4v4Zm4 0h3l4-5 1-6a1.1 1.1 0 0 0-2-.7l-2 5-2 1.5 1.2-2a1.1 1.1 0 0 0-1.8-1.2l-1.4 2-1 2.4v4ZM12 3v3M8 5l1 2m7-2-1 2"/>',
   worry: '<circle cx="12" cy="8" r="3"/><path d="M5 21v-5l2-4 2 2-1 3 4 2 4-2-1-3 2-2 2 4v5M4 4l2 2m14-2-2 2M12 1v2"/>',
-  repent: '<circle cx="13" cy="9" r="3"/><path d="m10 11-3 3v6h10m-5-5 2 2 5-5m-3-8 2-2 2 2m-2-2v5"/>',
+  repent: '<path d="M4 12a8 8 0 1 1 2.3 5.7M4 7v5h5"/><path d="M12 15.5c-2.2-1.5-3.5-2.8-3.5-4.3a2.2 2.2 0 0 1 3.5-1.8 2.2 2.2 0 0 1 3.5 1.8c0 1.5-1.3 2.8-3.5 4.3Z"/>',
   prayFor: '<circle cx="7" cy="12" r="2.5"/><path d="M2 22v-3a4 4 0 0 1 4-4m2 6 4-3-1-2m4-1h.1m-2-2h.1"/><rect x="12" y="2" width="10" height="10" rx="3"/><circle cx="17" cy="5.5" r="1.1"/><path d="M15 9a2 2 0 0 1 4 0"/>',
-  patient: '<circle cx="6" cy="13" r="2"/><path d="M2 10v11m20-6v6M2 18h20v-2a3 3 0 0 0-3-3h-8a2 2 0 0 0-2 2v3m7-15v6m-3-3h6"/>',
+  patient: '<circle cx="6" cy="13" r="2"/><path d="M2 10v11m20-6v6M2 18h20v-2a3 3 0 0 0-3-3h-8a2 2 0 0 0-2 2v3"/><path d="M15.5 9.5C13.8 8.2 12.5 7 12.5 5.6a2 2 0 0 1 3-1.7 2 2 0 0 1 3 1.7c0 1.4-1.3 2.6-3 3.9Z"/>',
   wedding: '<circle cx="6" cy="8" r="3"/><path d="M1 21v-3c0-3 2-5 5-5s5 2 5 5v3m3 0h9v-4l-2-4c0-5-1-8-4-8s-4 3-4 8l-1 2m3-6a2 2 0 0 0 4 0m-4 5 4 3"/>',
   coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="6"/><path d="M14 9h-2a1.5 1.5 0 0 0 0 3 1.5 1.5 0 0 1 0 3h-2m2-7v8"/>',
   camel: '<circle cx="3" cy="7" r="1.4"/><path d="M1 21l2-6v-4l3 3 3-3M3 15l3 6m1-8 3-5h2l1 5c1 0 1-4 3-4 1 0 2 2 3 3 3 0 3 2 3 4l-2 1v4m-2-4h-5l-1 4m-1-4c-2 0-2-3-1-5"/>',
   rain: '<path d="M5 14h14a3 3 0 0 0 0-6 5 5 0 0 0-9-2 4 4 0 1 0-5 8Zm2 3-2 3m7-3-2 4m7-4-2 3"/>',
-  pulse: '<path d="M3 12h4l2-5 4 10 2-5h6M4 5h16v14H4z"/>',
-  cross: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8m-4-4h8"/>',
+  heartPulse: '<path d="M12 20.5C7 17 3 13.5 3 9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 4.5-4 8-9 11.5Z"/><path d="M7 11.5h2.5l1.5-2.5 2 5 1.5-2.5H17"/>',
+  bodyPain: '<path d="M12 13v-5a1.5 1.5 0 0 1 3 0v5m0-4a1.5 1.5 0 0 1 3 0v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-2.5-3.5a1.4 1.4 0 0 1 2.2-1.7L8 14V7a1.5 1.5 0 0 1 3 0v4"/><path d="M3 6.5c1-1.5 2.5-2.5 4-2.5m11 0c1.5 0 3 1 4 2.5"/>',
   speech: '<path d="M3 4h18v12H9l-5 4v-4H3zM7 9h10m-10 3h6"/>',
   alert: '<path d="M12 3 2 21h20zM12 9v5m0 3h.01"/>',
   closedEye: '<path d="M3 10c5 7 13 7 18 0M5 12l-2 3m9 0v4m7-7 2 3"/>',
-  bier: '<path d="M2 19h20M4 19v3m16-3v3M4 16l4-4h8l4 4v3H4zM12 2v6m-3-3h6"/>',
+  bier: '<path d="M2 18h20M4 18v3m16-3v3M5 18v-5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v5M7 11c2-2 8-2 10 0M9 7l-1-2m4 1V3m3 4 1-2"/>',
   cradle: '<path d="M3 14h18a9 9 0 0 1-18 0Zm3-1V9a5 5 0 0 1 5-5h2v9m-6 8-2 2m12-2 2 2"/>',
   comfort: '<path d="M2 17h4l3-2h4a2 2 0 0 0 0-4h-3l2-2m-6 8 4 4 8-4 4-5a1.5 1.5 0 0 0-2-2l-5 4m-12 3v-6h3v6"/>',
   grave: '<path d="M2 21h20M7 21V9a5 5 0 0 1 10 0v12m-7-8h4m-4 3h4"/>',
-  shovel: '<path d="m8 16 9-9m-1-4 5 5m-2-2 2-2-3-3-2 2M9 15l-4-1-3 7 7-3z"/>',
+  afterBurial: '<path d="M2 20h20M5 20a7 7 0 0 1 14 0M12 4v4M8.5 6.5l1.5 2.5m5.5-2.5L14 9"/>',
   graves: '<path d="M2 21h20M3 21v-8a3 3 0 0 1 6 0v8m4 0V9a4 4 0 0 1 8 0v12m-6-8h4"/>',
   shield: '<path d="M12 2 4 6v6c0 4 3 7 8 10 5-3 8-6 8-10V6zM9 12l2 2 4-4"/>',
   baby: '<circle cx="12" cy="7" r="3"/><path d="M7 10c-4 3-2 9 5 12 7-3 9-9 5-12m-9 3 8 6m0-6-8 6"/>',
@@ -46,7 +46,7 @@ const adhkarIcons = {
   village: '<path d="M2 12 7 7l5 5m-8-2v10h6V10m1 2 5-8 6 8m-8-2v10h6V10m-4 10v-4h2v4"/>',
   stumble: '<path d="m2 17 5-4 3 3 4-2 4 4h4m-12-7 3-3 4 1m-4-1 1-4m-2 6 3 3"/><circle cx="15" cy="3" r="1.5"/>',
   wave: '<circle cx="8" cy="6" r="2"/><path d="M4 21v-5a4 4 0 0 1 8 0v5m0-8 4-2 2-4m-2-3 2-2m2 5 2-1"/>',
-  hills: '<path d="M2 20 9 7l5 9 3-5 5 9zM7 11l2 1 2-1M17 3v5m-2-3h4"/>',
+  hills: '<path d="M2 20 8.5 8l4.5 8 3-5 6 9zM6.5 12l2 1.2L10.5 12M14 5a3 3 0 0 1 5.5-1"/>',
   dawn: '<path d="M2 17h20M7 17a5 5 0 0 1 10 0M12 6v3m-7 2 2 2m12-2-2 2M4 21h16"/>',
   shelter: '<path d="M2 12 12 3l10 9M5 10v11h14V10m-10 6 3 3 3-3m-3 3v-6"/>',
   returnHome: '<path d="M10 5l5-3 7 7m-2-2v14h-9v-4M3 13h12m-8-4-4 4 4 4"/>',
@@ -64,7 +64,20 @@ const adhkarIcons = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/>',
   bird: '<path d="M2 13c5 0 8-2 10-6 2 4 5 6 10 6-3 2-7 2-10 4-3-2-7-2-10-4Z"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/>',
-  other: '<path d="M3 6h7l2 3h9v11H3zM3 6V4h8l2 2h8v3"/>',
+  other: '<rect x="5" y="5" width="14" height="14" rx="1.5"/><rect x="5" y="5" width="14" height="14" rx="1.5" transform="rotate(45 12 12)"/><circle cx="12" cy="12" r="2.2"/>',
+  fruit: '<path d="M12 8c-3.8 0-6.5 2.7-6.5 6.5S8.2 21 12 21s6.5-2.7 6.5-6.5S15.8 8 12 8Z"/><path d="M12 8V4.5c0-1 .8-2 2-2.5M12 6c2.5-2 5-1.5 6 0-1.5 1.8-4 2-6 0Z"/>',
+  sneeze: '<circle cx="8" cy="9" r="3.5"/><path d="M3 20v-2a5 5 0 0 1 9-3M14 10l4-2m-3.5 4 5.5 0m-5 3.5 4 2.5"/>',
+  sneezeReply: '<circle cx="7" cy="9" r="3"/><path d="M2.5 19v-1.5a4.5 4.5 0 0 1 8-2.8M12 10.5l2.5-1m-2 3 3 0"/><path d="M16 5h5a1.5 1.5 0 0 1 1.5 1.5v4A1.5 1.5 0 0 1 21 12h-2l-2 2v-2h-1a1.5 1.5 0 0 1-1.5-1.5v-4A1.5 1.5 0 0 1 16 5Z"/>',
+  majlis: '<circle cx="12" cy="6" r="2.2"/><circle cx="5.5" cy="9.5" r="2"/><circle cx="18.5" cy="9.5" r="2"/><path d="M8.5 12.5a3.5 3.5 0 0 1 7 0M2.5 15.5a3.5 3.5 0 0 1 5.5-2M16 13.5a3.5 3.5 0 0 1 5.5 2M4 18.5c2.5 2 13.5 2 16 0"/>',
+  adhan: '<path d="M9 21v-7h6v7M8 14h8M9.5 14v-3.5c0-1.8 1-3 2.5-4.5 1.5 1.5 2.5 2.7 2.5 4.5V14M12 6V4"/><path d="M6 8.5a4 4 0 0 0 0 5M18 8.5a4 4 0 0 1 0 5M3.5 6.5a7 7 0 0 0 0 9M20.5 6.5a7 7 0 0 1 0 9"/>',
+  talqeen: '<path d="M12 20v-7a1.5 1.5 0 0 1 3 0v2m0-1.5a1.5 1.5 0 0 1 3 0V16a5 5 0 0 1-5 5h-2a4 4 0 0 1-4-4v-3a1.5 1.5 0 0 1 3 0v1V5a1.5 1.5 0 0 1 3 0v8"/><path d="M6 6.5a3.5 3.5 0 0 0 0 5M18 6.5a3.5 3.5 0 0 1 0 5"/>',
+  calamity: '<path d="M12 20.5C7 17 3 13.5 3 9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 4.5-4 8-9 11.5Z"/><path d="M12 6l-1.5 4 3 1.5L11 16"/>',
+  distress: '<path d="M6 16h12a3.5 3.5 0 0 0 .5-6.9A5.5 5.5 0 0 0 7.8 7.5 4 4 0 0 0 6 16Z"/><path d="M12 13v8m-3-3 3-3 3 3"/>',
+  calmSpeech: '<path d="M3 5h18v11H9l-5 4v-4H3z"/><path d="M9 10.5l2 2 4-4"/>',
+  praise: '<path d="M3 5h18v11H9l-5 4v-4H3z"/><path d="M12 7.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z"/>',
+  heart: '<path d="M12 20.5C7 17 3 13.5 3 9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 4.5-4 8-9 11.5Z"/>',
+  doorEnter: '<path d="M11 3h8v18h-8M16 12h.01M3 12h10m-3-3 3 3-3 3"/>',
+  doorExit: '<path d="M11 3h8v18h-8M16 12h.01M13 12H3m3-3-3 3 3 3"/>',
 };
 
 
@@ -75,22 +88,22 @@ const adhkarCategoryIcons = {
 };
 const adhkarChapterIcons = {
   0: 'dawn', 28: 'bed', 29: 'evening', 30: 'worry',
-  69: 'food', 70: 'food', 71: 'comfort', 72: 'drop', 76: 'spark',
+  69: 'food', 70: 'food', 71: 'comfort', 72: 'drop', 76: 'fruit',
   1: 'clothing', 2: 'clothing', 3: 'clothing', 4: 'clothing',
-  5: 'shelter', 6: 'returnHome', 9: 'returnHome', 10: 'home',
-  77: 'speech', 78: 'speech', 84: 'group', 85: 'repent', 109: 'handshake',
-  7: 'drop', 8: 'drop', 11: 'mosque', 12: 'mosque', 13: 'mosque', 14: 'speech',
+  5: 'doorEnter', 6: 'doorExit', 9: 'returnHome', 10: 'home',
+  77: 'sneeze', 78: 'sneezeReply', 84: 'majlis', 85: 'repent', 109: 'handshake',
+  7: 'drop', 8: 'drop', 11: 'mosque', 12: 'mosque', 13: 'mosque', 14: 'adhan',
   15: 'rug', 16: 'rug', 17: 'rug', 18: 'rug', 19: 'rug', 20: 'rug',
   21: 'rug', 22: 'dua', 23: 'dua', 24: 'beads', 25: 'dua', 32: 'dua', 33: 'beads', 42: 'shield',
-  67: 'evening', 68: 'food', 73: 'home', 75: 'speech',
+  67: 'evening', 68: 'food', 73: 'home', 75: 'calmSpeech',
   115: 'kaaba', 117: 'kaaba', 118: 'hills', 119: 'dua', 127: 'camel',
-  34: 'worry', 35: 'pulse', 40: 'help', 43: 'barrier', 46: 'alert', 92: 'shield',
+  34: 'worry', 35: 'distress', 40: 'help', 43: 'barrier', 46: 'alert', 92: 'shield',
   94: 'bird', 126: 'worry', 128: 'shield', 129: 'repent', 130: 'beads',
-  86: 'repent', 87: 'comfort', 89: 'handshake', 93: 'spark',
-  112: 'prayFor', 113: 'speech', 114: 'scales',
-  49: 'patient', 51: 'pulse', 52: 'speech', 53: 'alert', 54: 'closedEye',
-  55: 'bier', 56: 'cradle', 57: 'comfort', 58: 'grave', 59: 'shovel',
-  60: 'graves', 83: 'shield', 124: 'cross',
+  86: 'repent', 87: 'comfort', 89: 'heart', 93: 'spark',
+  112: 'prayFor', 113: 'praise', 114: 'scales',
+  49: 'patient', 51: 'heartPulse', 52: 'talqeen', 53: 'calamity', 54: 'closedEye',
+  55: 'bier', 56: 'cradle', 57: 'comfort', 58: 'grave', 59: 'afterBurial',
+  60: 'graves', 83: 'shield', 124: 'bodyPain',
   47: 'baby', 48: 'shield', 79: 'rings', 80: 'wedding', 81: 'home',
   41: 'receipt', 90: 'wallet', 91: 'exchange', 98: 'shop',
   95: 'saddle', 96: 'case', 97: 'village', 99: 'stumble', 100: 'wave',
@@ -101,39 +114,6 @@ const adhkarChapterIcons = {
 
 
 // The same RTL navigation gesture is used by both readers.
-function bindReadingSwipe(surface, navigate) {
-  let start;
-  let suppressClick = false;
-  surface.addEventListener('pointerdown', event => {
-    suppressClick = false;
-    if (event.pointerType !== 'touch' || !event.isPrimary ||
-        event.target.closest('button, a, input, select, textarea, [contenteditable]')) {
-      start = null;
-      return;
-    }
-    start = { id: event.pointerId, x: event.clientX, y: event.clientY };
-  });
-  surface.addEventListener('pointercancel', () => { start = null; });
-  surface.addEventListener('pointerup', event => {
-    const origin = start;
-    start = null;
-    if (!origin || event.pointerId !== origin.id || window.getSelection()?.type === 'Range') return;
-    const x = event.clientX - origin.x;
-    const y = event.clientY - origin.y;
-    if (Math.abs(x) < 45 || Math.abs(x) < Math.abs(y) * 1.5) return;
-    suppressClick = true;
-    navigate(x < 0 ? 1 : -1);
-  });
-  surface.addEventListener('click', event => {
-    if (!suppressClick || event.detail === 0) return;
-    suppressClick = false;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  }, true);
-}
-
-let checkAdhkarCycle = () => {};
-
 function renderAdhkarText(value) {
   const text = document.createElement('div');
   text.className = 'adhkar-text';
@@ -171,69 +151,20 @@ function bindAdhkar() {
   const title = document.getElementById('adhkar-title');
   const sourceDialog = document.getElementById('adhkar-source-dialog');
   const sourceText = document.getElementById('adhkar-source-text');
-  const resetDialog = document.getElementById('adhkar-reset-dialog');
-  const resetTitle = document.getElementById('adhkar-reset-title');
-  const resetMessage = document.getElementById('adhkar-reset-message');
-  let pendingReset = null;
+  const tab = host.closest('.tab-section');
+  const stage = document.createElement('div');
+  stage.className = 'adhkar-reader-stage';
   let advanceTimer;
-  resetDialog.addEventListener('close', () => {
-    const reset = pendingReset;
-    pendingReset = null;
-    if (resetDialog.returnValue === 'reset') reset?.();
-  });
   let group = null;
   let category = null;
   let chapter = null;
   let index = 0;
   let counts = [];
-  const storageKey = 'mihrab.adhkar-progress.v2';
-  let progress = { chapters: {} };
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (saved?.chapters && typeof saved.chapters === 'object') progress = saved;
-  } catch (error) {
-    console.warn('Could not read adhkar progress:', error);
-  }
-
-  const dailyPrayer = () => group?.icon === 'daily'
-    ? ({ 'الصباح': 'fajr', 'المساء': 'asr' })[category?.title] : null;
-  function cycle(now = new Date()) {
-    const prayer = dailyPrayer();
-    if (!prayer || typeof state === 'undefined') return null;
-    const data = state.prayerData;
-    const at = Math.floor(+new Date(data?.prayers?.find(item => item.id === prayer)?.time) / 60000) * 60000;
-    if (!Number.isFinite(at)) return null;
-    const zone = data.location?.effectiveTimeZone || data.location?.timeZone;
-    const format = new Intl.DateTimeFormat('en-CA', {
-      timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
-    });
-    const parts = Object.fromEntries(format.formatToParts(new Date(at)).map(part => [part.type, part.value]));
-    const day = Date.UTC(+parts.year, +parts.month - 1, +parts.day);
-    return new Date(day - (+now < at ? 86400000 : 0)).toISOString().slice(0, 10);
-  }
-  let activeCycle = null;
-  function saveProgress() {
-    progress.chapterId = dailyPrayer() ? chapter?.id ?? null : null;
-    if (chapter && dailyPrayer()) progress.chapters[chapter.id] = { index, counts, cycle: activeCycle };
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(progress));
-    } catch (error) {
-      console.warn('Could not save adhkar progress:', error);
-    }
-  }
 
   function openChapter(id) {
-    chapter = { ...window.mihrabAdhkar.chapters[id], id };
-    activeCycle = cycle();
-    const record = dailyPrayer() ? progress.chapters[id] : null;
-    const saved = record && (!activeCycle || record.cycle === activeCycle) ? record : null;
-    index = Number.isInteger(saved?.index) && saved.index >= 0 && saved.index < chapter.entries.length
-      ? saved.index : 0;
-    counts = chapter.entries.map((entry, i) => {
-      const remaining = saved?.counts?.[i];
-      return Number.isInteger(remaining) && remaining >= 0 && remaining <= entry.Count
-        ? remaining : entry.Count;
-    });
+    chapter = window.mihrabAdhkar.chapters[id];
+    index = 0;
+    counts = chapter.entries.map(() => 0);
   }
 
   function button(label, action, cls = 'btn btn-secondary') {
@@ -268,65 +199,44 @@ function bindAdhkar() {
     else if (category) category = null;
     else if (group) group = null;
     else return;
-    saveProgress();
     render();
     if (typeof animatePanel === 'function' && host.firstElementChild) animatePanel(host.firstElementChild);
   }
 
-  function move(delta, focusCounter = false) {
-    const destination = index + delta;
-    if (!chapter || destination < 0 || destination >= chapter.entries.length || resetDialog.open) return;
+  function canMove(delta) {
+    return tab.classList.contains('active') && chapter && !sourceDialog.open &&
+      index + delta >= 0 && index + delta < chapter.entries.length;
+  }
+
+  function move(delta, dragged = false) {
+    if (!canMove(delta)) return;
+    showEntry(index + delta, dragged);
+  }
+
+  function showEntry(destination, dragged = false) {
     clearTimeout(advanceTimer);
-    const outgoing = host.querySelector('.adhkar-reading-card:not(.adhkar-reading-card--outgoing)');
+    const outgoing = stage.firstElementChild;
+    const direction = Math.sign(destination - index);
     index = destination;
-    saveProgress();
-    render();
-    const incoming = host.querySelector('.adhkar-reading-card');
-    const focus = focusCounter ? incoming.querySelector('.adhkar-counter:not(:disabled)') : null;
-    (focus || incoming).focus({ preventScroll: true });
-    if (incoming.getBoundingClientRect().top < 0) incoming.scrollIntoView({ block: 'start' });
-    if (economy() || !outgoing || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const incoming = readingCard(index);
+    stage.replaceChildren(incoming);
+    updateControls();
+    if (dragged || !direction || !outgoing || economy() ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     outgoing.inert = true;
-    outgoing.setAttribute('aria-hidden', 'true');
-    outgoing.classList.add('adhkar-reading-card--outgoing');
-    host.prepend(outgoing);
-    const sign = (delta > 0 ? 1 : -1) * (document.documentElement.dir === 'ltr' ? -1 : 1);
-    const timing = { duration: 460, easing: 'cubic-bezier(.22,.72,.26,1)' };
+    outgoing.classList.add('adhkar-slide-out');
+    stage.append(outgoing);
+    const offset = direction * (document.documentElement.dir === 'ltr' ? -1 : 1);
+    const timing = { duration: 280, easing: 'cubic-bezier(.22, 1, .36, 1)' };
     outgoing.animate([
-      { transform: 'none', opacity: 1 },
-      { transform: 'translate(' + (sign * 12) + '%, 16px) rotate(' + (sign * 7) + 'deg)', opacity: 0 },
+      { transform: 'translateX(0) scale(1)', opacity: 1 },
+      { transform: 'translateX(' + (offset * 24) + '%) scale(.96)', opacity: 0 },
     ], timing).finished.then(() => outgoing.remove(), () => outgoing.remove());
     incoming.animate([
-      { transform: 'translate(' + (-sign * 12) + '%, 18px) rotate(' + (-sign * 8) + 'deg)', opacity: 0.25 },
-      { transform: 'none', opacity: 1 },
+      { transform: 'translateX(' + (-offset * 18) + '%) scale(.97)', opacity: 0 },
+      { transform: 'translateX(0) scale(1)', opacity: 1 },
     ], timing);
   }
-
-  function confirmReset(entireChapter) {
-    clearTimeout(advanceTimer);
-    const targetChapter = chapter;
-    const targetIndex = index;
-    const targetCycle = activeCycle;
-    resetTitle.textContent = entireChapter ? 'إعادة ضبط تقدم الباب' : 'إعادة ضبط الذكر الحالي';
-    resetMessage.textContent = entireChapter
-      ? 'سيُمسح تقدم جميع أذكار هذا الباب وستعود إلى الذكر الأول.'
-      : 'سيعود عدّاد الذكر الحالي إلى عدد تكراراته الأصلي.';
-    pendingReset = () => {
-      if (chapter !== targetChapter || index !== targetIndex || activeCycle !== targetCycle) return;
-      if (entireChapter) {
-        index = 0;
-        counts = chapter.entries.map(item => item.Count);
-      } else {
-        counts[index] = chapter.entries[index].Count;
-      }
-      saveProgress();
-      render();
-      host.querySelector('.adhkar-counter')?.focus({ preventScroll: true });
-    };
-    resetDialog.returnValue = '';
-    resetDialog.showModal();
-  }
-
 
   const crumbList = document.createElement('ol');
   title.append(crumbList);
@@ -408,6 +318,7 @@ function bindAdhkar() {
 
   function render() {
     host.replaceChildren();
+    tab.classList.toggle('adhkar-reading', Boolean(chapter));
     renderBreadcrumb();
     back.hidden = !group;
     if (!group) {
@@ -419,7 +330,6 @@ function bindAdhkar() {
         category = row;
         if (row.chapters.length === 1) {
           openChapter(row.chapters[0]);
-          saveProgress();
         }
         render();
       });
@@ -428,121 +338,95 @@ function bindAdhkar() {
     if (!chapter) {
       cards(category.chapters.map(id => ({ ...window.mihrabAdhkar.chapters[id], id, icon: category.icon })), row => {
         openChapter(row.id);
-        saveProgress();
         render();
       });
       return;
     }
-    const entry = chapter.entries[index];
-    const position = document.createElement('p');
-    position.className = 'meta-pill';
-    position.textContent = `الذكر ${index + 1} من ${chapter.entries.length}`;
-    const text = renderAdhkarText(entry.Text);
-    const reference = document.createElement('a');
-    reference.className = 'adhkar-source-link';
-    reference.href = '#adhkar-source-dialog';
-    reference.textContent = 'عرض المصدر';
-    reference.addEventListener('click', event => {
-      event.preventDefault();
-      sourceText.textContent = entry.Reference || 'حصن المسلم';
-      sourceDialog.showModal();
-    });
-    const controls = document.createElement('div');
-    controls.className = 'adhkar-actions';
-    const resetIcon = '<svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2 7m-2-7V4m0 7h7"/></svg>';
-    const counter = button('', () => {
-      if (!counts[index]) return;
-      counts[index]--;
-      saveProgress();
-      updateControls();
-      if (!counts[index] && index < chapter.entries.length - 1) {
-        const activeChapter = chapter;
-        const activeIndex = index;
-        advanceTimer = setTimeout(() => {
-          if (chapter === activeChapter && index === activeIndex && !counts[index]) move(1, true);
-        }, 220);
-      }
-    }, 'btn btn-primary adhkar-counter');
-    counter.setAttribute('aria-live', 'polite');
+    host.append(stage, controls);
+    showEntry(index);
+  }
 
-    const resetCurrent = button('', () => confirmReset(false), 'btn btn-secondary adhkar-reset-current');
-    resetCurrent.setAttribute('aria-label', 'إعادة ضبط هذا الذكر');
-    resetCurrent.title = 'إعادة ضبط هذا الذكر';
-    if (economy()) resetCurrent.textContent = '↺';
-    else resetCurrent.insertAdjacentHTML('afterbegin', resetIcon);
-    const resetChapter = button('إعادة ضبط التقدم', () => confirmReset(true), 'btn btn-secondary adhkar-reset-chapter');
-    if (!economy()) resetChapter.insertAdjacentHTML('afterbegin', resetIcon);
-    const counterRow = document.createElement('div');
-    counterRow.className = 'adhkar-counter-row';
-    counterRow.append(counter, resetCurrent);
-
-    function updateControls() {
-      const remaining = counts[index];
-      const done = entry.Count - remaining;
-      counter.textContent = remaining === 0 ? 'اكتمل الذكر' :
-        remaining === 1 ? 'متبقي تكرار واحد' :
-        remaining === 2 ? 'متبقي تكراران' :
-        remaining <= 10 ? `متبقي ${remaining} تكرارات` : `متبقي ${remaining} تكرارًا`;
-      counter.disabled = remaining === 0;
-      counter.style.setProperty('--adhkar-progress', (entry.Count ? done / entry.Count : 0) * 100 + '%');
-      counter.setAttribute('aria-label', `التكرارات المكتملة ${done} من ${entry.Count}`);
-      resetCurrent.hidden = done === 0;
-      resetChapter.hidden = !chapter.entries.some((item, i) => counts[i] < item.Count);
-    }
-
-    const touch = navigator.maxTouchPoints > 0;
-    if (!touch && index > 0) controls.append(button('السابق', () => move(-1)));
-    controls.append(counterRow);
-    if (!touch && index < chapter.entries.length - 1) controls.append(button('التالي', () => move(1)));
-
-    const sourceLine = document.createElement('p');
-    sourceLine.className = 'adhkar-source-line';
-    sourceLine.append(resetChapter, reference);
+  const t = (key, values) => window.mihrabLocale.t(key, values);
+  const number = value => new Intl.NumberFormat(document.documentElement.lang || 'ar').format(value);
+  function readingCard(cardIndex) {
+    const entry = chapter.entries[cardIndex];
     const card = document.createElement('article');
     card.className = 'adhkar-reading-card';
-    card.tabIndex = -1;
-    card.setAttribute('aria-label', position.textContent);
-    if (touch && chapter.entries.length > 1) {
-      const hint = document.createElement('span');
-      hint.className = 'adhkar-swipe-hint';
-      hint.textContent = 'اسحب أفقيًا للتنقل بين الأذكار';
-      card.append(position, hint, text, controls, sourceLine);
-    } else {
-      card.append(position, text, controls, sourceLine);
-    }
-    updateControls();
-    host.append(card);
+    card.dir = 'rtl';
+    card.setAttribute('aria-label', t('adhkar.position', {
+      current: number(cardIndex + 1), total: number(chapter.entries.length),
+    }));
+    const reference = button(t('action.viewSource'), () => {
+      sourceText.textContent = entry.Reference || 'حصن المسلم';
+      sourceDialog.showModal();
+    }, 'adhkar-source-link');
+    card.append(renderAdhkarText(entry.Text), reference);
+    return card;
   }
-  bindReadingSwipe(host, direction => {
-    if (chapter && !sourceDialog.open) move(direction);
+
+  const controls = document.createElement('div');
+  controls.className = 'adhkar-reader-controls';
+  const position = document.createElement('bdi');
+  position.className = 'adhkar-reader-position';
+  position.setAttribute('aria-live', 'polite');
+  const total = document.createElement('bdi');
+  total.className = 'adhkar-reader-total';
+  const counter = button('', () => {
+    const target = chapter.entries[index].Count;
+    if (counts[index] >= target) return;
+    counts[index]++;
+    updateControls();
+    if (counts[index] === target && canMove(1)) {
+      advanceTimer = setTimeout(() => move(1), 180);
+    }
+  }, 'adhkar-counter');
+  const arrowSvg = '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m6-6-6 6 6 6"/></svg>';
+  const previous = button('', () => move(-1), 'adhkar-reader-arrow adhkar-reader-previous');
+  previous.innerHTML = arrowSvg;
+  const next = button('', () => move(1), 'adhkar-reader-arrow adhkar-reader-next');
+  next.innerHTML = arrowSvg;
+  const restart = button('', () => {
+    counts.fill(0);
+    showEntry(0);
+    counter.focus({ preventScroll: true });
+  }, 'btn btn-secondary adhkar-reader-restart');
+  controls.append(position, previous, counter, next, total, restart);
+
+  function updateControls() {
+    const target = chapter.entries[index].Count;
+    const done = counts[index];
+    position.textContent = number(index + 1) + ' / ' + number(chapter.entries.length);
+    total.textContent = number(done) + ' / ' + number(target);
+    counter.textContent = number(done);
+    counter.setAttribute('aria-label', t('adhkar.repeatsCompleted', { done: number(done), total: number(target) }));
+    counter.setAttribute('aria-disabled', String(done >= target));
+    counter.style.setProperty('--adhkar-progress', (target ? done / target : 1) * 100 + '%');
+    previous.setAttribute('aria-label', t('action.previous'));
+    next.setAttribute('aria-label', t('action.next'));
+    previous.disabled = index === 0;
+    next.disabled = index === chapter.entries.length - 1;
+    restart.textContent = t('adhkar.resetProgress');
+    restart.hidden = !chapter.entries.every((entry, i) => counts[i] >= entry.Count);
+  }
+
+  document.addEventListener('keydown', event => {
+    if (!chapter || !tab.classList.contains('active') || document.querySelector('dialog[open]') ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (event.code === 'Space' && !event.target.closest?.('button, a, summary')) {
+      event.preventDefault();
+      if (!event.repeat) counter.click();
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      const forward = document.documentElement.dir === 'ltr' ? 'ArrowRight' : 'ArrowLeft';
+      if (!event.repeat) move(event.key === forward ? 1 : -1);
+    }
   });
   back.addEventListener('click', goBack);
-  const chapterId = progress.chapterId;
-  for (const candidate of window.mihrabAdhkar.groups) {
-    const parent = candidate.categories.find(item => item.chapters.includes(chapterId));
-    if (parent) {
-      group = candidate;
-      category = parent;
-      openChapter(chapterId);
-      break;
-    }
-  }
-  let checkedMinute = -1;
-  checkAdhkarCycle = now => {
-    if (!chapter || !dailyPrayer()) return;
-    const minute = Math.floor(+now / 60000);
-    if (checkedMinute === minute) return;
-    checkedMinute = minute;
-    const current = cycle(now);
-    if (!current || current === activeCycle) return;
-    if (!activeCycle && !progress.chapters[chapter.id]?.cycle) {
-      activeCycle = current;
-    } else {
-      openChapter(chapter.id);
-    }
-    saveProgress();
-    render();
-  };
+  window.addEventListener('mihrab:interface-language-changed', () => {
+    if (chapter) updateControls();
+    fitBreadcrumb();
+  });
   window.addEventListener('mihrab:performance-profile', () => {
     for (const animation of host.getAnimations({ subtree: true })) animation.cancel();
     render();

@@ -179,7 +179,7 @@ function bindDesktopShortcuts() {
   function handleShortcut(event, chord) {
     if (!chord || event.defaultPrevented || event.isComposing ||
         event.target.closest?.(shortcutEditor) || document.activeElement?.closest?.(shortcutEditor) ||
-        document.querySelector('dialog[open], .modal-overlay.open')) return;
+        document.querySelector('dialog[open]:not(#desktop-settings-window), .modal-overlay.open')) return;
     if (editing && !panel.hidden && panel.closest('.tab-section').classList.contains('active')) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -190,6 +190,14 @@ function bindDesktopShortcuts() {
       shortcutBindings[editing] = chord;
       localStorage.setItem(shortcutStorageKey, JSON.stringify(shortcutBindings));
       cancelEditing();
+      return;
+    }
+    if (document.querySelector('#desktop-settings-window[open]')) {
+      const settingsAction = desktopShortcuts.find(item => item[0] === 'settings');
+      if (settingsAction && binding(settingsAction) === chord) {
+        event.preventDefault();
+        settingsAction[3]();
+      }
       return;
     }
     const action = desktopShortcuts.find(item => binding(item) === chord);

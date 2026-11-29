@@ -176,12 +176,12 @@ class HabousSyncEngine {
       return clock;
     };
     const finish = (timings, status, provider, warning = null) => {
-      const raw = Geography.prayerTimesForDate(
-        new adhan.Coordinates(loc.lat, loc.lng),
-        Geography.calendarDate(date, loc.timeZone),
-        Geography.calculationParams(loc.calculationMethod),
-        loc.timeZone,
-      );
+      const { appPrayerTimes } = require('./usno-app.cjs');
+      const cal = Geography.calendarDate(date, loc.timeZone);
+      const pad = v => String(v).padStart(2, '0');
+      const dayStr = cal.getFullYear() + '-' + pad(cal.getMonth() + 1) + '-' + pad(cal.getDate());
+      const tz = Geography.effectiveTimeZone(loc.timeZone, date);
+      const raw = appPrayerTimes({ ...loc, timeZone: tz }, config, dayStr, tz, {});
       const calculatedTimings = {},
         discrepanciesInMinutes = {},
         officialTimings = {};
@@ -203,6 +203,7 @@ class HabousSyncEngine {
             : 'عُرضت مواقيت من آخر جدول رسمي محفوظ؛ لم يتم التحقق عبر الإنترنت الآن.';
       const report = {
         ...base,
+        engine: 'mihrab-calibrated',
         status,
         provider,
         providerKind: status === 'alternative_updated' ? 'alternative' : 'official',
@@ -211,7 +212,7 @@ class HabousSyncEngine {
         officialTimings,
         calculatedTimings,
         discrepanciesInMinutes,
-        autoApplied: !dryRun,
+        autoApplied: !dryRun && status !== 'alternative_updated',
         error: null,
         officialError: officialError?.message || null,
         warning,

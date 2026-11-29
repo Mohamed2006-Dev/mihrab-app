@@ -14,6 +14,8 @@
 
   const confirmation = $('exit-confirmation');
   const book = $('book');
+  book.setAttribute('data-no-ui-translation', '');
+  book.setAttribute('translate', 'no');
   const annotation = $('annotation');
   const layout = matchMedia('(min-width: 850px)');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -146,7 +148,7 @@
           surah: readerSurahName(surah),
           ayah: document.documentElement.lang === 'ar' ? n(ayah) : ayah,
         })
-      : surah.name + '، الآية ' + n(ayah);
+      : surah.name + (window.mihrabLocale?.fragment('، الآية ') ?? '، الآية ') + n(ayah);
   }
 
   function refreshSelection() {
@@ -155,14 +157,15 @@
       verse.setAttribute('aria-pressed', String(Number(verse.dataset.verse) === selected));
       verse.toggleAttribute('data-bookmarked', session.saved !== null && Number(verse.dataset.verse) === session.saved);
     }
-    $('bookmark').textContent = session.savedThisVisit && session.saved !== null
+    $('bookmark').textContent = session.saved !== null
       ? window.mihrabLocale.t('reader.savedPosition', { verse: refText(session.saved) })
       : ui('reader.noNewSavedPosition', 'لم تحفظ نقطة جديدة بعد');
   }
 
   function clearHighlights() {
-    for (const layer of book.querySelectorAll('.quran-reader-ink-layer')) layer.remove();
-    for (const host of book.querySelectorAll('.quran-reader-ink-host')) host.classList.remove('quran-reader-ink-host');
+    if (canHighlight) {
+      for (let i = 0; i < 7; i++) CSS.highlights.delete(highlightPrefix + i);
+    }
   }
 
   const daylightLabels = [
@@ -191,43 +194,90 @@
     return null;
   }
 
-  // Shape the original text once. Repaint the same full line through the
-  // selected glyph bounds, so range painting cannot cut the base Arabic glyph.
-  function paintTajweedLayers(group, colors, priority) {
-    const anchor = group.getBoundingClientRect();
-    if (!anchor.width || !anchor.height) return;
-    const isButton = group.tagName === 'BUTTON';
-    const host = isButton ? group.parentElement : group;
-    const origin = host.getBoundingClientRect();
-    host.classList.add('quran-reader-ink-host');
-    const layers = document.createDocumentFragment();
-    for (const [color, rects] of [...colors].sort(([a], [b]) => priority[a] - priority[b])) {
-      const clone = group.cloneNode(true);
-      clone.classList.remove('quran-reader-ink-host');
-      clone.classList.add('quran-reader-ink-layer');
-      clone.inert = true;
-      clone.setAttribute('aria-hidden', 'true');
-      for (const verse of [clone, ...clone.querySelectorAll('[data-verse]')]) {
-        verse.removeAttribute('data-verse');
-        verse.removeAttribute('aria-pressed');
-        verse.removeAttribute('data-verse-hover');
-        verse.removeAttribute('data-verse-focus');
-        verse.removeAttribute('data-verse-preview');
-      }
-      const shape = rects.map(rect => {
-        const x = rect.left - anchor.left;
-        const y = rect.top - anchor.top;
-        return 'M ' + x + ' ' + y + ' h ' + rect.width + ' v ' + rect.height + ' h ' + (-rect.width) + ' Z';
-      }).join(' ');
-      Object.assign(clone.style, {
-        left: (anchor.left - origin.left - host.clientLeft + host.scrollLeft) + 'px',
-        top: (anchor.top - origin.top - host.clientTop + host.scrollTop) + 'px',
-        width: anchor.width + 'px', height: anchor.height + 'px',
-        color: 'var(--tajweed-' + color + ')', clipPath: "path('" + shape + "')",
-      });
-      layers.append(clone);
+  const tajweedRuleColorCache = new Map();
+  function getTajweedColorMap(tajweed, modeKey) {
+    let table = tajweedRuleColorCache.get(modeKey);
+    if (table && table._rules === tajweed.rules) return table;
+    const rules = tajweed.rules;
+    table = new Int8Array(rules.length);
+    const ivory = modeKey === 'ivory';
+    const daylight = modeKey === 'daylight';
+    for (let id = 0; id < rules.length; id++) {
+      const [topic, name] = rules[id];
+      const color = ivory ? ivoryRule(name) : topic;
+      table[id] = (color === null || (!ivory && daylight && !daylightRule(topic, name))) ? -1 : color;
     }
-    host.append(layers);
+    table._rules = rules;
+    tajweedRuleColorCache.set(modeKey, table);
+    return table;
+  }
+
+  function isArabicCombiningMark(code) {
+    return (code >= 0x064B && code <= 0x065F) || code === 0x0670 ||
+      (code >= 0x0610 && code <= 0x061A) || (code >= 0x06D6 && code <= 0x06ED);
+  }
+
+  const canStaticRange = typeof StaticRange === 'function';
+  function makeHighlightRange(textNode, from, to) {
+    if (canStaticRange) {
+      return new StaticRange({ startContainer: textNode, startOffset: from, endContainer: textNode, endOffset: to });
+    }
+    const range = new Range();
+    range.setStart(textNode, from);
+    range.setEnd(textNode, to);
+    return range;
+  }
+
+  function syncTajweedRootVars() {
+    const active = reader.open && reader.dataset.tajweedActive === 'true';
+    const rootStyle = document.documentElement.style;
+    if (!active) {
+      for (let i = 0; i < 7; i++) rootStyle.removeProperty('--tajweed-' + i);
+      return;
+    }
+    const cs = getComputedStyle(reader);
+    for (let i = 0; i < 7; i++) {
+      const val = cs.getPropertyValue('--tajweed-' + i).trim();
+      if (val) rootStyle.setProperty('--tajweed-' + i, val);
+    }
+  }
+
+  const tajweedVerseSpanCache = new WeakMap();
+  function getResolvedVerseSpans(tajweed, corpus, index, modeKey) {
+    let byMode = tajweedVerseSpanCache.get(tajweed);
+    if (!byMode) tajweedVerseSpanCache.set(tajweed, byMode = new Map());
+    let byVerse = byMode.get(modeKey);
+    if (!byVerse) byMode.set(modeKey, byVerse = new Map());
+    let resolved = byVerse.get(index);
+    if (resolved !== undefined) return resolved;
+    const rawSpans = tajweed.verses[index];
+    if (!rawSpans || !rawSpans.length) {
+      byVerse.set(index, null);
+      return null;
+    }
+    const colorMap = getTajweedColorMap(tajweed, modeKey);
+    const verseText = corpus.verses[index];
+    const verseLen = verseText.length;
+    resolved = [];
+    for (let s = 0; s < rawSpans.length; s++) {
+      const span = rawSpans[s];
+      const id = span[2];
+      const color = colorMap[id];
+      if (color < 0) continue;
+      let first = span[0];
+      let last = span[1];
+      if (tajweed.rules[id][0] === 6) {
+        const target = verseText.slice(first, last).match(/[قطبجد][\u0652\u06e1]/u);
+        if (target) { first += target.index; last = first + target[0].length; }
+      }
+      // Keep base Arabic glyph and all its combining marks intact so Highlight painting never cuts a glyph.
+      while (first > 0 && isArabicCombiningMark(verseText.charCodeAt(first))) first--;
+      while (last < verseLen && isArabicCombiningMark(verseText.charCodeAt(last))) last++;
+      if (first < last) resolved.push(first, last, color);
+    }
+    if (!resolved.length) resolved = null;
+    byVerse.set(index, resolved);
+    return resolved;
   }
 
   let paintFrame = 0;
@@ -240,7 +290,8 @@
     });
   }
 
-  function applyHighlights(force = true) {
+  function applyHighlights(force = true, extraContainer = null) {
+    if (!canHighlight) return;
     let firstVisible, lastVisible;
     if (!$('legend').hidden && verticalReading()) {
       firstVisible = Math.max(session.range.start, (verticalAnchor() ?? session.range.start) - 2);
@@ -258,47 +309,47 @@
       paintedWindow = '';
     }
     clearHighlights();
-    if ($('legend').hidden) return;
+    if ($('legend').hidden || !data.tajweed || !session?.corpus) return;
     const tajweed = data.tajweed;
     const ivory = reader.dataset.paper === 'paper';
     const daylight = reader.dataset.tajweedTone !== 'bright';
+    const modeKey = ivory ? 'ivory' : daylight ? 'daylight' : 'bright';
     const priority = ivory ? [0, 7, 4, 3, 5, 2, 6] : [0, 1, 4, 3, 5, 2, 6];
-    const groups = new Map();
-    const verses = firstVisible === undefined ? book.querySelectorAll('[data-verse]') :
-      Array.from({ length: lastVisible - firstVisible + 1 }, (_, offset) =>
-        book.querySelector('.quran-translation-verse[data-verse="' + (firstVisible + offset) + '"]')).filter(Boolean);
-    for (const verse of verses) {
-      const text = verse.firstChild;
-      if (text?.nodeType !== Node.TEXT_NODE) continue;
-      const offset = Number(verse.dataset.textOffset || 0);
-      const index = Number(verse.dataset.verse);
-      const spans = tajweed.verses[index] || [];
-      const block = verse.closest('.quran-reader-fixed-line, .quran-reader-verses') || verse;
-      for (const [start, end, id] of spans) {
-        const [topic, name] = tajweed.rules[id];
-        const color = ivory ? ivoryRule(name) : topic;
-        if (color === null || (!ivory && daylight && !daylightRule(topic, name))) continue;
-        let first = start, last = end;
-        if (topic === 6) {
-          // The data can include the following letter as pronunciation context.
-          const target = session.corpus.verses[index].slice(start, end).match(/[قطبجد][\u0652\u06e1]/u);
-          if (target) { first += target.index; last = first + target[0].length; }
+    const buckets = [null, null, null, null, null, null, null];
+    const addFromRoot = root => {
+      const verses = firstVisible === undefined
+        ? root.querySelectorAll('[data-verse]')
+        : Array.from({ length: lastVisible - firstVisible + 1 }, (_, offset) =>
+            root.querySelector('.quran-translation-verse[data-verse="' + (firstVisible + offset) + '"]')).filter(Boolean);
+      for (let v = 0; v < verses.length; v++) {
+        const verse = verses[v];
+        const text = verse.firstChild;
+        if (!text || text.nodeType !== Node.TEXT_NODE) continue;
+        const offset = Number(verse.dataset.textOffset || 0);
+        const index = Number(verse.dataset.verse);
+        const resolved = getResolvedVerseSpans(tajweed, session.corpus, index, modeKey);
+        if (!resolved) continue;
+        const textLen = text.length;
+        for (let i = 0; i < resolved.length; i += 3) {
+          const from = Math.max(0, resolved[i] - offset);
+          const to = Math.min(textLen, resolved[i + 1] - offset);
+          if (from >= to) continue;
+          const color = resolved[i + 2];
+          let bucket = buckets[color];
+          if (!bucket) buckets[color] = bucket = [];
+          bucket.push(makeHighlightRange(text, from, to));
         }
-        const from = Math.max(0, first - offset);
-        const to = Math.min(text.length, last - offset);
-        if (from >= to) continue;
-        const range = new Range();
-        range.setStart(text, from);
-        range.setEnd(text, to);
-        const rects = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
-        if (!rects.length) continue;
-        if (!groups.has(block)) groups.set(block, new Map());
-        const colors = groups.get(block);
-        if (!colors.has(color)) colors.set(color, []);
-        colors.get(color).push(...rects);
       }
+    };
+    addFromRoot(book);
+    if (extraContainer) addFromRoot(extraContainer);
+    for (let color = 0; color < 7; color++) {
+      const ranges = buckets[color];
+      if (!ranges) continue;
+      const highlight = new Highlight(...ranges);
+      highlight.priority = priority[color];
+      CSS.highlights.set(highlightPrefix + color, highlight);
     }
-    for (const [group, colors] of groups) paintTajweedLayers(group, colors, priority);
   }
 
   const brightRuleKeys = ['tafkheem', 'relations', 'noon', 'meem', 'mushaddadat', 'madd', 'qalqalah'];
@@ -309,6 +360,8 @@
     const legend = $('legend');
     const rules = $('legend-rules');
     legend.hidden = !visible;
+    reader.dataset.tajweedActive = visible ? 'true' : 'false';
+    syncTajweedRootVars();
     const tone = reader.dataset.tajweedTone;
     const lang = document.documentElement.lang;
     const ivory = reader.dataset.paper === 'paper';
@@ -333,7 +386,12 @@
     }
   }
 
-  window.addEventListener('mihrab:interface-language-changed', syncLegend);
+  window.addEventListener('mihrab:interface-language-changed', () => {
+    session?.paperCache?.clear();
+    syncLegend();
+  });
+
+  const fixedLineFitCache = new Map();
 
   // Each row is pinned to a source line. The slices refer to the existing verse
   // text so selection, translation and Tajweed retain their original offsets.
@@ -346,12 +404,20 @@
     body.className = 'quran-reader-fixed-grid';
     paper.append(body);
     const font = corpus.riwaya === 'warsh' ? 'MihrabReaderWarsh' : 'MihrabReaderHafs';
-    fixedMeasure ??= document.createElement('canvas').getContext('2d');
-    fixedMeasure.font = '24px ' + font;
-    fixedMeasure.direction = 'rtl';
-    const first = corpus.layout[page.number - 1].find(Array.isArray)[0][0];
+    const fitCacheKey = corpus.riwaya + ':' + page.number;
+    let cachedFits = fixedLineFitCache.get(fitCacheKey);
+    if (!cachedFits) {
+      fixedMeasure ??= document.createElement('canvas').getContext('2d');
+      fixedMeasure.font = '24px ' + font;
+      fixedMeasure.direction = 'rtl';
+      cachedFits = [];
+    }
+    const pageRows = corpus.layout[page.number - 1];
+    const first = pageRows.find(Array.isArray)[0][0];
     const surahAt = index => corpus.surahs.find(surah => surah.start <= index && index <= surah.end);
-    for (const item of corpus.layout[page.number - 1]) {
+    const saveFits = !fixedLineFitCache.has(fitCacheKey);
+    for (let rowIndex = 0; rowIndex < pageRows.length; rowIndex++) {
+      const item = pageRows[rowIndex];
       const row = document.createElement('div');
       row.className = 'quran-reader-fixed-row';
       if (typeof item === 'number') {
@@ -362,16 +428,21 @@
           ornament.className = 'quran-reader-basmala';
           ornament.dataset.basmalaSurah = surah.number;
         }
-        ornament.textContent = isTitle ? 'سورة ' + surah.name : surah.basmala;
+        ornament.textContent = isTitle ? 'سورة ' + surah.name : stretchBasmala(surah.basmala, false);
         if (surah.start < page.start || surah.start > page.end) row.inert = true;
         row.classList.toggle('quran-reader-redacted', row.inert);
         row.append(ornament);
       } else {
         const line = document.createElement('div');
         line.className = 'quran-reader-fixed-line';
-        const text = item.map(([index, from, to]) => corpus.verses[index].slice(from, to)).join(' ');
-        const width = fixedMeasure.measureText(text).width;
-        line.style.setProperty('--reader-fit', String(2350 / Math.max(1, width)) + 'cqw');
+        let fitValue = cachedFits[rowIndex];
+        if (!fitValue) {
+          const text = item.map(([index, from, to]) => corpus.verses[index].slice(from, to)).join(' ');
+          const width = fixedMeasure.measureText(text).width;
+          fitValue = String(2350 / Math.max(1, width)) + 'cqw';
+          cachedFits[rowIndex] = fitValue;
+        }
+        line.style.setProperty('--reader-fit', fitValue);
         const end = item.at(-1);
         const surah = surahAt(end[0]);
         if (end[0] === surah.end && end[2] === corpus.verses[end[0]].length) line.classList.add('quran-reader-fixed-last');
@@ -398,6 +469,7 @@
       }
       body.append(row);
     }
+    if (saveFits) fixedLineFitCache.set(fitCacheKey, cachedFits);
     const number = document.createElement('footer');
     const originalLines = corpus.layout[page.number - 1].filter(Array.isArray);
     const boundary = [
@@ -452,7 +524,7 @@
           const basmala = document.createElement(first === page.start ? 'p' : 'span');
           basmala.className = 'quran-reader-basmala';
           basmala.dataset.basmalaSurah = surah.number;
-          basmala.textContent = surah.basmala;
+          basmala.textContent = stretchBasmala(surah.basmala, opening);
           if (first === page.start) content.append(basmala);
           else text.append(basmala, ' ');
         }
@@ -465,7 +537,7 @@
         verse.dataset.verse = String(i);
         verse.dataset.surah = String(surah.number);
         verse.textContent = corpus.verses[i];
-        verse.setAttribute('aria-label', 'تحديد سورة ' + surah.name + '، الآية ' + n(i - surah.start + 1) + ' · ' + verse.textContent);
+        verse.setAttribute('aria-label', (window.mihrabLocale?.fragment('تحديد سورة ') ?? 'تحديد سورة ') + surah.name + (window.mihrabLocale?.fragment('، الآية ') ?? '، الآية ') + n(i - surah.start + 1) + ' · ' + verse.textContent);
         if (i !== first) text.append(' ');
         text.append(verse);
       }
@@ -696,12 +768,23 @@
     const { corpus } = session;
     const surah = corpus.surahs[Number(heading.dataset.surah) - 1];
     const { unit, number } = heading.dataset;
-    heading.dir = document.documentElement.dir || 'rtl';
-    heading.firstElementChild.textContent = readerSurahName(surah);
-    heading.lastElementChild.textContent = window.mihrabLocale.t('wird.unit.' + unit) + ' ' + interfaceNumber(Number(number));
+    heading.dir = 'rtl';
+    heading.firstElementChild.textContent = surah.name;
+    const mushafUnit = { juz: 'جزء', hizb: 'حزب', rub: 'ربع', surah: 'سورة', page: 'صفحة' };
+    heading.lastElementChild.textContent = (mushafUnit[unit] || unit) + ' ' + n(Number(number));
   }
 
   function makePaper(page) {
+    const cache = session.paperCache || (session.paperCache = new Map());
+    const cached = cache.get(page);
+    if (cached) {
+      cache.delete(page);
+      cache.set(page, cached);
+      cached.classList.remove('quran-reader-turning');
+      cached.style.removeProperty('transform');
+      cached.style.removeProperty('opacity');
+      return cached;
+    }
     const { corpus, assignment } = session;
     const fixed = corpus.layout?.[page.number - 1];
     const paper = fixed ? renderFixedPage(page, session) : renderPage(page);
@@ -722,11 +805,20 @@
     folio.textContent = n(page.number);
     const boundary = footer.textContent.slice(folio.textContent.length);
     footer.replaceChildren(folio, boundary);
-    if (fixed) return paper;
-    const metrics = pageMetrics(page);
-    paper.style.setProperty('--reader-type-size', metrics.size + 'px');
-    if (metrics.leading) paper.style.setProperty('--reader-leading', metrics.leading + 'px');
-    if (metrics.justifyLast) paper.classList.add('quran-reader-fill-last');
+    if (!fixed) {
+      const metrics = pageMetrics(page);
+      paper.style.setProperty('--reader-type-size', metrics.size + 'px');
+      if (metrics.leading) paper.style.setProperty('--reader-leading', metrics.leading + 'px');
+      if (metrics.justifyLast) paper.classList.add('quran-reader-fill-last');
+    }
+    const profile = window.mihrabPerformance?.profile?.id;
+    const maxCache = profile === 'eco' ? 4 : profile === 'balanced' ? 8 : 12;
+    cache.set(page, paper);
+    while (cache.size > maxCache) {
+      const oldestKey = cache.keys().next().value;
+      if (session.visiblePages?.includes(oldestKey)) break;
+      cache.delete(oldestKey);
+    }
     return paper;
   }
 
@@ -759,23 +851,41 @@
     const pages = active.range.pages;
     const start = pages.indexOf(page);
     const profile = window.mihrabPerformance?.profile.id;
-    const lookahead = profile === 'eco' ? 0 : profile === 'balanced' ? 4 : 5;
+    const lookahead = profile === 'eco' ? 2 : profile === 'balanced' ? 4 : 6;
     const ahead = start;
     const retainedPages = pages.slice(Math.max(0, start - (lookahead ? 4 : 0)), Math.max(start + pageCount(), ahead + lookahead + 1));
     for (const cached of active.pageSizes.keys()) {
       if (!retainedPages.includes(cached)) active.pageSizes.delete(cached);
     }
-    // Fit the next spread first, then fill the rest of the cache window.
+    if (active.paperCache) {
+      for (const cached of active.paperCache.keys()) {
+        if (!retainedPages.includes(cached) && !active.visiblePages?.includes(cached)) active.paperCache.delete(cached);
+      }
+    }
+    // Warm next spread first, then previous spread, then remaining lookahead (both fixed & flowing pages).
     const following = start + pageCount();
-    const upcoming = lookahead
-      ? [...pages.slice(following, Math.max(following, ahead + lookahead)),
-        ...pages.slice(Math.max(0, start - pageCount()), start)]
-        .filter(leaf => !active.corpus.layout?.[leaf.number - 1] && !active.pageSizes.has(leaf))
-      : [];
+    const upcoming = [
+      ...pages.slice(following, Math.max(following, ahead + lookahead)),
+      ...pages.slice(Math.max(0, start - pageCount()), start),
+    ].filter(leaf => {
+      const hasFixed = Boolean(active.corpus.layout?.[leaf.number - 1]);
+      const needsDom = !active.paperCache?.has(leaf);
+      const needsFit = !hasFixed && !active.pageSizes.has(leaf);
+      return needsDom || needsFit;
+    });
+    function prewarmTajweedForPage(leaf) {
+      if ($('legend').hidden || !data.tajweed || !active.corpus) return;
+      const ivory = reader.dataset.paper === 'paper';
+      const daylight = reader.dataset.tajweedTone !== 'bright';
+      const modeKey = ivory ? 'ivory' : daylight ? 'daylight' : 'bright';
+      for (let idx = leaf.start; idx <= leaf.end; idx++) {
+        getResolvedVerseSpans(data.tajweed, active.corpus, idx, modeKey);
+      }
+    }
     function step(deadline) {
       if (active !== session || generation !== windowGeneration || !reader.open || resizePending) return;
-      if (document.hidden || window.mihrabPerformance?.profile.id === 'eco') return;
-      if (book.getAnimations({ subtree: true }).length || (deadline && deadline.timeRemaining() < 10)) {
+      if (document.hidden) return;
+      if (book.getAnimations({ subtree: true }).length || (deadline && deadline.timeRemaining() < 8)) {
         schedule();
         return;
       }
@@ -785,32 +895,40 @@
         if (upcoming.length && generation === windowGeneration) schedule();
       }).catch(console.warn);
     }
-    async function warmPage(page) {
-      if (active.pageSizes.has(page)) return;
-      const steps = fitPageSteps(page);
-      try {
-        for (;;) {
-          await new Promise(resolve => setTimeout(resolve, 0));
-          if (active !== session || generation !== windowGeneration || resizePending || !reader.open) return;
-          const step = steps.next();
-          if (step.done) {
-            active.pageSizes.set(page, step.value);
-            return;
+    async function warmPage(leaf) {
+      const hasFixed = Boolean(active.corpus.layout?.[leaf.number - 1]);
+      if (!hasFixed && !active.pageSizes.has(leaf)) {
+        const steps = fitPageSteps(leaf);
+        try {
+          for (;;) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            if (active !== session || generation !== windowGeneration || resizePending || !reader.open) return;
+            const step = steps.next();
+            if (step.done) {
+              active.pageSizes.set(leaf, step.value);
+              break;
+            }
           }
-        }
-      } finally { steps.return(); }
+        } finally { steps.return(); }
+      }
+      if (active !== session || generation !== windowGeneration || resizePending || !reader.open) return;
+      if (!active.paperCache?.has(leaf)) makePaper(leaf);
+      prewarmTajweedForPage(leaf);
     }
     function schedule() {
       windowTimer = setTimeout(() => {
         if (window.requestIdleCallback) windowIdle = requestIdleCallback(step);
         else step();
-      }, 30);
+      }, 24);
     }
     clearTimeout(windowTimer);
     if (windowIdle !== undefined) window.cancelIdleCallback?.(windowIdle);
     if (!resizePending && upcoming.length) schedule();
     expiryTimer = setTimeout(() => {
-      if (session === active) active.pageSizes.clear();
+      if (session === active) {
+        active.pageSizes.clear();
+        active.paperCache?.clear();
+      }
     }, cacheTTL);
   }
 
@@ -819,6 +937,7 @@
     const size = [book.clientWidth, book.clientHeight, pageCount()].join(':');
     if (measuredSize !== size) {
       session.pageSizes.clear();
+      session.paperCache?.clear();
       session.meanTypeSize = null;
     }
     measuredSize = size;
@@ -912,41 +1031,187 @@
     };
   }
 
+  let activeTurnOverlay = null;
+  function clearTurnSnapshot() {
+    if (!activeTurnOverlay) return;
+    activeTurnOverlay.getAnimations({ subtree: true }).forEach(a => a.cancel());
+    activeTurnOverlay.remove();
+    activeTurnOverlay = null;
+  }
+
   function turn(direction) {
     if (!session?.range || loading || resizePending || confirmation.open || verticalReading()) return;
     const target = turnTarget(direction);
     if (!target) return;
 
-    const leaves = book.querySelectorAll('.quran-reader-page:not(.quran-reader-turning, .quran-reader-empty-leaf)');
-    const leaf = direction > 0 ? leaves[leaves.length - 1] : leaves[0];
-    const snapshot = !reduceMotion.matches && window.mihrabPerformance?.profile.id === 'full' && pageCount() === 2 ? leaf.cloneNode(true) : null;
-    const position = snapshot && { left: leaf.offsetLeft, width: leaf.offsetWidth, height: leaf.offsetHeight };
+    clearTurnSnapshot();
+    const profileId = window.mihrabPerformance?.profile?.id || 'balanced';
+    const isSpread = pageCount() === 2;
+    const animate = !reduceMotion.matches && profileId !== 'eco';
+    const bookRect = animate && isSpread ? book.getBoundingClientRect() : null;
+    const slotBox = el => {
+      if (!el || !bookRect) return null;
+      const r = el.getBoundingClientRect();
+      return { left: r.left - bookRect.left, top: r.top - bookRect.top, width: r.width, height: r.height };
+    };
+    // In RTL 2-page spread: slot[0] is ALWAYS the Right page, slot[1] is ALWAYS the Left page (real or empty-leaf).
+    const oldSlots = animate && isSpread ? [...book.querySelectorAll(':scope > .quran-reader-page')] : [];
+    const outSlot = oldSlots.length === 2 ? (direction > 0 ? oldSlots[1] : oldSlots[0]) : null;
+    const oppSlot = oldSlots.length === 2 ? (direction > 0 ? oldSlots[0] : oldSlots[1]) : null;
+    const outBox = slotBox(outSlot);
+    const oppBox = slotBox(oppSlot);
+    const outClone = outSlot ? outSlot.cloneNode(true) : null;
+    const oppClone = oppSlot && profileId === 'full' ? oppSlot.cloneNode(true) : null;
+
     session.viewStart = target.start;
+    session.moved = true;
     render(null, target);
     warmWindow(target);
     $('page-number').focus({ preventScroll: true });
-    if (reduceMotion.matches || window.mihrabPerformance?.profile.id === 'eco') return;
-    if (!snapshot) {
-      book.firstElementChild.animate([
-        { transform: 'translateX(' + (-direction * 16) + 'px)', opacity: .55 },
-        { transform: 'none', opacity: 1 },
-      ], { duration: 260, easing: 'cubic-bezier(.2,.65,.3,1)' });
+    if (!animate) return;
+
+    // Single-page narrow desktop fallback: silky GPU glide
+    if (!isSpread || !outClone || !outBox) {
+      const targetEl = book.firstElementChild;
+      if (targetEl) {
+        targetEl.getAnimations().forEach(a => a.cancel());
+        targetEl.animate([
+          { transform: 'translate3d(' + (-direction * 22) + 'px, 0, 0)', opacity: .68 },
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+        ], { duration: profileId === 'full' ? 280 : 210, easing: 'cubic-bezier(.22, .68, .28, 1)' });
+      }
       return;
     }
-    snapshot.inert = true;
-    snapshot.setAttribute('aria-hidden', 'true');
-    snapshot.classList.add('quran-reader-turning');
-    Object.assign(snapshot.style, {
-      left: position.left + 'px', width: position.width + 'px',
-      height: position.height + 'px', transformOrigin: direction > 0 ? 'right center' : 'left center',
+
+    const overlay = document.createElement('div');
+    overlay.className = 'quran-reader-turn-stage';
+    overlay.inert = true;
+    overlay.setAttribute('aria-hidden', 'true');
+    const stripInteractive = root => {
+      root.removeAttribute('id');
+      root.classList.remove('quran-reader-turning');
+      root.style.removeProperty('transform');
+      root.style.removeProperty('opacity');
+    };
+    stripInteractive(outClone);
+
+    const newSlots = [...book.querySelectorAll(':scope > .quran-reader-page')];
+    const landingSlot = newSlots.length === 2 ? (direction > 0 ? newSlots[0] : newSlots[1]) : null;
+
+    if (profileId === 'full') {
+      // Luxury 120 FPS two-sided 3D physical Mushaf page turn with dynamic paper lighting & reveal shadow
+      const duration = 440;
+      const easing = 'cubic-bezier(.26, .08, .22, 1)';
+
+      // Keep previous opposite slot pinned to its exact pixel box until the turning leaf crosses 90deg and covers it
+      if (oppClone && oppBox) {
+        stripInteractive(oppClone);
+        oppClone.classList.add('quran-reader-turn-underlay');
+        Object.assign(oppClone.style, {
+          left: oppBox.left + 'px', top: oppBox.top + 'px',
+          width: oppBox.width + 'px', height: oppBox.height + 'px',
+        });
+        overlay.append(oppClone);
+      }
+
+      // Soft shadow fading off the newly revealed slot underneath the lifting leaf
+      const revealShadow = document.createElement('div');
+      revealShadow.className = 'quran-reader-turn-reveal ' + (direction > 0 ? 'from-spine-right' : 'from-spine-left');
+      Object.assign(revealShadow.style, {
+        left: outBox.left + 'px', top: outBox.top + 'px',
+        width: outBox.width + 'px', height: outBox.height + 'px',
+      });
+      overlay.append(revealShadow);
+
+      // 3D two-sided turning leaf pivoted on the book's central spine
+      const flipper = document.createElement('div');
+      flipper.className = 'quran-reader-turn-flipper';
+      Object.assign(flipper.style, {
+        left: outBox.left + 'px', top: outBox.top + 'px',
+        width: outBox.width + 'px', height: outBox.height + 'px',
+        transformOrigin: direction > 0 ? 'right center' : 'left center',
+      });
+
+      const front = document.createElement('div');
+      front.className = 'quran-reader-turn-face quran-reader-turn-front';
+      outClone.classList.add('quran-reader-turn-leaf-content');
+      const frontShade = document.createElement('div');
+      frontShade.className = 'quran-reader-turn-shade ' + (direction > 0 ? 'shade-right' : 'shade-left');
+      front.append(outClone, frontShade);
+
+      const back = document.createElement('div');
+      back.className = 'quran-reader-turn-face quran-reader-turn-back';
+      if (landingSlot) {
+        const backClone = landingSlot.cloneNode(true);
+        stripInteractive(backClone);
+        backClone.classList.add('quran-reader-turn-leaf-content');
+        back.append(backClone);
+      }
+      const backShade = document.createElement('div');
+      backShade.className = 'quran-reader-turn-shade ' + (direction > 0 ? 'shade-left' : 'shade-right');
+      back.append(backShade);
+
+      flipper.append(front, back);
+      overlay.append(flipper);
+      activeTurnOverlay = overlay;
+      book.append(overlay);
+      if (!$('legend').hidden) applyHighlights(true, overlay);
+
+      const anim = flipper.animate([
+        { transform: 'rotateY(0deg)' },
+        { transform: 'rotateY(' + (direction * 180) + 'deg)' },
+      ], { duration, easing, fill: 'forwards' });
+      frontShade.animate([
+        { opacity: 0 },
+        { opacity: .32, offset: .5 },
+        { opacity: .1, offset: 1 },
+      ], { duration, easing, fill: 'forwards' });
+      backShade.animate([
+        { opacity: .34 },
+        { opacity: .28, offset: .5 },
+        { opacity: 0 },
+      ], { duration, easing, fill: 'forwards' });
+      revealShadow.animate([
+        { opacity: .34 },
+        { opacity: .16, offset: .45 },
+        { opacity: 0 },
+      ], { duration, easing, fill: 'forwards' });
+      anim.finished.then(
+        () => { if (activeTurnOverlay === overlay) { activeTurnOverlay = null; overlay.remove(); if (!$('legend').hidden) applyHighlights(true); } },
+        () => { if (activeTurnOverlay === overlay) activeTurnOverlay = null; overlay.remove(); },
+      );
+      return;
+    }
+
+    // Balanced (60 FPS): refined lightweight single-sheet soft fold + crisp reveal
+    const duration = 290;
+    const easing = 'cubic-bezier(.22, .62, .28, 1)';
+    outClone.classList.add('quran-reader-turning', 'quran-reader-turning-soft');
+    Object.assign(outClone.style, {
+      left: outBox.left + 'px', top: outBox.top + 'px',
+      width: outBox.width + 'px', height: outBox.height + 'px',
+      transformOrigin: direction > 0 ? 'right center' : 'left center',
     });
-    book.append(snapshot);
-    snapshot.animate([
+    const softShade = document.createElement('div');
+    softShade.className = 'quran-reader-turn-shade ' + (direction > 0 ? 'shade-right' : 'shade-left');
+    outClone.append(softShade);
+    overlay.append(outClone);
+    activeTurnOverlay = overlay;
+    book.append(overlay);
+    if (!$('legend').hidden) applyHighlights(true, overlay);
+
+    const anim = outClone.animate([
       { transform: 'rotateY(0deg)', opacity: 1 },
-      { transform: 'rotateY(' + (direction * 92) + 'deg)', opacity: .94, offset: .55 },
-      { transform: 'rotateY(' + (direction * 164) + 'deg)', opacity: 0 },
-    ], { duration: 480, easing: 'cubic-bezier(.3,.1,.2,1)' }).finished.then(
-      () => snapshot.remove(), () => snapshot.remove(),
+      { transform: 'rotateY(' + (direction * 52) + 'deg)', opacity: .88, offset: .55 },
+      { transform: 'rotateY(' + (direction * 88) + 'deg)', opacity: 0 },
+    ], { duration, easing, fill: 'forwards' });
+    softShade.animate([
+      { opacity: 0 },
+      { opacity: .26 },
+    ], { duration, easing, fill: 'forwards' });
+    anim.finished.then(
+      () => { if (activeTurnOverlay === overlay) { activeTurnOverlay = null; overlay.remove(); if (!$('legend').hidden) applyHighlights(true); } },
+      () => { if (activeTurnOverlay === overlay) activeTurnOverlay = null; overlay.remove(); },
     );
   }
 
@@ -988,7 +1253,7 @@
       const mapped = surah ? Math.min(surah.end, surah.start + reference.ayah - 1) : range.start;
       const anchor = switching ? (samePage?.start ?? Math.max(range.start, Math.min(range.end, mapped))) :
         (selected ?? range.start);
-      Object.assign(session, { corpus, riwaya, range, selected, saved, pageSizes: new Map(), meanTypeSize: null });
+      Object.assign(session, { corpus, riwaya, range, selected, saved, pageSizes: new Map(), paperCache: new Map(), meanTypeSize: null });
       reader.dataset.riwaya = riwaya;
       recitation?.stop();
       $('riwaya').value = riwaya;
@@ -1022,7 +1287,7 @@
 
   async function start(kind, opener) {
     if (session || reader.open) return;
-    const active = session = { kind, opener, drafts: new Map(), savedThisVisit: false };
+    const active = session = { kind, opener, drafts: new Map(), savedThisVisit: false, moved: false };
     $('title').textContent = kind === 'hifz' ? 'مصحف الحفظ والمراجعة' : 'مصحف الورد';
     $('settings').open = false;
     $('range').textContent = '';
@@ -1037,17 +1302,19 @@
     $('tajweed').disabled = true;
     book.replaceChildren();
     const theme = ['paper', 'night', 'app'].includes(preferences.theme) ? preferences.theme : 'paper';
-    reader.dataset.paper = $('theme').value = theme;
+    reader.dataset.paper = confirmation.dataset.paper = $('theme').value = theme;
     $('theme-toggle').setAttribute('aria-pressed', String(theme === 'night'));
     setAudioPanel(false);
     updateTajweedPalette();
     updateTranslationControls();
     reader.showModal();
+    syncShortcutLabels();
     if (typeof syncInterfaceZoom === 'function') syncInterfaceZoom();
     notify('جارٍ فتح الورد…');
     try {
       const status = await window.migrateQuranBookmarks(await window.mihrabApi.getQuranStatus());
       if (active !== session) return;
+      publish(status);
       active.assignment = status[kind + 'Summary'];
       active.bookmark = status.settings?.[kind]?.bookmark || null;
       await setEdition(status.riwaya);
@@ -1058,10 +1325,13 @@
   }
 
   function leave() {
-    if (updating) return;
+    if (updating || !reader.open) return;
     closeAnnotation();
     $('settings').open = false;
-    if (session && !session.savedThisVisit) {
+    const needsPrompt = Boolean(session && !session.savedThisVisit && (session.moved || session.drafts.size > 0 || session.saved === null));
+    if (needsPrompt) {
+      confirmation.dir = document.documentElement.dir || 'rtl';
+      confirmation.dataset.paper = reader.dataset.paper || 'paper';
       if (!confirmation.open) confirmation.showModal();
     } else reader.close();
   }
@@ -1072,7 +1342,24 @@
       ...ref, riwaya, rangeStart, rangeEnd, spreadStart,
     });
     session.bookmark = status.settings[session.kind].bookmark;
+    session.saved = index;
+    session.selected = index;
     session.savedThisVisit = true;
+    session.moved = false;
+    session.drafts.delete(riwaya);
+    refreshSelection();
+    publish(status);
+  }
+
+  async function removeMark() {
+    const status = await window.mihrabApi.saveQuranBookmark(session.kind, null);
+    session.bookmark = status?.settings?.[session.kind]?.bookmark || null;
+    session.saved = null;
+    session.selected = null;
+    session.savedThisVisit = true;
+    session.moved = false;
+    session.drafts.clear();
+    refreshSelection();
     publish(status);
   }
 
@@ -1084,6 +1371,25 @@
     const rectangles = [...verse.getClientRects()];
     const rect = rectangles.find(box => pointer.clientY >= box.top && pointer.clientY <= box.bottom) || rectangles[0];
     if (!rect) return;
+    const verseIndex = Number(verse.dataset.verse);
+    const isSavedVerse = session?.saved !== null && session?.saved === verseIndex;
+    const saveBtn = $('annotation-save');
+    if (saveBtn) {
+      saveBtn.dataset.removeMark = String(isSavedVerse);
+      const saveLabel = isSavedVerse
+        ? ui('reader.removeProgressPosition', 'إزالة نقطة الحفظ')
+        : ui('reader.saveProgressPosition', 'حفظ موضع التقدم');
+      saveBtn.title = saveLabel;
+      saveBtn.setAttribute('aria-label', saveLabel);
+      const sr = saveBtn.querySelector('.sr-only');
+      if (sr) sr.textContent = saveLabel;
+      const svg = saveBtn.querySelector('svg');
+      if (svg) {
+        svg.innerHTML = isSavedVerse
+          ? '<path d="M5 3h12l3 3v15H4V3Z"/><path d="M8 3v6h8V3M8 21v-8h8v8"/><path d="M3 3l18 18" stroke-width="2.2"/>'
+          : '<path d="M5 3h12l3 3v15H4V3Z"/><path d="M8 3v6h8V3M8 21v-8h8v8"/>';
+      }
+    }
     annotation.hidden = false;
     const width = annotation.offsetWidth;
     const height = annotation.offsetHeight;
@@ -1091,6 +1397,18 @@
     const top = rect.top >= height + 10 ? rect.top - height - 6 : rect.bottom + 6;
     Object.assign(annotation.style, { left: left + 'px', top: top + 'px' });
     if (pointer.detail === 0) annotation.focus({ preventScroll: true });
+  }
+
+  function stretchBasmala(raw, isOpening) {
+    if (!raw) return '';
+    // Calligraphic Kashida stretch on opening Basmala only (never affects verses inside a surah or Hafs Al-Fatiha Ayah 1)
+    const k1 = isOpening ? 'ـــــ' : 'ـــــــ';
+    const k2 = isOpening ? 'ــــ' : 'ـــــ';
+    const k3 = isOpening ? 'ـــــ' : 'ـــــــ';
+    return raw
+      .replace(/(س[ْۡ]?)(م)/u, '$1' + k1 + '$2')
+      .replace(/(ح[ْۡ]?)(م)/u, '$1' + k2 + '$2')
+      .replace(/(حِ?ي)(م)/u, '$1' + k3 + '$2');
   }
 
   function updateTajweedPalette() {
@@ -1105,7 +1423,10 @@
     try {
       const draft = session.drafts.get(session.riwaya);
       const latest = draft ? [session.riwaya, draft] : [...session.drafts].at(-1);
-      const position = latest || [session.riwaya, currentMark(session.selected ?? session.viewStart ?? session.range.start)];
+      const liveIndex = verticalReading()
+        ? (verticalAnchor() ?? session.viewStart ?? session.range.start)
+        : (session.moved ? (session.viewStart ?? session.range.start) : (session.selected ?? session.viewStart ?? session.range.start));
+      const position = latest || [session.riwaya, currentMark(liveIndex)];
       await saveMark(...position);
       confirmation.close();
       reader.close();
@@ -1199,7 +1520,7 @@
     }
   }
   const recitation = window.createMihrabRecitation?.(reader.querySelector('.quran-reader-tools'), () => {
-    if (!reader.open || session?.kind !== 'hifz' || !session.range) return null;
+    if (!reader.open || !session?.range) return null;
     const { corpus, range, assignment, riwaya } = session;
     const chapters = range.surahs.map(chapter => ({ ...chapter, name: readerSurahName(chapter) }));
     const chapterAt = index => chapters.find(chapter => chapter.start <= index && index <= chapter.end);
@@ -1214,6 +1535,7 @@
       return (global ? rows : rows?.filter(([start, end]) => start <= range.end && end >= range.start))?.[id - 1];
     };
     return {
+      kind: session.kind,
       edition: riwaya, name: chapters[0]?.name, first: range.start, last: range.end,
       unit: assignment.unit, chapters, chapterAt,
       surahName: number => corpus.surahs[number - 1] && readerSurahName(corpus.surahs[number - 1]),
@@ -1255,7 +1577,7 @@
 
   function updateTranslationControls() {
     recitation?.sync();
-    $('audio-toggle').hidden = session?.kind !== 'hifz' || !session.range;
+    $('audio-toggle').hidden = !session?.range;
     const supported = session?.riwaya === 'hafs';
     $('translation-enabled').disabled = !supported;
     $('translation-enabled').checked = supported && Boolean(preferences.translationEnabled);
@@ -1376,23 +1698,25 @@
     header.append(heading);
     fragment.append(header);
     for (const surah of surahs) {
-      const title = document.createElement('h3');
-      title.className = 'quran-reader-surah-divider';
-      title.dataset.surahTitle = String(surah.number);
-      title.dir = 'rtl';
-      title.lang = 'ar';
-      title.setAttribute('data-no-ui-translation', '');
-      title.textContent = surah.name;
-      fragment.append(title);
-      if (session.kind === 'hifz' && surah.number !== 9 &&
-          start <= surah.start && surah.basmala) {
-        const basmala = document.createElement('p');
-        basmala.className = 'quran-reader-basmala';
-        basmala.dataset.basmalaSurah = surah.number;
-        basmala.setAttribute('data-no-ui-translation', '');
-        basmala.dir = 'rtl';
-        basmala.textContent = surah.basmala;
-        fragment.append(basmala);
+      const startsAtBeginning = start <= surah.start;
+      if (startsAtBeginning) {
+        const title = document.createElement('h3');
+        title.className = 'quran-reader-surah-divider';
+        title.dataset.surahTitle = String(surah.number);
+        title.dir = 'rtl';
+        title.lang = 'ar';
+        title.setAttribute('data-no-ui-translation', '');
+        title.textContent = 'سورة ' + surah.name;
+        fragment.append(title);
+        if (surah.number !== 9 && surah.basmala) {
+          const basmala = document.createElement('p');
+          basmala.className = 'quran-reader-basmala';
+          basmala.dataset.basmalaSurah = surah.number;
+          basmala.setAttribute('data-no-ui-translation', '');
+          basmala.dir = 'rtl';
+          basmala.textContent = surah.basmala;
+          fragment.append(basmala);
+        }
       }
       for (let index = Math.max(start, surah.start); index <= Math.min(end, surah.end); index++) {
         const row = document.createElement('article');
@@ -1414,12 +1738,13 @@
     }
     book.replaceChildren(fragment);
     updateRecitationHighlight(activeRecitation);
-    session.viewStart = start;
+    const targetAnchor = anchor ?? start;
+    session.viewStart = targetAnchor;
     session.viewEnd = end;
     $('previous').hidden = $('next').hidden = true;
     $('page-number').textContent = '';
     refreshSelection();
-    jumpVertical(anchor ?? start);
+    jumpVertical(targetAnchor);
     paintedWindow = '';
     syncLegend();
     queueVerticalHighlights();
@@ -1429,14 +1754,20 @@
     const heading = book.querySelector('.quran-reader-vertical-surah');
     const surah = session?.range?.surahs.find(row => row.number === Number(number));
     if (!heading || !surah) return;
-    heading.textContent = readerSurahName(surah) + ': ' + interfaceNumber(surah.number);
+    heading.textContent = 'سورة ' + surah.name + ' · ' + n(surah.number);
   }
 
   function jumpVertical(index) {
     const row = book.querySelector('.quran-translation-row[data-index="' + index + '"]');
     const sourceHeight = book.firstElementChild?.offsetHeight || 0;
-    const target = row?.previousElementSibling?.matches('[data-surah-title]') ? row.previousElementSibling : row;
+    const prev = row?.previousElementSibling;
+    const target = prev?.matches('[data-surah-title]')
+      ? prev
+      : prev?.matches('.quran-reader-basmala') && prev.previousElementSibling?.matches('[data-surah-title]')
+        ? prev.previousElementSibling
+        : row;
     if (target) viewport.scrollTop += target.getBoundingClientRect().top - viewport.getBoundingClientRect().top - sourceHeight;
+    session.viewStart = index;
     const ref = QuranReaderModel.reference(session.range.surahs, index);
     if (ref) {
       $('surah').value = ref.surah;
@@ -1491,6 +1822,9 @@
     changeTranslation({ translationView: verticalReading() ? 'pages' : 'vertical' });
   });
   window.addEventListener('mihrab:interface-language-changed', () => {
+    const dir = document.documentElement.dir || 'rtl';
+    confirmation.dir = dir;
+    indexSheet.dir = dir;
     if (!reader.open) return;
     closeTranslation();
     updateTranslationControls();
@@ -1506,7 +1840,12 @@
     scrollFrame = requestAnimationFrame(() => {
       scrollFrame = 0;
       if (!verticalReading()) return;
-      const ref = QuranReaderModel.reference(session.range.surahs, verticalAnchor());
+      const topIndex = verticalAnchor();
+      if (topIndex != null) {
+        if (session.viewStart != null && Math.abs(topIndex - session.viewStart) >= 1) session.moved = true;
+        session.viewStart = topIndex;
+      }
+      const ref = QuranReaderModel.reference(session.range.surahs, topIndex);
       if (ref && $('surah').value !== String(ref.surah)) {
         $('surah').value = ref.surah;
         syncVerticalHeading(ref.surah);
@@ -1597,24 +1936,46 @@
     refreshSelection();
     showAnnotation(verse, event);
   });
-  annotation.addEventListener('click', async () => {
+  annotation.addEventListener('click', async (event) => {
+    if (event.target.closest('#quran-reader-annotation-play')) {
+      if (session?.selected != null && typeof recitation?.playSingleAyah === 'function') {
+        const targetIndex = session.selected;
+        closeAnnotation();
+        session.selected = null;
+        refreshSelection();
+        recitation.playSingleAyah(targetIndex);
+      }
+      return;
+    }
+    if (!event.target.closest('#quran-reader-annotation-save')) return;
     if (updating || !session?.riwaya || session.selected == null) return;
+    const removing = session.saved !== null && session.selected === session.saved;
     updating = true;
     try {
-      await saveMark(session.riwaya, currentMark(session.selected));
-      session.saved = session.selected;
-      session.drafts.delete(session.riwaya);
+      if (removing) {
+        await removeMark();
+      } else {
+        await saveMark(session.riwaya, currentMark(session.selected));
+        session.saved = session.selected;
+        session.selected = null;
+        session.drafts.delete(session.riwaya);
+      }
       closeAnnotation();
       refreshSelection();
-      book.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
     } catch {
-      notify('تعذر حفظ الموضع على هذا الجهاز.');
+      notify(removing ? 'تعذر إزالة نقطة الحفظ على هذا الجهاز.' : 'تعذر حفظ الموضع على هذا الجهاز.');
     } finally {
       updating = false;
     }
   });
   reader.addEventListener('pointerdown', event => {
-    if (!event.target.closest('[data-verse], #quran-reader-annotation')) closeAnnotation();
+    if (!event.target.closest('[data-verse], #quran-reader-annotation')) {
+      closeAnnotation();
+      if (session && session.selected != null) {
+        session.selected = null;
+        refreshSelection();
+      }
+    }
     const settings = $('settings');
     if (!settings.contains(event.target)) settings.open = false;
   });
@@ -1768,13 +2129,14 @@
     reader.dataset.pageFrame = String(enabled);
     if (!session?.range || verticalReading()) return;
     session.pageSizes.clear();
+    session.paperCache?.clear();
     session.meanTypeSize = null;
     render();
     warmWindow(session.visiblePages[0]);
   });
   $('theme').addEventListener('change', event => {
     const theme = event.target.value;
-    reader.dataset.paper = theme;
+    reader.dataset.paper = confirmation.dataset.paper = theme;
     $('theme-toggle').setAttribute('aria-pressed', String(theme === 'night'));
     updateTajweedPalette();
     if (session?.range) { syncLegend(); applyHighlights(); }
@@ -1859,11 +2221,16 @@
   layout.addEventListener('change', debounceReflow);
   window.addEventListener('resize', debounceReflow);
   // Shortcut labels name what the key will do now (fill / restore, hide / show …).
+  const shortcutNodes = reader.querySelectorAll('.quran-reader-shortcuts li');
   function syncShortcutLabels() {
+    if (!shortcutNodes.length) return;
     const t = (key, fallback) => window.mihrabLocale?.has(key) ? window.mihrabLocale.t(key) : fallback;
     const label = (letter, text) => {
-      for (const item of reader.querySelectorAll('.quran-reader-shortcuts li')) {
-        if (item.querySelector('kbd')?.textContent === letter) item.querySelector('span').textContent = text;
+      for (const item of shortcutNodes) {
+        if (item.querySelector('kbd')?.textContent === letter) {
+          const span = item.querySelector('span');
+          if (span && span.textContent !== text) span.textContent = text;
+        }
       }
     };
     const focus = reader.dataset.readerFocus;
@@ -1875,7 +2242,7 @@
     const editorOpen = Boolean(reader.querySelector('.recitation-editor[open]'));
     label('E', editorOpen ? t('reader.editorClose', 'إغلاق المحرر') : t('reader.editorOpen', 'فتح المحرر'));
     const editorKey = reader.querySelector('.quran-shortcut-editor');
-    if (editorKey) editorKey.hidden = !reader.querySelector('.recitation-pilot [data-terminal]');
+    if (editorKey) editorKey.hidden = session?.kind !== 'hifz' || !reader.querySelector('.recitation-pilot [data-terminal]');
   }
   for (const id of ['page-frame', 'tajweed']) $(id).addEventListener('change', () => queueMicrotask(syncShortcutLabels));
   $('settings').addEventListener('toggle', syncShortcutLabels);
@@ -1898,7 +2265,50 @@
     syncShortcutLabels();
   }
 
+  confirmation.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat && !updating) confirmation.close();
+  });
+  confirmation.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (!updating) confirmation.close();
+  });
+
   reader.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return;
+      if (confirmation.open) {
+        if (!updating) confirmation.close();
+        return;
+      }
+      if (indexSheet.open) {
+        indexSheet.close();
+        return;
+      }
+      const subDialog = reader.querySelector('dialog[open]');
+      if (subDialog) {
+        subDialog.close();
+        return;
+      }
+      if ($('settings').open) {
+        $('settings').open = false;
+        return;
+      }
+      if (!annotation.hidden) {
+        closeAnnotation();
+        return;
+      }
+      if (reader.dataset.readerFocus) {
+        toggleReaderFocus(reader.dataset.readerFocus);
+        return;
+      }
+      leave();
+      return;
+    }
     if (confirmation.open || event.ctrlKey || event.metaKey || event.isComposing ||
         event.target.closest('input, select, textarea, [contenteditable="true"]')) return;
     // While the editor / Nabra chat is open no reader shortcut runs: focus can leave the text field for a moment
@@ -1915,7 +2325,7 @@
       KeyV: () => $('view-mode').click(),
       KeyF: () => { if (!verticalReading()) $('page-frame').click(); },
       KeyT: () => { if (!$('tajweed').disabled) $('tajweed').click(); },
-      KeyE: () => { reader.querySelector('.recitation-pilot')?.dispatchEvent(new Event('recitation-toggle-editor')); setTimeout(syncShortcutLabels); },
+      KeyE: () => { if (session?.kind !== 'hifz') return; reader.querySelector('.recitation-pilot')?.dispatchEvent(new Event('recitation-toggle-editor')); setTimeout(syncShortcutLabels); },
     };
     const action = actions[event.code];
     if (!action) return;
@@ -1925,6 +2335,10 @@
   $('exit').addEventListener('click', leave);
   reader.addEventListener('cancel', event => {
     event.preventDefault();
+    if (confirmation.open) {
+      if (!updating) confirmation.close();
+      return;
+    }
     if (reader.dataset.readerFocus) toggleReaderFocus(reader.dataset.readerFocus);
     else leave();
   });
@@ -1932,9 +2346,14 @@
   $('discard').addEventListener('click', () => {
     if (!updating) { confirmation.close(); reader.close(); }
   });
-  $('save').addEventListener('click', saveAndLeave);
+  $('save')?.addEventListener('click', saveAndLeave);
   confirmation.addEventListener('close', () => { $('exit-error').textContent = ''; });
   reader.addEventListener('close', () => {
+    if (confirmation.open) confirmation.close();
+    if (indexSheet.open) indexSheet.close();
+    clearTurnSnapshot();
+    reader.dataset.tajweedActive = 'false';
+    syncTajweedRootVars();
     recitation?.stop();
     delete reader.dataset.readerFocus;
     if (typeof syncInterfaceZoom === 'function') syncInterfaceZoom();

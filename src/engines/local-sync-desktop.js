@@ -4,7 +4,7 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const os=require('node:os');
 const https=require('node:https');
-const {X509Certificate,randomBytes,createHash,timingSafeEqual}=require('node:crypto');
+const {X509Certificate,randomBytes,randomInt,createHash,timingSafeEqual}=require('node:crypto');
 const selfsigned=require('selfsigned');
 const QRCode=require('qrcode');
 const Contract=require('./local-sync-contract');
@@ -12,7 +12,8 @@ const MAX=256*1024;
 const PORT=17777;
 // Temporary override for testing version mismatch on an unpackaged desktop.
 const protocolVersion=process.env.MIHRAB_SYNC_TEST_VERSION==='3'?3:Contract.PROTOCOL_VERSION;
-const privateIp=ip=>/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+const normalizeRemoteIp=ip=>String(ip||'').replace(/^::ffff:/i,'');
+const privateIp=ip=>/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(normalizeRemoteIp(ip));
 const secret=()=>randomBytes(32).toString('base64url');
 const digest=value=>createHash('sha256').update(value).digest();
 const match=(value,stored)=>typeof value==='string'&&typeof stored==='string'&&timingSafeEqual(digest(value),digest(stored));
@@ -46,6 +47,18 @@ class LocalSync {
     this.server=null;
     this.ticket=null;
     this.queue=Promise.resolve();
+    this.rateLimits=new Map();
+  }
+  checkRateLimit(ip,isPair){
+    const now=Date.now();
+    const key=(isPair?'pair:':'req:')+ip;
+    const limit=isPair?12:120;
+    const windowMs=60000;
+    let bucket=this.rateLimits.get(key);
+    if(!bucket||now>=bucket.reset){bucket={count:0,reset:now+windowMs};this.rateLimits.set(key,bucket);}
+    bucket.count+=1;
+    if(this.rateLimits.size>64){for(const [k,v] of this.rateLimits)if(now>=v.reset)this.rateLimits.delete(k);}
+    return bucket.count<=limit;
   }
   addresses(){
     return [...new Set(Object.values(os.networkInterfaces()).flat().filter(item=>item.family==='IPv4'&&!item.internal&&privateIp(item.address)).map(item=>item.address))];
@@ -74,11 +87,14 @@ class LocalSync {
     });
     this.server=server;
   }
+  desktopName(){
+    return Contract.cleanDeviceName(os.hostname()) || 'الحاسوب';
+  }
   status(){
-    return {ownsLocation:this.ownsLocation(),addresses:this.addresses(),host:this.state?.host||null,linked:Boolean(this.state?.link),
+    return {ownsLocation:this.ownsLocation(),addresses:this.addresses(),host:this.state?.host||null,desktopName:this.desktopName(),linked:Boolean(this.state?.link),
       online:Boolean(this.server), protocolMismatch:this.protocolMismatch===true, awaitingPhone:Boolean(this.state?.pairReceipt),link:this.state?.link?{...this.state.link,token:undefined}:null,
       candidate:this.ticket?.candidate&&this.ticket.until>Date.now()&&!this.state?.link
-        ? {code:this.ticket.candidate.code,direction:this.ticket.candidate.link.direction,groups:this.ticket.candidate.link.groups}:null};
+        ? {code:this.ticket.candidate.code,phoneName:this.ticket.candidate.link.phoneName||null,direction:this.ticket.candidate.link.direction,groups:this.ticket.candidate.link.groups}:null};
   }
   ownsLocation(){return !this.state?.pairReceipt&&Contract.locationAllowed(this.state?.link);}
   async offer(host){
@@ -96,17 +112,17 @@ class LocalSync {
     }
     await this.listen();
     const invitation=secret();
-    this.ticket={invitation,until:Date.now()+120000,candidate:null};
+    this.ticket={invitation,until:Date.now()+120000,candidate:null,failures:0};
     const fingerprint=new X509Certificate(this.state.cert).fingerprint256.replaceAll(':','').toLowerCase();
-    const qr=JSON.stringify({version:Contract.LINK_VERSION,protocolVersion,host,port:PORT,desktopId:this.state.id,pin:fingerprint,invitation});
+    const qr=JSON.stringify({version:Contract.LINK_VERSION,protocolVersion,host,port:PORT,desktopId:this.state.id,desktopName:this.desktopName(),pin:fingerprint,invitation});
     return {image:await QRCode.toDataURL(qr,{errorCorrectionLevel:'M',width:420,margin:4}),qr};
   }
   async approve(code){
     const ticket=this.ticket;
-    if(!ticket?.candidate||ticket.until<=Date.now()||ticket.candidate.code!==code||this.state.link)
+    if(!ticket?.candidate||ticket.until<=Date.now()||!match(code,ticket.candidate.code)||this.state.link)
       throw Error('انتهت دعوة الربط أو تغيّرت.');
     this.state.link={...ticket.candidate.link,token:secret()};
-    this.state.pairReceipt={invitation:ticket.invitation,until:Date.now()+10*60*1000};
+    this.state.pairReceipt={invitation:ticket.invitation,until:Date.now()+3*60*1000};
     delete this.state.transaction;
     this.state.baseline={};
     this.state.pending={};
@@ -143,7 +159,9 @@ class LocalSync {
       res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','Connection':'close'});
       res.end(JSON.stringify({...data,protocolVersion}));
     };
-    if(req.method!=='POST'||!privateIp(req.socket.remoteAddress||''))return send(403,{error:'local_only'});
+    const remoteIp=normalizeRemoteIp(req.socket.remoteAddress||'');
+    if(req.method!=='POST'||!privateIp(remoteIp))return send(403,{error:'local_only'});
+    if(!this.checkRateLimit(remoteIp,req.url==='/pair'))return send(429,{error:'rate_limited'});
     try{
       let count=0;
       const chunks=[];
@@ -160,20 +178,32 @@ class LocalSync {
         if(req.url==='/pair'||req.url==='/pair-status'){
           const receipt=this.state.pairReceipt;
           if(req.url==='/pair-status'&&receipt&&receipt.until>Date.now()&&
-            this.state.link?.phoneId===data.phoneId&&match(data.invitation,receipt.invitation))
-            return [200,{link:this.state.link}];
-          if(!ticket||ticket.until<=Date.now()||!match(data.invitation,ticket.invitation))return [403,{error:'expired_invitation'}];
-          if(req.url==='/pair'){
-            const link=Contract.validateLink({phoneId:data.phoneId,desktopId:this.state.id,direction:data.direction,groups:data.groups});
-            if(this.state.link||ticket.candidate&&ticket.candidate.link.phoneId!==link.phoneId)return [409,{error:'already_claimed'}];
-            if(!ticket.candidate)ticket.candidate={link,code:String(randomBytes(4).readUInt32BE()%1000000).padStart(6,'0')};
-            return [200,{code:ticket.candidate.code}];
+            match(data.phoneId,this.state.link?.phoneId)&&match(data.invitation,receipt.invitation))
+            return [200,{link:this.state.link,desktopName:this.desktopName()}];
+          if(!ticket||ticket.until<=Date.now()||!match(data.invitation,ticket.invitation)){
+            if(ticket&&req.url==='/pair'&&++ticket.failures>=5)this.ticket=null;
+            return [403,{error:'expired_invitation'}];
           }
-          if(ticket.candidate?.link.phoneId!==data.phoneId)return [403,{error:'unknown_candidate'}];
-          return [200,this.state.link?{link:this.state.link}:{waiting:true}];
+          if(req.url==='/pair'){
+            const phoneName=Contract.cleanDeviceName(data.deviceName);
+            const link=Contract.validateLink({phoneId:data.phoneId,desktopId:this.state.id,direction:data.direction,groups:data.groups});
+            if(phoneName)link.phoneName=phoneName;
+            if(this.state.link||ticket.candidate&&!match(link.phoneId,ticket.candidate.link.phoneId))return [409,{error:'already_claimed'}];
+            if(!ticket.candidate)ticket.candidate={link,code:String(randomInt(0,1000000)).padStart(6,'0')};
+            else if(phoneName&&!ticket.candidate.link.phoneName)ticket.candidate.link.phoneName=phoneName;
+            return [200,{code:ticket.candidate.code,desktopName:this.desktopName()}];
+          }
+          if(!match(data.phoneId,ticket.candidate?.link.phoneId))return [403,{error:'unknown_candidate'}];
+          return [200,this.state.link?{link:this.state.link,desktopName:this.desktopName()}:{waiting:true}];
         }
         const link=this.state.link;
         if(!link||!match(req.headers.authorization,'Bearer '+link.token))return [403,{error:'unpaired'}];
+        const incomingPhoneName=Contract.cleanDeviceName(data.deviceName);
+        if(incomingPhoneName&&incomingPhoneName!==link.phoneName){
+          link.phoneName=incomingPhoneName;
+          try{await this.persist();}catch{}
+          this.onLinkChanged?.(this.status());
+        }
         this.setProtocolMismatch(!compatible);
         if(req.url==='/unlink'){
           const previous=this.state;
@@ -194,7 +224,7 @@ class LocalSync {
           this.ticket=null;
           this.onLinkChanged?.(this.status());
         }
-        if(req.url==='/status')return [200,{linked:true}];
+        if(req.url==='/status')return [200,{linked:true,desktopName:this.desktopName()}];
         if(req.url==='/configure'){
           if(this.state.transaction&&!compatible)return [409,{error:'protocol_version'}];
           if(this.state.transaction)await this.finishExchange();

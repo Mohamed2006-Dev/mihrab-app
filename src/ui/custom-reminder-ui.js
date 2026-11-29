@@ -48,9 +48,9 @@ function bindCustomReminders() {
     const label = document.createElement('span');
     const kind = [...form.elements.kind.options].find(option => option.value === row.type)?.textContent;
     const prayer = [...form.elements.prayer.options].find(option => option.value === row.prayer)?.textContent;
-    const timing = row.mode === 'interval' ? 'كل ' + row.hours + ' ساعة' :
-      row.mode === 'fixed' ? 'يومياً عند ' + row.clock :
-        'يومياً بعد ' + prayer + ' بـ' + row.offset + ' دقيقة';
+    const timing = row.mode === 'interval' ? (window.mihrabLocale?.fragment('كل ') ?? 'كل ') + row.hours + (window.mihrabLocale?.fragment(' ساعة') ?? ' ساعة') :
+      row.mode === 'fixed' ? (window.mihrabLocale?.fragment('يومياً عند ') ?? 'يومياً عند ') + row.clock :
+        (window.mihrabLocale?.fragment('يومياً بعد ') ?? 'يومياً بعد ') + prayer + (window.mihrabLocale?.fragment(' بـ') ?? ' بـ') + row.offset + (window.mihrabLocale?.fragment(' دقيقة') ?? ' دقيقة');
     label.textContent = kind + ' · ' + timing;
     const actions = document.createElement('div');
     actions.className = 'custom-reminder-actions';

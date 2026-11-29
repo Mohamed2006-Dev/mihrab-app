@@ -144,12 +144,18 @@ class NotificationCenter {
     });
     // Measure real wrapped text after fonts load, instead of leaving a fixed-height empty popup.
     if (typeof entry.win.webContents.executeJavaScript === 'function') {
+      const zoom = entry.win.webContents.getZoomFactor?.() || 1;
       entry.win.webContents
         .executeJavaScript(
           `(async () => {
         await document.fonts.ready;
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        return Math.ceil(document.getElementById('popup-card').scrollHeight + 22);
+        const card = document.getElementById('popup-card');
+        const content = card.querySelector('.popup-content');
+        const wrapper = getComputedStyle(card.parentElement);
+        const frameHeight = card.getBoundingClientRect().height - content.getBoundingClientRect().height;
+        return frameHeight + content.scrollHeight +
+          parseFloat(wrapper.paddingTop) + parseFloat(wrapper.paddingBottom);
       })()`,
         )
         .then((height) => {
@@ -159,7 +165,7 @@ class NotificationCenter {
             !Number.isFinite(height)
           )
             return;
-          entry.height = Math.min(Math.max(170, height), this.getWorkArea().height - 32, 640);
+          entry.height = Math.min(Math.max(170, Math.ceil(height * zoom)), this.getWorkArea().height - 32, 640);
           this.reflow();
         })
         .catch((error) => {

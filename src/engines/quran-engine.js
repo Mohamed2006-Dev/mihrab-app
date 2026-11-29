@@ -164,10 +164,13 @@ class QuranEngine {
     }
     const end = Math.min(max, start + amount - 1);
     const rows = metadata.units[unit];
+    const rangeStartVerse = rows[start - 1].start.verseIndex;
+    const rangeEndVerse = rows[end - 1].end.verseIndex;
     const mark = this.bookmarkPoint(metadata, block.bookmark);
-    const bookmark = mark && mark.verseIndex >= rows[start - 1].start.verseIndex &&
-      mark.verseIndex <= rows[end - 1].end.verseIndex ? mark : null;
-    const markUnit = bookmark ? rows[this.unitAt(metadata, unit, bookmark.verseIndex) - 1] : null;
+    const bookmark = mark && mark.verseIndex >= rangeStartVerse &&
+      mark.verseIndex <= rangeEndVerse ? mark : null;
+    const startPercentage = (start - 1) * 100 / total;
+    const endPercentage = end * 100 / total;
     const rangeDescription = isHifz ? 'ورد الحفظ والمراجعة (القرآن الكريم كاملاً)'
       : random ? 'نمط تجديد يومي عشوائي' : 'ختمة تلاوة مستمرة (القرآن الكريم كاملاً)';
     return {
@@ -188,12 +191,12 @@ class QuranEngine {
         current: start,
         min,
         max,
-        startPercentage: (start - 1) * 100 / total,
-        endPercentage: end * 100 / total,
-        bookmarkPercentage: markUnit ? (
-          markUnit.number - 1 + (bookmark.verseIndex - markUnit.start.verseIndex + 0.5) /
-            (markUnit.end.verseIndex - markUnit.start.verseIndex + 1)
-        ) * 100 / total : null,
+        startPercentage,
+        endPercentage,
+        bookmarkPercentage: bookmark ? (
+          startPercentage + ((bookmark.verseIndex - rangeStartVerse + 0.5) /
+            Math.max(1, rangeEndVerse - rangeStartVerse + 1)) * (endPercentage - startPercentage)
+        ) : null,
       },
     };
   }
@@ -236,7 +239,7 @@ class QuranEngine {
     qw[type] = {
       ...target,
       ...(summary.endNumber >= max ? { cycleId: newCycleId() } : {}),
-      bookmark: summary.endNumber >= max ? null : target.bookmark,
+      bookmark: null,
       currentPosition: { ...target.currentPosition, [FIELDS[summary.unit]]: next },
     };
     this.storage.saveConfig({ quranWird: qw });
@@ -263,13 +266,31 @@ class QuranEngine {
     const after = this.getSettings(next);
     const source = this.getMetadata(before.riwaya);
     const target = this.getMetadata(after.riwaya);
+    const riwayaChanged = source !== target;
     const rank = { juz: 0, hizb: 1, rub: 2, page: 3 };
     const translate = index => {
-      if (source === target) return index;
+      if (!riwayaChanged) return index;
       const number = this.unitAt(source, 'surah', index);
       const oldSurah = source.units.surah[number - 1];
       const newSurah = target.units.surah[number - 1];
       return Math.min(newSurah.end.verseIndex, newSurah.start.verseIndex + index - oldSurah.start.verseIndex);
+    };
+    const translateBookmark = bookmark => {
+      if (!bookmark) return null;
+      if (!riwayaChanged) return bookmark;
+      const oldPoint = this.bookmarkPoint(source, bookmark);
+      if (!oldPoint) return null;
+      const newSurah = target.units.surah[oldPoint.surah - 1];
+      if (!newSurah) return null;
+      const maxAyah = newSurah.end.verseIndex - newSurah.start.verseIndex + 1;
+      return {
+        riwaya: target.riwaya,
+        surah: oldPoint.surah,
+        ayah: Math.min(oldPoint.ayah, maxAyah),
+        rangeStart: null,
+        rangeEnd: null,
+        spreadStart: null,
+      };
     };
     for (const kind of ['reading', 'hifz']) {
       const old = before[kind];
@@ -278,7 +299,10 @@ class QuranEngine {
       const newUnit = block.unit || 'juz';
       if (!target.units[newUnit]) throw Error('وحدة الورد غير مدعومة.');
       const isHifz = kind === 'hifz';
-      if (oldUnit === newUnit) {
+      if (riwayaChanged && block.bookmark) {
+        block.bookmark = translateBookmark(block.bookmark);
+      }
+      if (oldUnit === newUnit && !riwayaChanged) {
         const limitsChanged = block.amount !== old.amount;
         if (limitsChanged) {
           const { min, max } = this.limits(newUnit, target);
@@ -289,7 +313,7 @@ class QuranEngine {
         continue;
       }
       const summary = this.formatWirdAssignment(old, isHifz, source);
-      const useBookmark = oldUnit === 'surah' || newUnit === 'surah' || rank[newUnit] > rank[oldUnit];
+      const useBookmark = riwayaChanged || oldUnit === 'surah' || newUnit === 'surah' || rank[newUnit] > rank[oldUnit];
       const anchor = useBookmark && summary.bookmark ? summary.bookmark.verseIndex : summary.boundaries.start.verseIndex;
       const { min, max } = this.limits(newUnit, target);
       block.amount = clamp(block.amount, 1, max - min + 1);
@@ -306,6 +330,10 @@ class QuranEngine {
     if (!['reading', 'hifz'].includes(kind)) throw Error('نوع الورد غير صالح.');
     const settings = this.getSettings();
     if (migrate && settings[kind].bookmark !== undefined) return;
+    if (bookmark === null) {
+      this.storage.saveConfig({ quranWird: { [kind]: { bookmark: null } } });
+      return;
+    }
     const { riwaya, surah, ayah, rangeStart, rangeEnd, spreadStart } = bookmark || {};
     const metadata = this.getMetadata(riwaya);
     if (!['hafs', 'warsh'].includes(riwaya) ||
@@ -327,7 +355,11 @@ class QuranEngine {
     if (!Number.isInteger(requested) || requested < min || requested > max)
       throw Error(`أدخل رقمًا صحيحًا بين ${min} و${max}.`);
     const start = Math.min(requested, summary.maxStart);
-    const patch = { cycleId: newCycleId(), currentPosition: { [FIELDS[summary.unit]]: start } };
+    const end = Math.min(max, start + summary.amount - 1);
+    const rows = this.metadata.units[summary.unit];
+    const mark = this.bookmarkPoint(this.metadata, block.bookmark);
+    const keepBookmark = Boolean(mark && mark.verseIndex >= rows[start - 1].start.verseIndex && mark.verseIndex <= rows[end - 1].end.verseIndex);
+    const patch = { cycleId: newCycleId(), currentPosition: { [FIELDS[summary.unit]]: start }, ...(keepBookmark ? {} : { bookmark: null }) };
     if (kind === 'reading' && block.mode === 'random')
       patch.randomDailyWird = this.randomAssignment(summary.unit, summary.amount, start);
     this.storage.saveConfig({ quranWird: { [kind]: patch } });

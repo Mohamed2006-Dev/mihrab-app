@@ -262,7 +262,6 @@
     // clauses without values cannot be checked by numbers: accept them only when the model is confident
     for (const c of clauses) if ((c.type === 'AUTOMATIC' || c.type === 'NUMBERING_GLOBAL') && Math.min(c.confidence ?? 1, c.attrConfidence ?? 1) < 0.9) missing.push('uncertain_' + c.type.toLowerCase());
     if (global) head.push('use global;');
-    if (clauses.some(c => c.type === 'AUTOMATIC')) head.push('automatic repeat ayah');
     const inside = c => a.spans.filter(s => s.start >= c.start && s.end <= c.end);
     const dash = s => /^\s*([0-9٠-٩০-৯]+)\s*(?:[-–]|\.\.)\s*([0-9٠-٩০-৯]+)\s*$/.exec(s.text);
     const vals = (c, role) => {
@@ -277,6 +276,12 @@
       }
       return out;
     };
+    const autoClause = clauses.find(c => c.type === 'AUTOMATIC');
+    if (autoClause) {
+      const autoCount = vals(autoClause, 'count').at(-1) ?? clauses.flatMap(c => c.type === 'AUTOMATIC' ? vals(c, 'count') : []).at(-1);
+      if (autoCount !== undefined && autoCount !== null && autoCount >= 1 && autoCount <= 10) head.push('automatic repeat ayah ' + autoCount + ' times');
+      else missing.push('automatic_count');
+    }
     const target = (c, nums) => {
       const t = c.attrs; if (!t || t.unit === 'none') return null;
       const from = nums?.from ?? vals(c, 'target_from')[0], to = nums?.to ?? vals(c, 'target_to')[0];
@@ -286,7 +291,7 @@
       if (t.all === 'yes' && from !== undefined && from !== null) missing.push('all_with_number');
       // a page/surah/rub... with no number and no explicit 'all' would silently mean every one of them: ask
       if (t.unit !== 'ayah' && t.all !== 'yes' && (from === undefined || from === null)) missing.push('unit_number');
-      let s = (t.each === 'yes' ? 'each ' : '') + (t.all === 'yes' ? 'all ' : t.relative === 'yes' ? 'relative ' : '') + t.unit;
+      let s = (t.each === 'yes' ? 'each ' : '') + (t.all === 'yes' && t.each !== 'yes' ? 'all ' : t.relative === 'yes' ? 'relative ' : '') + t.unit;
       if (from !== undefined && from !== null && (t.all !== 'yes' || t.unit === 'ayah')) s += ' ' + from + (to !== undefined && to !== null && to !== from ? '..' + to : '');
       const cc = c.inherit || c, tc = c.inherit ? c.inherit.attrs.container : t.container;
       if (tc !== 'none') {
@@ -327,7 +332,7 @@
       }
       if (c.type === 'PAUSE_REPLY' || c.type === 'PAUSE_BETWEEN') {
         const d = vals(c, 'pause_seconds')[0]; if (!d) { missing.push('pause'); continue; }
-        const t = (c.useBase ? target(base) : target(c)) || 'each all ayah';
+        const t = (c.useBase ? target(base) : target(c)) || 'each ayah';
         lines.push('pause ' + (c.type === 'PAUSE_REPLY' ? 'reply' : 'between') + ' ' + t + ' = ' + d.value + d.unit); continue;
       }
       if (c.type === 'SPEED_SCOPED') { const x = vals(c, 'speed')[0], t = target(c); if (x == null || !t) missing.push('speed'); else lines.push('set ' + t + ' speed = ' + x); }

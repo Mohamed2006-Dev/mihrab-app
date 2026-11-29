@@ -99,11 +99,11 @@
     ['alifat', 'madd', ['الألفات السبع', 'The seven alifs'], ['الالفات السبع', 'لكنا', 'الظنونا', 'الرسولا', 'السبيلا', 'قواريرا', 'سلاسلا'],
       ['ألفات ثابتة رسمًا تحذف وصلًا وتثبت وقفًا، في «أنا» وفي «لكنا» و«الظنونا» و«الرسولا» و«السبيلا» و«قواريرا» الأولى، و«سلاسلا» بالوجهين وقفًا.',
        'Written alifs dropped when joining and pronounced when stopping: أنا, لكنا, الظنونا, الرسولا, السبيلا, the first قواريرا, and سلاسلا (two ways at a stop).'],
-      'ا', null, ['الألفات السبع']],
+      'ا', 2, ['الألفات السبع']],   // the alif kept at a stop is a natural madd: 2 counts (dropped when joining)
     ['sakt', 'hafs', ['السكت', 'Sakt'], ['سكت', 'السكت', 'سكته', 'sakt', 'saktah', 'sekte'],
       ['قطع الصوت زمنًا يسيرًا دون أخذ نفس، وهو عند حفص من الشاطبية في أربعة مواضع: «عوجا» (الكهف)، و«مرقدنا» (يس)، و«من راق» (القيامة)، و«بل ران» (المطففين).',
        'A brief stop without taking breath; for Hafs (Shatibiyyah) in four places: ʿiwajā (al-Kahf), marqadinā (Yā-Sīn), man rāq (al-Qiyāmah), bal rān (al-Muṭaffifīn).'],
-      null, null, [], [[18, 1], [36, 52], [75, 27], [83, 14]]],
+      null, 2, [], [[18, 1], [36, 52], [75, 27], [83, 14]]],   // a brief stop of 2 counts without breath
     ['imala', 'hafs', ['الإمالة', 'Imalah'], ['اماله', 'الاماله', 'مجريها', 'imalah', 'imala'],
       ['تقريب الفتحة من الكسرة والألف من الياء؛ وليس لحفص إلا موضع واحد: «مجريها» في سورة هود.', 'Tilting fatha toward kasra and alif toward ya; Hafs has a single place: majrēhā in Hūd.'],
       null, null, [], [[11, 41]]],
@@ -150,7 +150,7 @@
   const cues = /تجويد|حكم|احكام|قاعده|قواعد|حروف|مقدار|حركه|حركات|انواع|نوع|اقسام|يمد|تمد|types|kinds|tajweed|tajwid|tecvid|tecvit|rule|regle|hukum|kaidah|qaida|harakat|counts|قاعدہ|তাজবীদ|নিয়ম/;
 
   function normalize(text) {
-    return String(text).normalize('NFKD').replace(/[̀-ًͯ-ٰٟۖ-ۭـ]/g, '')
+    return String(text).normalize('NFKD').replace(/[̀-ًͯ-ٰٟۖ-ۭـ࣓-ࣿ]/g, '')
       .replace(/[أإآٱ]/g, 'ا').replace(/ک/g, 'ك').replace(/[یىےۓ]/g, 'ي').replace(/[ہۃ]/g, 'ه').replace(/ة/g, 'ه')
       .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).toLowerCase().replace(/̇/g, '')
       .replace(/(\d)\s*:\s*(\d)/g, '$1§$2').replace(/[^\p{L}\p{N}§]+/gu, ' ').replace(/§/g, ':').replace(/\s+/g, ' ').trim();
@@ -257,15 +257,20 @@
     return { kind: 'ayah', surah, ayah, rules: [...list, ...fixed] };
   }
   // a quoted Quran word -> its first occurrences in the Mushaf and the rules the data marks on it
-  function findWord(data, word, limit = 3, lang = 'ar') {
+  // a second, looser pass only when nothing matches exactly: the consonant skeleton without long-vowel letters,
+  // so ordinary spelling finds the Uthmani one (سماوات = سَمَٰوَٰت, الصلاة = ٱلصَّلَوٰة, إبراهيم = إِبۡرَٰهِيم)
+  const skeleton = s => normalize(s).replace(/[اويء]/g, '');
+  function findWord(data, word, limit = 3, lang = 'ar', loose = false) {
+    if (!loose) { const exact = findWord(data, word, limit, lang, 'exact'); return exact.length ? exact : findWord(data, word, limit, lang, true); }
+    const key = loose === true ? skeleton : normalize;
     const L = lang === 'ar' ? 'ar' : 'en';
-    const target = normalize(word).replace(/\s+/g, ' ');
+    const target = key(word).replace(/\s+/g, ' ');
     const parts = target.split(' '), out = [];
     for (let i = 0; i < data.hafs.verses.length && out.length < limit; i++) {
       const text = data.hafs.verses[i], tokens = [...text.matchAll(/\S+/g)];
       for (let t = 0; t + parts.length <= tokens.length && out.length < limit; t++) {
         const span = tokens.slice(t, t + parts.length);
-        if (span.map(m => normalize(m[0])).join(' ') !== target) continue;
+        if (span.map(m => key(m[0])).join(' ') !== target) continue;
         const a = span[0].index, b = span.at(-1).index + span.at(-1)[0].length;
         const found = [];
         for (const [x, y, r] of data.tajweed.verses[i] || []) if (x < b && y > a) {

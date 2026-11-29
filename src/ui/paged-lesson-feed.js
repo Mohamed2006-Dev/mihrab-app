@@ -9,85 +9,53 @@
       this.total = 0;
       this.revision = 0;
       this.filterKey = '';
-      this.batchSize = window.mihrabPerformance.profile.batchSize;
-      this.automatic = window.mihrabPerformance.profile.id === 'balanced';
-      this.armed = { previous: false, next: false };
+      this.batchSize = window.mihrabPerformance?.profile?.batchSize || 24;
+
+      this.pager = document.createElement('nav');
+      this.pager.className = 'lesson-pager-bar';
+      this.pager.setAttribute('aria-label', 'التنقل بين صفحات الدروس');
+      this.pager.hidden = true;
+
       this.previous = document.createElement('button');
       this.previous.type = 'button';
-      this.previous.className = 'lesson-page-control';
-      this.previous.textContent = 'الدروس السابقة';
-      this.previous.dataset.direction = 'previous';
+      this.previous.className = 'lesson-page-control lesson-page-prev';
+      this.previous.setAttribute('aria-label', 'الدروس السابقة');
+      this.previous.title = 'الدروس السابقة';
+      this.previous.innerHTML =
+        '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
+
+      this.pageIndicator = document.createElement('span');
+      this.pageIndicator.className = 'lesson-page-indicator';
+
       this.next = document.createElement('button');
       this.next.type = 'button';
-      this.next.className = 'lesson-page-control';
-      this.next.textContent = 'الدروس التالية';
-      this.next.dataset.direction = 'next';
-      this.previous.addEventListener('click', () => this.load(this.offset - this.batchSize, true));
-      this.next.addEventListener('click', () => this.load(this.offset + this.batchSize, true));
-      this.observer = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            const direction = entry.target.dataset.direction;
-            if (!entry.isIntersecting) {
-              this.armed[direction] = true;
-              if (this.pendingDirection === direction) this.cancelPending();
-            } else if (this.armed[direction] && this.active && !this.busy) {
-              this.armed[direction] = false;
-              this.schedulePage(direction);
-            }
-          }
-        },
-        { root, threshold: 0.2 },
-      );
-      // At the top of a freshly replaced page the previous sentinel is already visible.
-      // A deliberate upward gesture must still be able to request the previous batch.
-      this.onWheel = (event) => {
-        if (!this.active || this.busy || this.disposed) return;
-        if (event.deltaY < 0 && this.root.scrollTop <= 2 && this.offset > 0)
-          this.schedulePage('previous');
-      };
-      this.onTouchStart = (event) => {
-        this.touchY = event.touches[0]?.clientY;
-      };
-      this.onTouchEnd = (event) => {
-        const y = event.changedTouches[0]?.clientY;
-        if (
-          this.touchY != null &&
-          y - this.touchY > 35 &&
-          this.root.scrollTop <= 2 &&
-          this.offset > 0
-        )
-          this.schedulePage('previous');
-        this.touchY = null;
-      };
-      if (this.automatic) root.addEventListener('wheel', this.onWheel, { passive: true });
-      if (this.automatic) root.addEventListener('touchstart', this.onTouchStart, { passive: true });
-      if (this.automatic) root.addEventListener('touchend', this.onTouchEnd, { passive: true });
+      this.next.className = 'lesson-page-control lesson-page-next';
+      this.next.setAttribute('aria-label', 'الدروس التالية');
+      this.next.title = 'الدروس التالية';
+      this.next.innerHTML =
+        '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';
+
+      this.pager.append(this.previous, this.pageIndicator, this.next);
+      this.root.after(this.pager);
+
+      this.previous.addEventListener('click', () => {
+        if (this.offset > 0) this.load(Math.max(0, this.offset - this.batchSize), true);
+      });
+      this.next.addEventListener('click', () => {
+        if (this.offset + this.items.length < this.total) this.load(this.offset + this.batchSize, true);
+      });
       grid.replaceChildren();
     }
-    cancelPending() {
-      clearTimeout(this.pageTimer);
-      this.pageTimer = null;
-      this.pendingDirection = null;
-    }
-    schedulePage(direction) {
-      if (!this.automatic || !this.active || this.busy || this.disposed) return;
-      if (this.pendingDirection === direction) return;
-      this.cancelPending();
-      this.pendingDirection = direction;
-      this.pageTimer = setTimeout(() => {
-        this.cancelPending();
-        if (this.active && !this.busy && !this.disposed)
-          this.load(this.offset + (direction === 'next' ? this.batchSize : -this.batchSize), true);
-      }, 1200);
-    }
     release() {
-      for (const img of this.grid.querySelectorAll('img')) img.removeAttribute('src');
+      // Explicitly unload decoded image buffers & release previous batch DOM nodes from memory.
+      for (const img of this.grid.querySelectorAll('img')) {
+        img.src = '';
+        img.removeAttribute('src');
+      }
       this.items = [];
       this.grid.replaceChildren();
     }
     setFilter(filter) {
-      this.cancelPending();
       const key = JSON.stringify(filter);
       if (key === this.filterKey) return;
       this.filterKey = key;
@@ -102,19 +70,15 @@
       const changed = this.active !== Boolean(active);
       this.active = Boolean(active);
       if (!this.active) {
-        this.cancelPending();
         this.revision++;
-        this.observer.disconnect();
         this.release();
         this.busy = false;
       } else if (changed || !this.items.length) this.load(this.offset);
     }
     async load(offset, scroll = false) {
-      this.cancelPending();
       if (!this.active || this.disposed || this.busy) return;
       this.busy = true;
       const revision = ++this.revision;
-      this.observer.disconnect();
       this.grid.setAttribute('aria-busy', 'true');
       try {
         const page = await window.mihrabApi.getYoutubePage({
@@ -123,28 +87,31 @@
         });
         if (revision !== this.revision || !this.active || this.disposed) return;
         const fragment = document.createDocumentFragment();
-        if (page.offset > 0) fragment.append(this.previous);
         for (const video of page.videos) fragment.append(this.createCard(video));
         if (!page.total) fragment.append(this.emptyState());
-        if (page.offset + page.videos.length < page.total) fragment.append(this.next);
-        const backwards = page.offset < this.offset;
+        const totalPages = Math.max(1, Math.ceil(page.total / this.batchSize));
+        const currentPage = Math.min(totalPages, Math.floor(page.offset / this.batchSize) + 1);
+        this.pager.hidden = totalPages <= 1;
+        if (totalPages > 1) {
+          this.previous.disabled = page.offset <= 0;
+          this.next.disabled = page.offset + page.videos.length >= page.total;
+          this.pageIndicator.textContent = `${currentPage} / ${totalPages}`;
+        }
+        // Release previous batch memory immediately before mounting the new batch.
         this.release();
         this.offset = page.offset;
         this.total = page.total;
         this.items = page.videos;
         this.grid.append(fragment);
-        this.armed = { previous: false, next: false };
         this.onCount(this.items.length, this.total);
-        if (scroll)
-          this.root.scrollTop = backwards
-            ? Math.max(0, this.root.scrollHeight - this.root.clientHeight)
-            : 0;
-        if (this.automatic && this.previous.isConnected) this.observer.observe(this.previous);
-        if (this.automatic && this.next.isConnected) this.observer.observe(this.next);
-      } catch (error) {
-        if (revision === this.revision) {
-          this.onError(error);
+        if (scroll) {
+          this.root.scrollTop = 0;
+          if (this.root.scrollHeight <= this.root.clientHeight + 2) {
+            this.root.scrollIntoView({ block: 'start', behavior: 'instant' });
+          }
         }
+      } catch (error) {
+        if (revision === this.revision) this.onError(error);
       } finally {
         if (revision === this.revision) {
           this.busy = false;
@@ -153,14 +120,10 @@
       }
     }
     dispose() {
-      this.cancelPending();
-      this.root.removeEventListener('wheel', this.onWheel);
-      this.root.removeEventListener('touchstart', this.onTouchStart);
-      this.root.removeEventListener('touchend', this.onTouchEnd);
       this.disposed = true;
       this.active = false;
       this.revision++;
-      this.observer.disconnect();
+      this.pager.remove();
       this.release();
     }
   }

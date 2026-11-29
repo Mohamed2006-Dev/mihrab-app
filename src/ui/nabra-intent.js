@@ -38,13 +38,13 @@
     4: 'اربع|اربعه|four|quatre|dört|dort|چار|চার|empat', 5: 'خمس|خمسه|five|cinq|beş|bes|پانچ|পাঁচ|lima', 6: 'ست|سته|six|altı|alti|چھ|ছয়|enam',
     7: 'سبع|سبعه|seven|sept|yedi|سات|সাত|tujuh', 8: 'ثماني|ثمان|eight|huit|sekiz|آٹھ|আট|delapan', 9: 'تسع|تسعه|nine|neuf|dokuz|نو|নয়|sembilan', 10: 'عشر|عشره|ten|dix|on|دس|দশ|sepuluh'
   };
-  const ORDINAL = { 1: 'الاول|الاولي|اول|first|premier|premiere|première|ilk|birinci|پہلا|پہلی|পহলা|প্রথম|pertama', 2: 'الثاني|الثانيه|second|deuxieme|deuxième|ikinci|دوسرا|دوسری|দ্বিতীয়|kedua', 3: 'الثالث|الثالثه|third|troisieme|troisième|üçüncü|ucuncu|تیسرا|تیسری|তৃতীয়|ketiga', 4: 'الرابع|الرابعه|fourth|quatrieme|dördüncü|چوتھا|চতুর্থ|keempat', 5: 'الخامس|الخامسه|fifth|cinquieme|cinquième|beşinci|پانچواں|পঞ্চম|kelima',
+  const ORDINAL = { 1: 'الاول|الاولي|اول|first|premier|premiere|première|ilk|birinci|پہلا|پہلی|পহলা|প্রথম|pertama', 2: 'الثاني|الثانيه|التاني|التانيه|second|deuxieme|deuxième|ikinci|دوسرا|دوسری|দ্বিতীয়|kedua', 3: 'الثالث|الثالثه|التالت|التالته|third|troisieme|troisième|üçüncü|ucuncu|تیسرا|تیسری|তৃতীয়|ketiga', 4: 'الرابع|الرابعه|fourth|quatrieme|dördüncü|چوتھا|চতুর্থ|keempat', 5: 'الخامس|الخامسه|fifth|cinquieme|cinquième|beşinci|پانچواں|পঞ্চম|kelima',
     6: 'السادس|السادسه|sixth|sixieme|sixième|altıncı|altinci|چھٹا|چھٹی|ষষ্ঠ|keenam', 7: 'السابع|السابعه|seventh|septieme|septième|yedinci|ساتواں|ساتویں|সপ্তম|ketujuh',
     8: 'الثامن|الثامنه|eighth|huitieme|huitième|sekizinci|آٹھواں|آٹھویں|অষ্টম|kedelapan', 9: 'التاسع|التاسعه|ninth|neuvieme|neuvième|dokuzuncu|نواں|نویں|নবম|kesembilan',
     10: 'العاشر|العاشره|tenth|dixieme|dixième|onuncu|دسواں|دسویں|দশম|kesepuluh' };
   const RANGE_SEP = lexNorm("\\s*(?:\\.\\.\\.?|-|–|—|~|to|till|until|through|thru|ile|لحد|لغايه|لغايت|لين|ل(?=\\s*\\d)|الي|حتي|a|à|au|jusqu'?(?:a|à|au)|'?(?:den|dan|ten|tan)|سے|থেকে|sampai|hingga|s/d)\\s*");
   const WORDS = {
-    repeat: "كرر|تكرر|نكرر|اكرر|كرري|كرروا|يعيد|تعيد|اعد|اعاده|تكرار|يكرر|ردد|repeat|repeats|repeating|loop|replay|répète|repete|répéter|repeter|rejoue|tekrarla\\p{L}*|tekrar|دہرائیں|دہراؤ|دوہرائیں|دہرا\\S*|পুনরাবৃত্তি|রিপিট|ulangi|ulang|ulangkan",
+    repeat: "كرر|تكرر|نكرر|اكرر|كرري|كرروا|يعيد|تعيد|اعد|عيدلي|عيد لي|عيد|اعاده|تكرار|يكرر|ردد|repeat|repeats|repeating|loop|replay|répète|repete|répéter|repeter|rejoue|tekrarla\\p{L}*|tekrar|دہرائیں|دہراؤ|دوہرائیں|دہرا\\S*|পুনরাবৃত্তি|রিপিট|ulangi|ulang|ulangkan",
     each: "كل|لكل|each|every|chaque|tous les|her|ہر|প্রতিটি|প্রত্যেক|setiap|masing",
     block: "المقطع|مقطع|كمقطع|ككتله|كتله|متتاليه|متتاليتين|together|as a block|as one|block|passage|ensemble|bloc|blok|birlikte|ایک ساتھ|একসাথে|bersama|sekaligus",
     wird: "الورد|ورد|وردي|wird|vird|ورد|ওয়ার্দ|উইর্দ",
@@ -54,7 +54,7 @@
     automatic: "تلقائي\\S*|تلقائيا|اليا|الاليه|بشكل الي|automatic\\S*|automatique\\S*|otomatik\\S*|خودکار|স্বয়ংক্রিয়\\S*|otomatis",
     pause: "انتظر|توقف|وقفه|اسكت|صمت|pause|wait|stop for|attends|attendre|bekle\\p{L}*|duraklat\\p{L}*|رکیں|وقفہ|বিরতি|অপেক্ষা|jeda|tunggu",
     between: "بين الايات|بعد كل|بين كل|before moving|between (?:each|every|the) (?:ayah|verse)s?|after each|entre (?:chaque|les) versets?|après chaque|her ayet\\p{L}* (?:arasında|sonra)|ہر آیت کے بعد|প্রতিটি আয়াতের পর|setiap ayat",
-    reply: "بين التكرارات|بين الاعادات|between (?:the )?(?:repetitions|repeats|replays)|entre les répétitions|tekrarlar arasında|تکرار کے درمیان|পুনরাবৃত্তির মাঝে|antar pengulangan",
+    reply: "بين التكرارات|بين الاعادات|ترديد|للترديد|between (?:the )?(?:repetitions|repeats|replays)|entre les répétitions|tekrarlar arasında|تکرار کے درمیان|পুনরাবৃত্তির মাঝে|antar pengulangan",
     seconds: "ثوان|ثواني|ثانيه|ثانيتين|seconds?|secs?|s|secondes?|saniye|سیکنڈ|সেকেন্ড|detik",
     minutes: "دقائق|دقيقه|دقيقتين|minutes?|mins?|minutes|dakika|منٹ|মিনিট|menit",
     speed: "سرعه|السرعه|speed|vitesse|hız|hiz|رفتار|গতি|kecepatan",
@@ -123,7 +123,13 @@
     // "suresi 2-7. ayetler", "suresinin 2 ile 7. ayetleri": a range (with optional ordinal dot) before another unit word
     // belongs to that unit, never to this one.
     if (new RegExp('^\\s*' + FILLER + '\\d+(?:' + RANGE_SEP + '\\d+)?\\s*\\.?\\s*(?:[وفبل])?(?:' + unitAlternation + ')(?![\\p{L}])', 'iu').test(tail)) return null;
-    let m = new RegExp('^\\s*' + FILLER + '(\\d+)(?:' + RANGE_SEP + '(?:(?:' + unitAlternation + ')\\s*)?(\\d+))?(?![\\d.])(?!\\s*(?:' + COUNT_NOUN + ')(?![\\p{L}]))', 'iu').exec(tail);
+    let m = new RegExp('^\\s*' + FILLER + '(\\d+(?:\\s*(?:و|,|and)\\s*\\d+)+)(?![\\d.])(?!\\s*(?:' + COUNT_NOUN + ')(?![\\p{L}]))', 'iu').exec(tail);
+    if (m) {
+      const nums = m[1].split(/\s*(?:و|,|and)\s*/i).map(Number);
+      const contiguous = nums.length >= 2 && nums.every((v, idx) => idx === 0 || v === nums[idx - 1] + 1);
+      if (contiguous) return { from: nums[0], to: nums[nums.length - 1], consumed: m[0].length };
+    }
+    m = new RegExp('^\\s*' + FILLER + '(\\d+)(?:' + RANGE_SEP + '(?:(?:' + unitAlternation + ')\\s*)?(\\d+))?(?![\\d.])(?!\\s*(?:' + COUNT_NOUN + ')(?![\\p{L}]))', 'iu').exec(tail);
     // Numbers directly followed by another unit word belong to THAT unit ("Meâric suresi 2-7 ayetlerini").
     if (m && new RegExp('^\\s*(?:[وفبل])?(?:' + unitAlternation + ')(?![\\p{L}])', 'iu').test(tail.slice(m[0].length))) m = null;
     if (m) return { from: Number(m[1]), to: m[2] ? Number(m[2]) : null, consumed: m[0].length };
@@ -235,8 +241,8 @@
   function eachApplies(n) {
     if (has(n, 'block')) return false;
     if (new RegExp(L + '(?:' + EACH_ADVERB + ')' + R, 'iu').test(n)) return true;
-    const each = '(?:' + WORDS.each + ')', ayah = '(?:' + unitWords.ayah + ')';
-    return new RegExp(L + '(?:[وفبل])?' + each + '\\s+(?:\\p{L}+\\s+)?' + ayah + R, 'iu').test(n)
+    const each = '(?:' + WORDS.each + ')';
+    return new RegExp(L + '(?:[وفبل])?' + each + '\\s+(?:\\p{L}+\\s+)?(?:' + unitAlternation + ')' + R, 'iu').test(n)
       || new RegExp(L + each + '(?:\\s+(?:one|of them|منها|واحده|biri|un|ek|satu))?\\s*(?:\\d+|' + Object.values(WORD_NUM).join('|') + '|مرتين|twice|thrice|once)', 'iu').test(n);
   }
   const FRAGMENT = lexNorm('كلمات|كلمه|الكلمات|الكلمه|كلمتين|حروف|حرف|words?|letters?|mots?|lettres?|kelime\\p{L}*|harf\\p{L}*|الفاظ|لفظ|শব্দ\\S*|অক্ষর\\S*|kata|huruf');
@@ -246,10 +252,16 @@
     if (!isRepeat && !isPause && speed === null) return null;
     // Word or letter fragments of an ayah are not a playback unit: unsupported, never approximated.
     if (isRepeat && new RegExp(L + '(?:' + FRAGMENT + ')' + R, 'iu').test(n)) return { understood: false, reason: 'unsupported_fragment', n };
-    const ir = { schema: 'nabra-ir-1', intent: 'code_new', rules: [], speed, automatic: has(n, 'automatic'), bounds: null, missing: [] };   // contract: nabra-eval/encoder/nabra-ir-1.schema.json
+    const ir = { schema: 'nabra-ir-1', intent: 'code_new', rules: [], speed, speedTarget: null, automatic: has(n, 'automatic'), bounds: null, missing: [] };   // contract: nabra-eval/encoder/nabra-ir-1.schema.json
     ir.numbering = has(n, 'absolute') ? 'absolute' : has(n, 'relative') ? 'relative' : 'auto';
     const all = mentions(n, scope), count = parseCount(n);
     const wantsEach = eachApplies(n);
+    // Scoped speed only: "اجعل سرعة الصفحة 2 تساوي 0.9" / "set page 2 speed to 0.9"
+    if (speed !== null && !isRepeat && !isPause && all.length === 1 && (all[0].from !== null || all[0].surahAbs)) {
+      ir.speedTarget = { unit: all[0].unit, from: all[0].from, to: all[0].to, surahAbs: all[0].surahAbs || null };
+      if (unusedNumbers(n, ir).length) return { understood: false, reason: 'unused_number', n };
+      return finish(ir);
+    }
     // "Play only Al-Mulk from ayah 1 to 15 and repeat every ayah": playback bounds + each over the bounded range.
     const ayahAll = all.find(x => x.unit === 'ayah' && x.from !== null && x.to !== null);
     if (has(n, 'only') && ayahAll && wantsEach && all.some(x => x.unit === 'surah' && x !== ayahAll) && !all.some(x => x.unit !== 'ayah' && x.unit !== 'surah' && x.from !== null)) {
@@ -306,10 +318,16 @@
         else return { understood: false, reason: 'unit_number', unit: target.unit, n };
       }
       target.used = true;
-      const c = target.unit === 'ayah' || clip ? pickContainer(target) : null;
+      let c = target.unit === 'ayah' || clip ? pickContainer(target) : null;
       if (c) c.used = true;
+      // Inherit surah container from an earlier rule when an override repeats a bare ayah ("لكن الآية 1 خمس مرات")
+      if (!c && target.unit === 'ayah' && target.from !== null && ir.rules.length) {
+        const prevSurah = ir.rules.find(r => r.container?.unit === 'surah')?.container;
+        if (prevSurah) c = { ...prevSurah };
+      }
+      const isRelativeAyah = target.unit === 'ayah' && !!target.firstN && c && c.unit !== 'surah';
       const rule = { op: 'repeat', unit: target.unit, from: target.from ?? null, to: target.to ?? null, surahAbs: target.surahAbs || null, all: !!target.all,
-        each: target.unit === 'ayah' && wantsEach && !ir.automatic, container: c ? { unit: c.unit, from: c.from, surahAbs: c.surahAbs || null } : null,
+        relative: isRelativeAyah, each: wantsEach && !ir.automatic, container: c ? { unit: c.unit, from: c.from, surahAbs: c.surahAbs || null } : null,
         clip: !!(clip && c), count: count?.value ?? null };
       if (rule.clip && rule.from === null) rule.from = 1;   // "the surah that starts page 5" = first one inside the container
       // Safety: a unit the user named without a number that ended up unused means part of the request was not understood.
@@ -339,6 +357,7 @@
       if (Number.isFinite(r.seconds)) take(r.seconds) || take(r.seconds / 60);
     }
     if (Number.isFinite(ir.speed)) take(ir.speed);
+    if (ir.speedTarget) for (const v of [ir.speedTarget.from, ir.speedTarget.to]) if (Number.isFinite(v) && v > 0) take(v);
     if (ir.bounds) for (const v of [ir.bounds.from, ir.bounds.to, ir.bounds.surah?.num]) if (Number.isFinite(v)) take(v);
     // The same unit number repeated ("... page 5, only the part inside page 5") is not an extra number.
     const used = new Set(ir.rules.flatMap(r => [r.from, r.to, r.container?.from]).filter(Number.isFinite));
@@ -373,7 +392,16 @@
     const lines = [], notes = [];
     if (ir.speed !== null && ir.speed !== undefined) {
       if (!(ir.speed >= 0.75 && ir.speed <= 1.5)) return { error: 'speed_range', value: ir.speed };
-      lines.push('set speed = ' + ir.speed);
+      if (ir.speedTarget) {
+        const st = ir.speedTarget;
+        const a = st.unit === 'surah' && st.surahAbs ? surahRel(scope, st, ir.numbering) : resolveUnit(scope, st.unit, st.from, ir.numbering);
+        const b = st.to !== null && st.to !== undefined ? resolveUnit(scope, st.unit, st.to, ir.numbering) : a;
+        if (!a || a.outside || !b || b.outside) return { error: 'outside', unit: st.unit, value: st.surahAbs || st.from };
+        if (a.ambiguous) return { error: 'ambiguous', unit: st.unit, value: st.from, rows: [a.relRow, a.absRow] };
+        lines.push('set ' + st.unit + ' ' + range(a.rel, b.rel) + ' speed = ' + ir.speed);
+      } else {
+        lines.push('set speed = ' + ir.speed);
+      }
     }
     if (ir.bounds) {
       const s = surahRel(scope, ir.bounds.surah.abs ? { surahAbs: ir.bounds.surah.abs } : { from: ir.bounds.surah.num }, ir.numbering || 'auto');
@@ -381,9 +409,18 @@
       if (s.ambiguous) return { error: 'ambiguous', unit: 'surah', value: ir.bounds.surah.num, rows: [s.relRow, s.absRow] };
       lines.push('start surah ' + s.rel + ' ayah ' + ir.bounds.from, 'end surah ' + s.rel + ' ayah ' + ir.bounds.to);
     }
-    if (ir.automatic) lines.push('automatic repeat ayah');
+    let autoEmitted = false;
+    if (ir.automatic) {
+      const autoRule = ir.rules.find(r => r.op === 'repeat' && r.unit === 'ayah' && r.all && !r.each && Number.isInteger(r.count));
+      if (autoRule) {
+        if (!(autoRule.count >= 1 && autoRule.count <= 10)) return { error: 'count_range', value: autoRule.count };
+        lines.push('automatic repeat ayah ' + autoRule.count + ' times');
+        autoEmitted = true;
+      }
+    }
     const targets = [];
     for (const r of ir.rules) {
+      if (autoEmitted && r.op === 'repeat' && r.unit === 'ayah' && r.all && !r.each) continue;
       if (r.op === 'repeat' && !(Number.isInteger(r.count) && r.count >= 1 && r.count <= 10)) return { error: r.count === null ? 'count_missing' : 'count_range', value: r.count };
       let target, container = '';
       const linked = r.op !== 'repeat' && Number.isInteger(r.of) ? targets[r.of] : null;
@@ -413,7 +450,7 @@
           container = ' in ' + r.container.unit + ' ' + c.rel + (r.clip ? ' clip' : '');
         }
       }
-      const mods = (r.each ? 'each ' : '') + (r.all ? 'all ' : '');
+      const mods = (r.each ? 'each ' : '') + (r.all ? 'all ' : r.relative ? 'relative ' : '');
       if (r.op === 'repeat') { lines.push('repeat ' + mods + target + container + ' = ' + r.count); targets[ir.rules.indexOf(r)] = mods + target + container; }
       else {
         const s = Number(r.seconds); if (!(s >= 0 && s <= 3600)) return { error: 'pause_range', value: s };

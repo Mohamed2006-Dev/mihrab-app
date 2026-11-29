@@ -3,14 +3,21 @@
   const rtlLanguages = new Set(['ar', 'ur']);
   const storageKey = 'mihrab.interfaceLanguage';
   const api = window.mihrabApi;
+  const flagBase = new URL('./assets/language-flags/', document.currentScript.src);
+  let syncLanguagePicker;
   let language = 'ar';
   let arabic = {};
+  let english = {};
+  const sourceCatalogs = new Map();
+  const fragmentKeys = new Set();
   let messages = {};
   let exact = new Map();
   let patterns = [];
   let requests = 0;
   const protectedContent = [
-    '[data-no-ui-translation]', 'script', 'style', 'code',
+    '[data-no-ui-translation]', '[translate="no"]', 'script', 'style', 'code', '.recitation-assistant-message-user',
+    '#quran-reader-book', '.quran-reader-page', '.quran-reader-verse', '.quran-reader-basmala', '[data-surah-title]',
+    '.recitation-guide-line', '.recitation-code pre', '.recitation-assistant-code pre',
     '.hadith-quote-box', '#popup-hadith-text', '#popup-hadith-source',
     '.quran-verse', '.quran-ayah', '.adhkar-text', '[data-ayah]', '[data-bank-value]',
     '#main-hadith-text', '#hero-hadith-preview', '#hadith-explanation',
@@ -34,8 +41,20 @@
       if (!match) continue;
       return t(key, Object.fromEntries(names.map((name, index) => {
         const part = match[index + 1];
-        return [name, ['prayer', 'topic', 'city', 'grade'].includes(name) ? localize(part) : part];
+        return [name, ['prayer', 'prayerName', 'topic', 'city', 'grade', 'unit', 'aw'].includes(name) ? localize(part) : part];
       })));
+    }
+    // Labels concatenated with a time, count, or device name keep their data intact.
+    for (const key of fragmentKeys) {
+      const translated = t(key).trim();
+      for (const catalog of sourceCatalogs.values()) {
+        const label = catalog[key]?.trim();
+        if (!label) continue;
+        if (source.startsWith(label) && /^[\s·:(),،]/u.test(source.slice(label.length)))
+          return translated + source.slice(label.length);
+        if (source.endsWith(label) && /[\s·:(),،]$/u.test(source.slice(0, -label.length)))
+          return source.slice(0, -label.length) + translated;
+      }
     }
     return value;
   }
@@ -78,18 +97,21 @@
     exact = new Map();
     patterns = [];
     for (const [key, value] of Object.entries(arabic)) {
-      if (!Object.hasOwn(messages, key)) continue;
-      const source = value.trim().replace(/\s+/gu, ' ');
-      if (!source.includes('{')) {
-        if (!exact.has(source)) exact.set(source, key);
-        continue;
+      for (const sourceValue of new Set([value, english[key], ...[...sourceCatalogs.values()].map(catalog => catalog[key])].filter(v => typeof v === 'string'))) {
+        if (!Object.hasOwn(messages, key)) continue;
+        const source = sourceValue.trim().replace(/\s+/gu, ' ');
+        if (!source.includes('{')) {
+          if (!exact.has(source)) exact.set(source, key);
+          continue;
+        }
+        const tokens = source.split(/\{(\w+)\}/);
+        const names = tokens.filter((_, i) => i % 2);
+        if (!tokens.filter((_, i) => !(i % 2)).join('').trim()) continue;
+        const regex = tokens.map((part, i) =>
+          i % 2 ? '(.+?)' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        ).join('');
+        patterns.push([key, new RegExp('^' + regex + '$', 'u'), names, tokens.filter((_, i) => !(i % 2)).join('').length]);
       }
-      const tokens = source.split(/\{(\w+)\}/);
-      const names = tokens.filter((_, i) => i % 2);
-      const regex = tokens.map((part, i) =>
-        i % 2 ? '(.+?)' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      ).join('');
-      patterns.push([key, new RegExp('^' + regex + '$', 'u'), names, tokens.filter((_, i) => !(i % 2)).join('').length]);
     }
     patterns.sort((a, b) => b[3] - a[3]);
   }
@@ -104,16 +126,80 @@
   async function apply(code) {
     if (!languages.includes(code)) code = 'ar';
     const request = ++requests;
-    const [base, selected] = await Promise.all([catalog('ar'), code === 'ar' ? null : catalog(code)]);
+    const [base, selected, englishCatalog] = await Promise.all([
+      catalog('ar'), code === 'ar' ? null : catalog(code), catalog('en')
+    ]);
     if (request !== requests) return false;
     language = code;
     arabic = base;
+    english = englishCatalog;
     messages = selected || base;
+    sourceCatalogs.set('ar', base);
+    sourceCatalogs.set('en', englishCatalog);
+    sourceCatalogs.set(code, messages);
     compile();
     document.documentElement.lang = code;
     document.documentElement.dir = rtlLanguages.has(code) ? 'rtl' : 'ltr';
     update(document.documentElement);
     return true;
+  }
+
+
+  function createLanguagePicker(select) {
+    const dialog = document.getElementById('mihrab-language-dialog');
+    const choices = dialog.querySelector('.language-choices');
+    const trigger = document.getElementById('mihrab-language-trigger');
+    const shortcut = document.getElementById('btn-floating-language');
+    const flags = { ar: 'sa', en: 'us', fr: 'fr', ur: 'pk', bn: 'bd', id: 'id', tr: 'tr' };
+    const options = [...select.options];
+    let opener;
+
+    function label(option, names) {
+      const flag = document.createElement('img');
+      flag.className = 'language-flag';
+      flag.alt = '';
+      flag.src = new URL(flags[option.value] + '.png', flagBase);
+      const text = document.createElement('span');
+      text.className = 'language-names';
+      text.setAttribute('data-no-ui-translation', '');
+      const localized = document.createElement('strong');
+      localized.textContent = names.of(option.value);
+      const native = document.createElement('small');
+      native.lang = option.value;
+      native.dir = 'auto';
+      native.textContent = option.textContent.trim();
+      text.append(localized, native);
+      return [flag, text];
+    }
+
+    function sync() {
+      const names = new Intl.DisplayNames([language], { type: 'language' });
+      trigger.querySelector('.language-selection').replaceChildren(...label(select.selectedOptions[0], names));
+      trigger.disabled = shortcut.disabled = select.disabled;
+      choices.replaceChildren(...options.map(option => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('aria-pressed', String(option.selected));
+        button.append(...label(option, names));
+        button.addEventListener('click', () => {
+          dialog.close();
+          if (select.value === option.value) return;
+          select.value = option.value;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        return button;
+      }));
+    }
+
+    for (const button of [trigger, shortcut]) button.addEventListener('click', () => {
+      opener = button;
+      dialog.showModal();
+      choices.querySelector('[aria-pressed="true"]')?.focus();
+    });
+    dialog.querySelector('.language-dialog-close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => opener?.focus());
+    return sync;
   }
 
   async function initialize() {
@@ -122,6 +208,8 @@
     const select = document.getElementById('mihrab-interface-language');
     if (!select) return;
     select.value = language;
+    syncLanguagePicker = createLanguagePicker(select);
+    syncLanguagePicker();
     select.addEventListener('change', async () => {
       select.disabled = true;
       const previous = language;
@@ -138,6 +226,7 @@
       } finally {
         select.value = language;
         select.disabled = false;
+        syncLanguagePicker();
       }
     });
   }
@@ -148,6 +237,7 @@
       if(!applied)return;
       const select=document.getElementById('mihrab-interface-language');
       if(select)select.value=language;
+      syncLanguagePicker?.();
       window.dispatchEvent(new Event('mihrab:interface-language-changed'));
     }).catch(console.error);
   });
@@ -163,5 +253,12 @@
     attributes: true, attributeFilter: attributes
   });
   const ready = initialize().catch(console.error);
-  window.mihrabLocale = { t, localize, ready, has: key => Object.hasOwn(arabic, key) };
+  function fragment(value) {
+    if (typeof value !== 'string') return value;
+    const key = exact.get(value.trim().replace(/\s+/gu, ' '));
+    if (key) fragmentKeys.add(key);
+    const translated = localize(value.trim());
+    return (value.match(/^\s*/u)?.[0] || '') + translated.trim() + (value.match(/\s*$/u)?.[0] || '');
+  }
+  window.mihrabLocale = { t, localize, fragment, ready, has: key => Object.hasOwn(arabic, key) };
 })();

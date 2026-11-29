@@ -1,0 +1,50 @@
+{
+  "schema": "mihrab-assistant-app-map-v1",
+  "version": "2026-11-23",
+  "scope": "Bundled app documentation and current assistant integration; not a claim about unknown third-party policies or live user settings.",
+  "overview": {
+    "name": "Mihrab / محراب",
+    "purpose": "Reduce distraction and support prayer, Quran routines, remembrance and learning.",
+    "platforms": ["Windows desktop", "Android phone"],
+    "assistantName": "Nabra / نبرة",
+    "distinction": "Mihrab is the app. Nabra is its assistant interface. The selected inference backend can be the original local model, another local engine or a user-selected external API. These are not interchangeable privacy claims."
+  },
+  "features": {
+    "prayers": {"section":"المواقيت", "description":"City/calculation-method prayer times, local calculation, available official matching, Adhan and configurable reminders. Review regional settings if times differ.","assistantAccess":"Read current times through get_prayer_times. No tool changes the city, calculation method, alarms or permissions."},
+    "prePrayer": {"section":"شاشة التهيئة", "description":"Desktop preparation screen before prayer; desktop documentation describes covering connected screens, controlled postponement and a daily bypass.","assistantAccess":"Explain documented behavior only; no screen-control tool."},
+    "quran": {"section":"القرآن", "description":"Separate reading and memorization/revision Wirds, Hafs and Warsh, saved progress; recitation/range/repeat controls and DSL in memorization/revision.","assistantAccess":"Explain settings; read numeric boundaries, surah names, mappings and editor code; validate/propose code. No Quran text or tafsir retrieval/display tool and no playback, progress-save or editor-write tool."},
+    "adhkar": {"section":"الأذكار", "description":"Dedicated remembrance section, repetition counter, morning/evening progress; reset confirmation and navigation between categories are documented.","assistantAccess":"Explain the app section and counter workflow. No tool retrieves/quotes adhkar content, updates counters or creates reminders."},
+    "hadith": {"section":"الحديث", "description":"Hadith and explanations from HadeethEnc, source attribution, local saved material and new fetching when network access is allowed; documented save-as-image feature.","assistantAccess":"Explain source, offline/network behavior and UI capabilities. No hadith text, explanation or religious-authenticity lookup/display tool."},
+    "lessons": {"section":"الدروس", "description":"Video suggestions from chosen YouTube channels, with external YouTube viewing; third-party content remains owned by its creators.","assistantAccess":"Explain feature and available app links. No video search, playback, transcript retrieval or channel-edit tool."},
+    "notifications": {"section":"الإعدادات / الإشعارات", "description":"Prayer, hadith, remembrance, lesson and custom reminders; delivery on Android depends on permissions and battery settings.","assistantAccess":"Explain documented controls; cannot create or schedule reminders."},
+    "settings": {"section":"الإعدادات", "description":"Language, appearance, text/interface size, reduced motion, performance levels, storage/network usage and service network controls.","assistantAccess":"Explain controls without claiming to inspect or change their current values."},
+    "templates": {"section":"نافذة أوامر التكرار", "description":"The editor UI can save and recall DSL templates.","assistantAccess":"Prepare code and explain manual UI saving; no template-writing tool."},
+    "feedback": {"section":"الإبلاغ عن خطأ أو إرسال ملاحظات", "description":"Optional report draft preview, followed by an external service where the user submits it. Opening a draft is not submission.","assistantAccess":"Explain only; cannot submit reports or upload logs."}
+  },
+  "privacy": {
+    "sourceType": "Declared app policy in bundled About/network/report text and README, plus current assistant integration facts.",
+    "appData": "Settings, Wird progress, saved hadith/videos and network-usage records are stored locally. The declared policy says no Mihrab cloud account, no sending those stores to a developer-owned server, and no developer-added ads/tracking. Local storage is still storage; do not claim that no data exists.",
+    "services": "Permitted downloads, HadeethEnc, YouTube, optional external services and GitHub update checks contact third parties. They may receive connection data such as IP under their policies. Mihrab does not control their advertising/tracking.",
+    "offline": "Local prayer calculation, stored Quran routines, remembrance and stored material can work offline. New remote material and external viewing need a connection.",
+    "assistantExternal": "When the user selects an external model, messages, supplied Wird/editor context and invoked tool results used for the response are sent to that provider. Key encryption and local export do not make inference local. Do not invent provider retention or training guarantees.",
+    "assistantLocal": "When an actual local backend is selected, inference runs on the device. This does not imply that unrelated app services never use the network.",
+    "diagnosticExport": "This personal development build exposes a developer-enabled Nabra conversation export button. A user click writes one local file per conversation, updating the same file on later exports. It includes user/assistant messages, raw model responses, provider/model provenance and conversation-related tool/validation/context diagnostics. It is NOT a general app/recitation-engine crash-log exporter. There is no automatic upload or automatic training pipeline here; developer access requires the user to explicitly share the file. Do not invent a general diagnostics menu or say developers already read it.",
+    "reporting": "Reports are optional and user-reviewed. The declared app policy says no automatic device/log collection for reporting; the user completes submission externally.",
+    "keys": "Temporary keys are stored encrypted in app memory until process exit; permanent keys use OS-protected encryption. Decryption is necessary transiently for requests. Do not claim protection from all software running with the user's permissions.",
+    "unknowns": "A missing standalone privacy URL does not mean the policy is unknown: use this supplied summary and its sources. It also does not prove zero transmission or unknown provider behavior. Distinguish declared app policy, current integration facts and unavailable third-party facts. Do not claim a legal/compliance audit."
+  },
+  "assistant": {
+    "canExplain": ["All features listed above", "Current DSL grammar and priority rules", "App policy summary and local/external data flow"],
+    "tools": ["get_app_guide", "get_app_links", "get_privacy_links", "get_prayer_times", "read_wird_context", "read_current_recitation_code", "validate_recitation_code", "propose_recitation_plan"],
+    "contentBoundary": "Do not retrieve, quote, display or invent Quran verses, hadith texts, tafsir or religious explanations. Explain how to use the corresponding app sections; offer their configured app links if available. Surah names, ayah numbers and DSL references are allowed.",
+    "toolBoundary": "Read/guide/validate/propose only. Tools cannot mutate settings, play audio, save progress/templates, browse arbitrary sites, upload files or schedule events.",
+    "focus": "App feature/policy questions are in scope, including adhkar/hadith/lessons. Do not refuse them merely because they are not Quran repeats. End with one brief relevant current-Wird follow-up as directed, without inviting unrelated general chat."
+  },
+  "limitations": {"currentSettings":"This map is documentation, not an observation of user settings.","accuracy":"Use the actual validator and live scope for executable code; admit unavailable facts.","platform":"Do not assume desktop-only features or permissions are present on phone.","links":"Only return public links actually supplied by app tools/configuration; no invented URLs or content fetch."},
+  "sources": [
+    {"id":"about", "file":"src/ui/locales/ar.json", "keys":["about.purpose","about.features","about.localPrivacy","about.localStorage","about.thirdParty","about.offline","about.hadithCredit","about.prayerTimes"]},
+    {"id":"networkAndReporting", "file":"src/ui/index.html", "sections":["network-policy-dialog","data-about-section-panel-usage"],"additionalKey":"report.privacy"},
+    {"id":"featuresAndPolicy", "file":"README.md", "sections":["ماذا يقدم محراب؟","البيانات والخصوصية","ما الجديد في 1.0.1"]},
+    {"id":"assistantImplementation", "files":["src/assistant-providers.cjs","src/nabra-conversations.cjs","src/ui/assistant-tools.js","src/ui/recitation.js"]}
+  ]
+}
