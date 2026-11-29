@@ -279,96 +279,31 @@ class HabousSyncEngine {
         officialError = error;
       }
     }
-    try {
-      const methodId = Geography.API_METHODS[loc.calculationMethod];
-      if (methodId == null) throw new Error('طريقة الحساب المختارة غير مدعومة لدى المزود البديل.');
-      const url = new URL(
-        'https://api.aladhan.com/v1/timings/' + parts.day + '-' + parts.month + '-' + parts.year,
-      );
-      for (const [key, value] of Object.entries({
-        latitude: loc.lat,
-        longitude: loc.lng,
-        method: methodId,
-        timezonestring: loc.timeZone,
-        school: 0,
-        iso8601: true,
-      }))
-        url.searchParams.set(key, String(value));
-      const json = await this.requestJson(url.href);
-      if (json.code !== 200 || !json.data?.timings || !json.data?.date?.gregorian?.date)
-        throw new Error('استجابة المزود البديل ناقصة.');
-      if (json.data.date.gregorian.date !== parts.day + '-' + parts.month + '-' + parts.year)
-        throw new Error('تاريخ المواقيت المستلمة لا يطابق تاريخ المدينة.');
-      if (json.data.meta?.method?.id != null && Number(json.data.meta.method.id) !== methodId)
-        throw new Error('طريقة حساب المواقيت المستلمة لا تطابق اختيارك.');
-      if (
-        json.data.meta?.timezone &&
-        new Intl.DateTimeFormat('en', { timeZone: json.data.meta.timezone }).resolvedOptions()
-          .timeZone !==
-          new Intl.DateTimeFormat('en', { timeZone: loc.timeZone }).resolvedOptions().timeZone
-      )
-        throw new Error('المنطقة الزمنية للمواقيت المستلمة لا تطابق المدينة.');
-      const timings = json.data.timings;
-      const localClock = (value) => {
-        if (
-          !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(
-            String(value),
-          )
-        )
-          throw new Error('لم يتضمن الوقت المستلم إزاحة زمنية صريحة؛ لم تُطبق فروق تخمينية.');
-        const instant = new Date(value);
-        if (!Number.isFinite(instant.getTime()))
-          throw new Error('يتضمن جدول المزود وقتاً غير صالح.');
-        return Geography.formatTime(instant, loc.timeZone);
-      };
-      const normalized = {
-        fajr: localClock(timings.Fajr),
-        sunrise: localClock(timings.Sunrise),
-        dhuhr: localClock(timings.Dhuhr),
-        asr: localClock(timings.Asr),
-        maghrib: localClock(timings.Maghrib),
-        isha: localClock(timings.Isha),
-      };
-      if (Geography.dateKey(new Date(timings.Dhuhr), loc.timeZone) !== day)
-        throw new Error('تاريخ أوقات الصلاة الفعلي لا يطابق تاريخ المدينة.');
-      return finish(normalized, 'alternative_updated', 'AlAdhan — المزود العالمي البديل');
-    } catch (error) {
-      const offline = Boolean(
-        error.networkFailure && (!officialError || officialError.networkFailure),
-      );
-      const message = offline
-        ? Geography.OFFLINE_MESSAGE
-        : 'تعذر تحديث المواقيت الآن؛ يرجى المحاولة لاحقاً.';
-      const report = {
-        ...base,
-        status: offline ? 'offline_fallback' : 'sync_failed',
-        provider: 'AlAdhan',
-        providerKind: null,
-        officialTimings: null,
-        calculatedTimings: null,
-        discrepanciesInMinutes: null,
-        warning: null,
-        message,
-        fastingSafetyNote: message,
-        error: error.message,
-        officialError: officialError?.message || null,
-      };
-      if (
-        !dryRun &&
-        Geography.locationKey(
-          this.geography.normalizeLocation(this.storage.getConfig().location),
-        ) === Geography.locationKey(loc)
-      )
-        this.storage.saveConfig({
-          officialSync: { ...(config.officialSync || {}), lastDiscrepancyReport: report },
-        });
-      if (throwOnError) {
-        const failure = new Error(message + ' ' + error.message);
-        failure.report = report;
-        throw failure;
-      }
-      return report;
-    }
+    const message = 'يعتمد محراب على محرك الحساب المحلي دون مشاركة إحداثيات موقعك مع أي جهة خارجية.';
+    const report = {
+      ...base,
+      status: 'local_only',
+      provider: 'Mihrab Local Engine',
+      providerKind: 'local',
+      officialTimings: null,
+      calculatedTimings: null,
+      discrepanciesInMinutes: null,
+      warning: null,
+      message,
+      fastingSafetyNote: message,
+      error: null,
+      officialError: officialError?.message || null,
+    };
+    if (
+      !dryRun &&
+      Geography.locationKey(
+        this.geography.normalizeLocation(this.storage.getConfig().location),
+      ) === Geography.locationKey(loc)
+    )
+      this.storage.saveConfig({
+        officialSync: { ...(config.officialSync || {}), lastDiscrepancyReport: report },
+      });
+    return report;
   }
 }
 module.exports = HabousSyncEngine;
