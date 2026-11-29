@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500" role="img" aria-label="Mihrab for Desktop — A Waqf for the sake of Allah for Muslims worldwide">
+  <defs>
+    <radialGradient id="bnBg" cx="22%" cy="50%" r="82%">
+      <stop offset="0%" stop-color="#1E7B59"/>
+      <stop offset="34%" stop-color="#0D4330"/>
+      <stop offset="72%" stop-color="#072219"/>
+      <stop offset="100%" stop-color="#03110B"/>
+    </radialGradient>
+    <radialGradient id="bnGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#83F2C3" stop-opacity="0.32"/>
+      <stop offset="55%" stop-color="#E5BF60" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#072219" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bnRule" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E5BF60" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#F6DC87" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#E5BF60" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="bnPat" width="72" height="72" patternUnits="userSpaceOnUse">
+      <path d="M36 0L72 36 36 72 0 36ZM10.5 10.5H61.5V61.5H10.5Z" fill="none" stroke="#85E8BE" stroke-opacity="0.065" stroke-width="0.9"/>
+      <circle cx="36" cy="36" r="4.5" fill="none" stroke="#E5BF60" stroke-opacity="0.06" stroke-width="0.7"/>
+    </pattern>
+  </defs>
+  <rect width="1024" height="500" fill="url(#bnBg)"/>
+  <rect width="1024" height="500" fill="url(#bnPat)"/>
+  <rect x="20" y="20" width="984" height="460" rx="18" fill="none" stroke="#D5B35D" stroke-opacity="0.38" stroke-width="1.5"/>
+  <rect x="28" y="28" width="968" height="444" rx="13" fill="none" stroke="#7FD8AB" stroke-opacity="0.14" stroke-width="1"/>
+
+  <circle cx="224" cy="250" r="185" fill="url(#bnGlow)"/>
+  <svg x="64" y="90" width="320" height="320" viewBox="0 0 512 512">
+    <defs>
+      
+      <radialGradient id="bn_bg" cx="50%" cy="46%" r="74%" fx="50%" fy="40%">
+        <stop offset="0%" stop-color="#228E67"/>
+        <stop offset="36%" stop-color="#0E4A35"/>
+        <stop offset="76%" stop-color="#072219"/>
+        <stop offset="100%" stop-color="#03110B"/>
+      </radialGradient>
+      <radialGradient id="bn_mintHalo" cx="50%" cy="46%" r="48%">
+        <stop offset="0%" stop-color="#83F2C3" stop-opacity="0.34"/>
+        <stop offset="52%" stop-color="#25A372" stop-opacity="0.14"/>
+        <stop offset="100%" stop-color="#072219" stop-opacity="0"/>
+      </radialGradient>
+      <pattern id="bn_zellige" width="64" height="64" patternUnits="userSpaceOnUse">
+        <path d="M32 0L64 32 32 64 0 32ZM9.4 9.4H54.6V54.6H9.4Z" fill="none" stroke="#85E8BE" stroke-opacity="0.068" stroke-width="0.9"/>
+        <circle cx="32" cy="32" r="4.5" fill="none" stroke="#E5BF60" stroke-opacity="0.055" stroke-width="0.7"/>
+      </pattern>
+      <linearGradient id="bn_goldLit" x1="12%" y1="0%" x2="88%" y2="100%">
+        <stop offset="0%" stop-color="#FFFDE8"/>
+        <stop offset="28%" stop-color="#F7DA82"/>
+        <stop offset="70%" stop-color="#D4A33A"/>
+        <stop offset="100%" stop-color="#9A6E18"/>
+      </linearGradient>
+      <linearGradient id="bn_goldRich" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#F5D374"/>
+        <stop offset="50%" stop-color="#CD9B33"/>
+        <stop offset="100%" stop-color="#855C0F"/>
+      </linearGradient>
+      <linearGradient id="bn_plinthTop" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#CFA139"/>
+        <stop offset="32%" stop-color="#FFF5CC"/>
+        <stop offset="68%" stop-color="#F1CB6B"/>
+        <stop offset="100%" stop-color="#AC7D1D"/>
+      </linearGradient>
+      <linearGradient id="bn_plinthFace" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#966A14"/>
+        <stop offset="35%" stop-color="#DEB34C"/>
+        <stop offset="75%" stop-color="#B0801E"/>
+        <stop offset="100%" stop-color="#6F4C09"/>
+      </linearGradient>
+      <linearGradient id="bn_jadeArch" x1="15%" y1="0%" x2="85%" y2="100%">
+        <stop offset="0%" stop-color="#B4FAD9"/>
+        <stop offset="45%" stop-color="#5BD59E"/>
+        <stop offset="100%" stop-color="#1D7A54"/>
+      </linearGradient>
+      <linearGradient id="bn_niche" x1="50%" y1="0%" x2="50%" y2="100%">
+        <stop offset="0%" stop-color="#051B13"/>
+        <stop offset="38%" stop-color="#145C42"/>
+        <stop offset="82%" stop-color="#269168"/>
+        <stop offset="100%" stop-color="#0A2C20"/>
+      </linearGradient>
+      <radialGradient id="bn_noor" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="18%" stop-color="#FFF6C4" stop-opacity="0.96"/>
+        <stop offset="46%" stop-color="#F7C752" stop-opacity="0.52"/>
+        <stop offset="74%" stop-color="#6FE8B6" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="#0D3C2B" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="bn_softBeam" cx="50%" cy="32%" r="68%">
+        <stop offset="0%" stop-color="#FFF7CE" stop-opacity="0.48"/>
+        <stop offset="48%" stop-color="#F6CE68" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="#0D3C2B" stop-opacity="0"/>
+      </radialGradient>
+      <clipPath id="bn_doorClip"><path d="M 163.00,449.44 L 163.00,303.12 C 139.19,288.19 138.20,269.00 138.20,249.80 C 138.20,185.22 201.81,151.78 256.00,134.48 C 310.19,151.78 373.80,185.22 373.80,249.80 C 373.80,269.00 372.81,288.19 349.00,303.12 L 349.00,449.44 Z"/></clipPath>
+    </defs>
+
+    <g >
+      
+
+      
+        <path d="M256.00,25.36L335.72,78.42L429.61,97.27L448.46,191.16L501.52,270.88L448.46,350.60L429.61,444.49L335.72,463.34L256.00,516.40L176.28,463.34L82.39,444.49L63.54,350.60L10.48,270.88L63.54,191.16L82.39,97.27L176.28,78.42Z" fill="none" stroke="#85E8BE" stroke-opacity="0.16" stroke-width="2.23"/>
+        <path d="M 40.24,270.88 A 215.76,215.76 0 1 0 471.76,270.88 A 215.76,215.76 0 1 0 40.24,270.88 Z" fill="none" stroke="#F0CC6E" stroke-opacity="0.16" stroke-width="1.49" stroke-dasharray="5 7"/>
+      
+
+      <path d="M 72.48,489.12 A 183.52,13.64 0 1 0 439.52,489.12 A 183.52,13.64 0 1 0 72.48,489.12 Z" fill="#020D08" fill-opacity="0.68"/>
+      <path d="M 113.40,449.44 L 113.40,303.12 C 83.64,285.07 82.40,261.85 82.40,238.64 C 82.40,148.37 176.14,101.62 256.00,77.44 C 335.86,101.62 429.60,148.37 429.60,238.64 C 429.60,261.85 428.36,285.07 398.60,303.12 L 398.60,449.44 Z" fill="url(#bn_goldRich)"/>
+      <path d="M 256.00,77.44 C 176.14,101.62 82.40,148.37 82.40,238.64 C 82.40,261.85 83.64,285.07 113.40,303.12 L 113.40,449.44 L 256.00,449.44 Z" fill="url(#bn_goldLit)" fill-opacity="0.72"/>
+      <path d="M 113.40,449.44 L 113.40,303.12 C 83.64,285.07 82.40,261.85 82.40,238.64 C 82.40,148.37 176.14,101.62 256.00,77.44 C 335.86,101.62 429.60,148.37 429.60,238.64 C 429.60,261.85 428.36,285.07 398.60,303.12 L 398.60,449.44 Z" fill="none" stroke="#FFFCE8" stroke-opacity="0.56" stroke-width="2.23"/>
+      <path d="M 135.72,449.44 L 135.72,303.12 C 107.15,286.11 105.96,264.23 105.96,242.36 C 105.96,163.89 186.98,123.26 256.00,102.24 C 325.02,123.26 406.04,163.89 406.04,242.36 C 406.04,264.23 404.85,286.11 376.28,303.12 L 376.28,449.44 Z" fill="#041911"/>
+      <path d="M 149.36,449.44 L 149.36,303.12 C 123.17,287.15 122.08,266.61 122.08,246.08 C 122.08,174.56 194.40,137.52 256.00,118.36 C 317.60,137.52 389.92,174.56 389.92,246.08 C 389.92,266.61 388.83,287.15 362.64,303.12 L 362.64,449.44 Z" fill="url(#bn_jadeArch)"/>
+      <path d="M 163.00,449.44 L 163.00,303.12 C 139.19,288.19 138.20,269.00 138.20,249.80 C 138.20,185.22 201.81,151.78 256.00,134.48 C 310.19,151.78 373.80,185.22 373.80,249.80 C 373.80,269.00 372.81,288.19 349.00,303.12 L 349.00,449.44 Z" fill="url(#bn_niche)"/>
+
+      <g clip-path="url(#bn_doorClip)">
+        <path d="M 141.92,320.48 A 114.08,146.32 0 1 0 370.08,320.48 A 114.08,146.32 0 1 0 141.92,320.48 Z" fill="url(#bn_softBeam)"/>
+        <path d="M 146.88,256.00 A 109.12,109.12 0 1 0 365.12,256.00 A 109.12,109.12 0 1 0 146.88,256.00 Z" fill="url(#bn_noor)" fill-opacity="0.82"/>
+        <path d="M 149.36,446.96 Q 202.68,389.92 256.00,419.68 Q 309.32,389.92 362.64,446.96 Z" fill="url(#bn_goldLit)"/>
+        <path d="M 169.20,446.96 Q 212.60,407.28 256.00,432.08 Q 299.40,407.28 342.80,446.96 Z" fill="#07271B"/>
+        <path d="M 194.00,446.96 Q 225.00,424.64 256.00,440.76 Q 287.00,424.64 318.00,446.96 Z" fill="#6BE6B1" fill-opacity="0.65"/>
+      </g>
+
+      <path d="M 104.72,310.56 L 149.36,310.56 L 144.40,320.48 L 109.68,320.48 Z" fill="#041810" fill-opacity="0.55"/>
+      <path d="M 362.64,310.56 L 407.28,310.56 L 402.32,320.48 L 367.60,320.48 Z" fill="#041810" fill-opacity="0.55"/>
+      <path d="M 108.44,303.12 L 145.64,303.12 Q 149.36,303.12 149.36,306.84 L 149.36,309.32 Q 149.36,313.04 145.64,313.04 L 108.44,313.04 Q 104.72,313.04 104.72,309.32 L 104.72,306.84 Q 104.72,303.12 108.44,303.12 Z" fill="url(#bn_plinthTop)"/>
+      <path d="M 366.36,303.12 L 403.56,303.12 Q 407.28,303.12 407.28,306.84 L 407.28,309.32 Q 407.28,313.04 403.56,313.04 L 366.36,313.04 Q 362.64,313.04 362.64,309.32 L 362.64,306.84 Q 362.64,303.12 366.36,303.12 Z" fill="url(#bn_plinthTop)"/>
+
+      <path d="M 253.89,132.00 L 258.11,132.00 L 258.11,197.72 L 253.89,197.72 Z" fill="#FFEBA8"/>
+      <path d="M 250.79,194.00 A 5.21,5.21 0 1 0 261.21,194.00 A 5.21,5.21 0 1 0 250.79,194.00 Z" fill="#FFFCE6"/>
+      <path d="M 186.56,253.52 A 69.44,69.44 0 1 0 325.44,253.52 A 69.44,69.44 0 1 0 186.56,253.52 Z" fill="url(#bn_noor)" fill-opacity="0.86"/>
+      <path d="M 241.12,196.48 L 270.88,196.48 L 278.32,211.36 L 298.16,241.12 L 279.56,289.48 L 262.20,304.36 L 256.00,316.76 L 249.80,304.36 L 232.44,289.48 L 213.84,241.12 L 233.68,211.36 Z" fill="url(#bn_goldRich)"/>
+      <path d="M 241.12,196.48 L 256.00,196.48 L 256.00,316.76 L 249.80,304.36 L 232.44,289.48 L 213.84,241.12 L 233.68,211.36 Z" fill="url(#bn_goldLit)"/>
+      <path d="M 256.00,213.84 L 280.80,242.36 L 267.16,282.04 L 256.00,298.16 L 244.84,282.04 L 231.20,242.36 Z" fill="#07241A"/>
+      <path d="M256.00,222.52L258.61,244.74L267.84,239.20L262.30,248.43L284.52,251.04L262.30,253.65L267.84,262.88L258.61,257.34L256.00,279.56L253.39,257.34L244.16,262.88L249.70,253.65L227.48,251.04L249.70,248.43L244.16,239.20L253.39,244.74Z" fill="#FFFDF4"/>
+      <path d="M 251.04,251.04 A 4.96,4.96 0 1 0 260.96,251.04 A 4.96,4.96 0 1 0 251.04,251.04 Z" fill="#F6CE68"/>
+
+      <path d="M 92.32,446.96 L 419.68,446.96 L 432.08,463.08 L 79.92,463.08 Z" fill="url(#bn_plinthTop)"/>
+      <path d="M 79.92,463.08 L 432.08,463.08 L 422.16,479.20 L 89.84,479.20 Z" fill="url(#bn_plinthFace)"/>
+      <line x1="93.56" y1="448.20" x2="418.44" y2="448.20" stroke="#FFFCE8" stroke-opacity="0.75" stroke-width="1.74"/>
+
+      <path d="M 242.36,76.20 A 13.64,4.96 0 1 0 269.64,76.20 A 13.64,4.96 0 1 0 242.36,76.20 Z" fill="#E8C25D"/>
+      <path d="M 256.00,37.76 C 264.68,52.64 265.92,65.04 256.00,73.72 C 246.08,65.04 247.32,52.64 256.00,37.76 Z" fill="url(#bn_goldLit)"/>
+      <path d="M 252.03,32.80 A 3.97,3.97 0 1 0 259.97,32.80 A 3.97,3.97 0 1 0 252.03,32.80 Z" fill="#FFF9DE"/>
+
+      
+      
+    </g>
+  </svg>
+
+  <g text-anchor="middle" direction="ltr">
+    <text x="688" y="202" fill="#FAF4E1" font-family="Georgia,'Times New Roman','Amiri',serif" font-size="54" font-weight="700">Mihrab for Desktop</text>
+    <rect x="438" y="236" width="500" height="2" fill="url(#bnRule)"/>
+    <text x="688" y="286" fill="#F0CF74" font-family="Georgia,'Times New Roman',serif" font-size="20" font-weight="600">A Waqf for the sake of Allah for Muslims worldwide</text>
+    <text x="688" y="338" fill="#B5DEC8" font-family="'Segoe UI',Arial,sans-serif" font-size="19">Prayer  ·  Noble Quran  ·  Hadith  ·  Adhkar  ·  Learning</text>
+  </g>
+</svg>
